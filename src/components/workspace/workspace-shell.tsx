@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -24,7 +24,6 @@ import {
   WandSparkles,
 } from "lucide-react";
 
-import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { PolishPointEditor } from "@/components/workspace/polish-point-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,13 +52,11 @@ import {
   createEmptyBeat,
   stampNow,
 } from "@/lib/domain/schema";
-import { type AppServiceStatus } from "@/lib/service-status";
 import { useWorkspaceStore } from "@/lib/workspace-store";
 import { downloadTextFile, formatTimestamp, createId, cn } from "@/lib/utils";
 
 type WorkspaceShellProps = {
   activeDocumentId?: string;
-  serviceStatus: AppServiceStatus;
 };
 
 type InspectorTab = "ai" | "metadata" | "revision";
@@ -238,7 +235,6 @@ async function runAiTask<T>(task: string, payload: unknown) {
 
 export function WorkspaceShell({
   activeDocumentId,
-  serviceStatus,
 }: WorkspaceShellProps) {
   const router = useRouter();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
@@ -251,7 +247,9 @@ export function WorkspaceShell({
   const [structurePreview, setStructurePreview] = useState<StructureResult | null>(null);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<string | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [isNavigating, startNavigation] = useTransition();
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   const hydrated = useWorkspaceStore((state) => state.hydrated);
   const documents = useWorkspaceStore((state) => state.documents);
@@ -312,6 +310,32 @@ export function WorkspaceShell({
     startNavigation,
   ]);
 
+  useEffect(() => {
+    if (!exportMenuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!exportMenuRef.current?.contains(event.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setExportMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [exportMenuOpen]);
+
   const currentPointSnapshots = useMemo(
     () => (selectedDocument ? emptyPointSnapshot(selectedDocument) : []),
     [selectedDocument],
@@ -328,6 +352,8 @@ export function WorkspaceShell({
   }
 
   const exportDocument = (format: "json" | "markdown" | "plain" | "print") => {
+    setExportMenuOpen(false);
+
     if (format === "print") {
       window.print();
       return;
@@ -956,8 +982,6 @@ export function WorkspaceShell({
                   Updated {formatTimestamp(selectedDocument.updatedAt)}
                 </div>
               </div>
-
-              <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
@@ -967,18 +991,35 @@ export function WorkspaceShell({
                 <Button onClick={() => addSection(selectedDocument.id)} type="button" variant="soft">
                   Add section
                 </Button>
-                <Button onClick={() => exportDocument("markdown")} type="button">
-                  Export MD
-                </Button>
-                <Button onClick={() => exportDocument("plain")} type="button">
-                  Export TXT
-                </Button>
-                <Button onClick={() => exportDocument("json")} type="button">
-                  Export JSON
-                </Button>
-                <Button onClick={() => exportDocument("print")} type="button">
-                  Print / PDF
-                </Button>
+                <div className="relative" ref={exportMenuRef}>
+                  <Button
+                    aria-expanded={exportMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setExportMenuOpen((open) => !open)}
+                    type="button"
+                  >
+                    Export
+                  </Button>
+                  {exportMenuOpen ? (
+                    <div className="absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
+                      {[
+                        { label: "Markdown", value: "markdown" as const },
+                        { label: "Plain text", value: "plain" as const },
+                        { label: "JSON", value: "json" as const },
+                        { label: "Print / PDF", value: "print" as const },
+                      ].map((option) => (
+                        <button
+                          key={option.value}
+                          className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink last:border-b-0 hover:bg-paper-2"
+                          onClick={() => exportDocument(option.value)}
+                          type="button"
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
           </div>

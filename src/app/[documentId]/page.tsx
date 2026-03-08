@@ -12,7 +12,7 @@ export default async function DocumentPage({
 
   return (
     <RequireSignIn clerkEnabled={serviceStatus.clerk}>
-      <WorkspaceShell activeDocumentId={documentId} serviceStatus={serviceStatus} />
+      <WorkspaceShell activeDocumentId={documentId} />
     </RequireSignIn>
   );
 }
