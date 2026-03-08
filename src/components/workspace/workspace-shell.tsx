@@ -950,15 +950,15 @@ export function WorkspaceShell({
                                       scopeClass="point-controls"
                                     />
                                     <div className="min-w-0">
-                                      <div className="inline-grid max-w-full bg-[#f2e39b]/55 align-top">
+                                      <div className="relative inline-block max-w-full bg-[#f2e39b]/55 align-top">
                                         <span
                                           aria-hidden="true"
-                                          className="invisible col-start-1 row-start-1 inline-flex h-10 items-center whitespace-pre px-2 leading-[1.2]"
+                                          className="invisible inline-flex h-10 items-center whitespace-pre px-2 leading-[1.2]"
                                         >
-                                          {point.label || defaultPointLabel(pointIndex) || " "}
+                                          {point.label || " "}
                                         </span>
                                         <Input
-                                          className="col-start-1 row-start-1 h-10 min-w-0 max-w-full bg-transparent px-2 leading-[1.2]"
+                                          className="absolute inset-0 h-10 min-w-0 bg-transparent px-2 leading-[1.2]"
                                           onChange={(event) =>
                                             updatePointLabel(
                                               selectedDocument.id,
