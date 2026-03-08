@@ -54,7 +54,9 @@ export function PolishPointEditor({
     content: textToEditorHtml(text),
     editorProps: {
       attributes: {
-        class: "min-h-28 text-[18px] leading-9 font-serif text-ink",
+        class: "min-h-28 font-serif text-ink",
+        style:
+          "font-size: var(--editorial-copy-size); line-height: var(--editorial-copy-line-height);",
       },
     },
     extensions: [
@@ -147,7 +149,7 @@ export function PolishPointEditor({
   }, [onSelectionChange]);
 
   return (
-    <div ref={containerRef} className={cn("relative bg-transparent px-4 py-4", className)}>
+    <div ref={containerRef} className={cn("relative bg-transparent px-0 py-4", className)}>
       <EditorContent editor={editor} />
     </div>
   );

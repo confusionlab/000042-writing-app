@@ -729,7 +729,7 @@ export function WorkspaceShell({
         <div className="space-y-8">
           {selectedDocument.sections.map((section) => (
             <section key={section.id} className="space-y-5">
-              <div className="border-b border-line pb-3">
+              <div>
                 <h2 className="font-serif text-6xl font-medium leading-none tracking-[-0.05em]">
                   {section.title}
                 </h2>
@@ -740,10 +740,7 @@ export function WorkspaceShell({
                   const pointComments = commentsByPointId[point.id] ?? [];
 
                   return (
-                    <div key={point.id} className="space-y-2">
-                      <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                        {point.label || defaultPointLabel(section.points.indexOf(point))}
-                      </div>
+                    <div key={point.id}>
                       <div className="relative">
                         <PolishPointEditor
                           onChange={(nextText) => {
@@ -952,20 +949,28 @@ export function WorkspaceShell({
                                       onAdd={() => addPoint(selectedDocument.id, section.id)}
                                       scopeClass="point-controls"
                                     />
-                                    <div className="min-w-0 flex-1">
-                                      <Input
-                                        className="h-10 w-auto min-w-[12rem] max-w-full bg-[#f2e39b]/55 px-2"
-                                        onChange={(event) =>
-                                          updatePointLabel(
-                                            selectedDocument.id,
-                                            section.id,
-                                            point.id,
-                                            event.target.value,
-                                          )
-                                        }
-                                        placeholder={defaultPointLabel(pointIndex)}
-                                        value={point.label ?? ""}
-                                      />
+                                    <div className="min-w-0">
+                                      <div className="inline-grid max-w-full bg-[#f2e39b]/55 align-top">
+                                        <span
+                                          aria-hidden="true"
+                                          className="invisible col-start-1 row-start-1 inline-flex h-10 items-center whitespace-pre px-2 leading-[1.2]"
+                                        >
+                                          {point.label || defaultPointLabel(pointIndex) || " "}
+                                        </span>
+                                        <Input
+                                          className="col-start-1 row-start-1 h-10 min-w-0 max-w-full bg-transparent px-2 leading-[1.2]"
+                                          onChange={(event) =>
+                                            updatePointLabel(
+                                              selectedDocument.id,
+                                              section.id,
+                                              point.id,
+                                              event.target.value,
+                                            )
+                                          }
+                                          placeholder={defaultPointLabel(pointIndex)}
+                                          value={point.label ?? ""}
+                                        />
+                                      </div>
                                     </div>
                                   </div>
 
@@ -1039,6 +1044,10 @@ export function WorkspaceShell({
                                                         )
                                                       }
                                                       placeholder={defaultBeatLabel(beatIndex)}
+                                                      style={{
+                                                        fontSize: "var(--beat-label-size)",
+                                                        lineHeight: "var(--beat-label-line-height)",
+                                                      }}
                                                       value={beat.label ?? ""}
                                                     />
                                                   </div>
@@ -1047,7 +1056,7 @@ export function WorkspaceShell({
                                                 {mode === "write" ? (
                                                   <Textarea
                                                     autosize
-                                                    className="bg-paper px-0"
+                                                    className="bg-paper px-0 py-0"
                                                     onChange={(event) =>
                                                       updateBeat(
                                                         selectedDocument.id,
@@ -1060,6 +1069,10 @@ export function WorkspaceShell({
                                                       )
                                                     }
                                                     placeholder="Draft the sentence or beat here."
+                                                    style={{
+                                                      fontSize: "var(--editorial-copy-size)",
+                                                      lineHeight: "var(--editorial-copy-line-height)",
+                                                    }}
                                                     value={beat.content}
                                                   />
                                                 ) : null}

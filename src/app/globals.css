@@ -13,6 +13,10 @@
   --sage-line: #b7c6af;
   --sky-soft: #dde9f0;
   --sky-line: #b2c7d7;
+  --beat-label-size: 1.125rem;
+  --beat-label-line-height: 1.2;
+  --editorial-copy-size: 1.125rem;
+  --editorial-copy-line-height: 2;
 }
 
 @theme inline {
