@@ -1,6 +1,14 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  type ComponentProps,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -205,6 +213,30 @@ function BlockControls({
         listeners={dragHandleProps.listeners}
       />
     </div>
+  );
+}
+
+function BlockLabelField({
+  mode,
+  className,
+  style,
+  ...props
+}: { mode: EditorMode } & ComponentProps<typeof Input>) {
+  return (
+    <Input
+      className={cn(
+        "font-semibold placeholder:font-semibold",
+        mode === "write" ? "px-0" : undefined,
+        className,
+      )}
+      style={{
+        fontSize: "var(--beat-label-size)",
+        fontWeight: 600,
+        lineHeight: "var(--beat-label-line-height)",
+        ...style,
+      }}
+      {...props}
+    />
   );
 }
 
@@ -888,19 +920,12 @@ export function WorkspaceShell({
                       onAdd={() => addSection(selectedDocument.id)}
                       scopeClass="section-controls"
                     />
-                    <input
-                      className="w-full bg-transparent px-0 py-0 text-ink outline-none placeholder:text-muted"
+                    <BlockLabelField
+                      mode={mode}
                       onChange={(event) =>
                         updateSectionTitle(selectedDocument.id, section.id, event.target.value)
                       }
                       placeholder="Untitled section"
-                      style={{
-                        fontFamily: "var(--font-serif)",
-                        fontSize: "clamp(3rem, 5vw, 3.75rem)",
-                        fontWeight: 500,
-                        letterSpacing: "-0.05em",
-                        lineHeight: 1,
-                      }}
                       value={section.title}
                     />
                   </div>
@@ -946,8 +971,9 @@ export function WorkspaceShell({
                                   onAdd={() => addPoint(selectedDocument.id, section.id)}
                                   scopeClass="point-controls"
                                 />
-                                <Input
-                                  className="h-auto px-0 py-0"
+                                <BlockLabelField
+                                  className="h-auto py-0"
+                                  mode={mode}
                                   onChange={(event) =>
                                     updatePointLabel(
                                       selectedDocument.id,
@@ -957,13 +983,6 @@ export function WorkspaceShell({
                                     )
                                   }
                                   placeholder={defaultPointLabel(pointIndex)}
-                                  style={{
-                                    fontFamily: "var(--font-serif)",
-                                    fontSize: "2rem",
-                                    fontWeight: 400,
-                                    letterSpacing: "-0.03em",
-                                    lineHeight: 1.05,
-                                  }}
                                   value={point.label ?? ""}
                                 />
                               </div>
@@ -1026,11 +1045,8 @@ export function WorkspaceShell({
                                               }
                                               scopeClass="beat-controls"
                                             />
-                                            <Input
-                                              className={cn(
-                                                "font-semibold placeholder:font-semibold",
-                                                mode === "write" ? "px-0" : undefined,
-                                              )}
+                                            <BlockLabelField
+                                              mode={mode}
                                               onChange={(event) =>
                                                 updateBeat(
                                                   selectedDocument.id,
@@ -1044,11 +1060,6 @@ export function WorkspaceShell({
                                                 )
                                               }
                                               placeholder={defaultBeatLabel(beatIndex)}
-                                              style={{
-                                                fontWeight: 600,
-                                                fontSize: "var(--beat-label-size)",
-                                                lineHeight: "var(--beat-label-line-height)",
-                                              }}
                                               value={beat.label ?? ""}
                                             />
                                           </div>
