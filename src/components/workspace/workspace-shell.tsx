@@ -282,7 +282,7 @@ function PointLabelField({
       wrapperClassName="pb-4"
       style={{
         fontSize: "2.25rem",
-        lineHeight: 1.05,
+        lineHeight: "var(--beat-label-line-height)",
         ...style,
       }}
       {...props}
@@ -1076,7 +1076,6 @@ export function WorkspaceShell({
                                   scopeClass="point-controls"
                                 />
                                 <PointLabelField
-                                  className="h-auto"
                                   mode={mode}
                                   onChange={(event) =>
                                     updatePointLabel(
