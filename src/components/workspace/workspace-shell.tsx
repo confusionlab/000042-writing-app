@@ -1313,9 +1313,11 @@ export function WorkspaceShell({
                           updateDocumentMeta(selectedDocument.id, { thesis: event.target.value })
                         }
                         placeholder="State the document's thesis in one or two sentences."
+                        rows={1}
                         style={{
                           fontSize: "1.5rem",
                           lineHeight: 1.2,
+                          minHeight: "1.8rem",
                         }}
                         value={selectedDocument.thesis}
                       />
@@ -1339,13 +1341,16 @@ export function WorkspaceShell({
                           >
                             •
                           </span>
-                          <Input
-                            className="h-auto border-0 px-0 py-0 font-serif placeholder:text-muted"
+                          <Textarea
+                            autosize
+                            className="min-h-0 resize-none border-0 px-0 py-0 font-serif placeholder:text-muted"
                             onChange={(event) => updateToneAtIndex(index, event.target.value)}
                             placeholder={index === toneEditorRows.length - 1 ? "Add a tone" : "Tone"}
+                            rows={1}
                             style={{
                               fontSize: "1.5rem",
                               lineHeight: 1.2,
+                              minHeight: "1.8rem",
                             }}
                             value={tone}
                           />
