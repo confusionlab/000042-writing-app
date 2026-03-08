@@ -84,10 +84,12 @@ Notes:
 ### Clerk
 
 - Add `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`.
+- Set `NEXT_PUBLIC_CLERK_SIGN_IN_URL` and `NEXT_PUBLIC_CLERK_SIGN_UP_URL` when auth should redirect to a shared auth app.
 - Add `CLERK_JWT_ISSUER_DOMAIN` for Convex auth.
 - The app uses `proxy.ts` with `clerkMiddleware` to protect `/app`.
 - Pricing uses Clerk `PricingTable` when Clerk is configured.
-- For production, use a real custom domain instead of the default `vercel.app` hostname.
+- This product is configured for `write.confusionlab.com`, with shared auth expected at `auth.confusionlab.com`.
+- Clerk domain topology for the shared production instance should be managed centrally, not overwritten from this product repo.
 
 ### Convex
 

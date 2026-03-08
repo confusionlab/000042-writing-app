@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+const clerkSignInUrl = process.env.NEXT_PUBLIC_CLERK_SIGN_IN_URL?.trim();
+const clerkSignUpUrl = process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL?.trim();
+
 const clerkEnabled = Boolean(
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY,
 );
@@ -12,6 +16,10 @@ const guardedProxy = clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {
     await auth.protect();
   }
+}, {
+  authorizedParties: appUrl ? [appUrl] : undefined,
+  signInUrl: clerkSignInUrl || undefined,
+  signUpUrl: clerkSignUpUrl || undefined,
 });
 
 export default clerkEnabled ? guardedProxy : () => NextResponse.next();

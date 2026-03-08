@@ -31,6 +31,8 @@ function ConvexBoundary({ children }: PropsWithChildren) {
 }
 
 export function RootProviders({ children }: PropsWithChildren) {
+  const clerkSignInUrl = publicEnv.NEXT_PUBLIC_CLERK_SIGN_IN_URL || undefined;
+  const clerkSignUpUrl = publicEnv.NEXT_PUBLIC_CLERK_SIGN_UP_URL || undefined;
   const wrapped = (
     <>
       <ConvexBoundary>{children}</ConvexBoundary>
@@ -53,7 +55,9 @@ export function RootProviders({ children }: PropsWithChildren) {
           fontFamily: "var(--font-ui)",
         },
       }}
-      afterSignOutUrl="/"
+      afterSignOutUrl={clerkSignInUrl ?? "/"}
+      signInUrl={clerkSignInUrl}
+      signUpUrl={clerkSignUpUrl}
     >
       {wrapped}
     </ClerkProvider>

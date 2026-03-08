@@ -2,7 +2,8 @@
   "version": 1,
   "values": {
     "APP_URL_LOCAL": "http://localhost:3000",
-    "APP_URL_PRODUCTION": "https://your-app.example.com",
+    "APP_URL_PRODUCTION": "https://write.confusionlab.com",
+    "AUTH_URL_PRODUCTION": "https://auth.confusionlab.com",
     "VERCEL_PROJECT_NAME": "your-project-name",
     "VERCEL_SCOPE": "your-vercel-scope",
     "CONVEX_DEPLOYMENT_DEV": "dev:your-dev-deployment",
@@ -10,9 +11,13 @@
     "NEXT_PUBLIC_CONVEX_SITE_URL_DEV": "https://your-dev.convex.site",
     "NEXT_PUBLIC_CONVEX_URL_PROD": "https://your-prod.convex.cloud",
     "NEXT_PUBLIC_CONVEX_SITE_URL_PROD": "https://your-prod.convex.site",
+    "NEXT_PUBLIC_CLERK_SIGN_IN_URL_DEV": "",
+    "NEXT_PUBLIC_CLERK_SIGN_UP_URL_DEV": "",
     "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY_DEV": "",
     "CLERK_SECRET_KEY_DEV": "",
     "CLERK_JWT_ISSUER_DOMAIN_DEV": "",
+    "NEXT_PUBLIC_CLERK_SIGN_IN_URL_PROD": "${AUTH_URL_PRODUCTION}/sign-in",
+    "NEXT_PUBLIC_CLERK_SIGN_UP_URL_PROD": "${AUTH_URL_PRODUCTION}/sign-up",
     "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY_PROD": "",
     "CLERK_SECRET_KEY_PROD": "",
     "CLERK_JWT_ISSUER_DOMAIN_PROD": "",
@@ -21,11 +26,21 @@
   },
   "manualRequired": [
     {
-      "id": "clerk-production-domain",
+      "id": "vercel-write-domain",
+      "service": "vercel",
+      "title": "Attach write.confusionlab.com to this Vercel project",
+      "why": "The product is configured to run at write.confusionlab.com in production.",
+      "instructions": "Add write.confusionlab.com to the Vercel project, verify DNS, and make it the production domain.",
+      "done": false,
+      "blocking": false,
+      "appliesTo": ["prod", "all"]
+    },
+    {
+      "id": "clerk-shared-auth-domain",
       "service": "clerk",
-      "title": "Replace the default Vercel production URL with a real custom domain before Clerk production rollout",
-      "why": "Clerk production instances do not support the default vercel.app hostname, so production auth needs a stable custom domain.",
-      "instructions": "Attach your production domain in Vercel, configure that same domain in Clerk, then replace APP_URL_PRODUCTION and the production Clerk values in platform/unified.config.json.",
+      "title": "Configure the shared Clerk production instance for auth.confusionlab.com and write.confusionlab.com",
+      "why": "This product assumes a global Clerk instance where auth lives at auth.confusionlab.com and the product lives at write.confusionlab.com.",
+      "instructions": "In the shared Clerk production instance, configure auth.confusionlab.com as the auth surface, allow write.confusionlab.com as a production subdomain, update any OAuth redirect URLs for both domains, and deploy certificates.",
       "done": false,
       "blocking": false,
       "appliesTo": ["prod", "all"]
@@ -49,6 +64,8 @@
         "CONVEX_DEPLOYMENT": "${CONVEX_DEPLOYMENT_DEV}",
         "NEXT_PUBLIC_CONVEX_URL": "${NEXT_PUBLIC_CONVEX_URL_DEV}",
         "NEXT_PUBLIC_CONVEX_SITE_URL": "${NEXT_PUBLIC_CONVEX_SITE_URL_DEV}",
+        "NEXT_PUBLIC_CLERK_SIGN_IN_URL": "${NEXT_PUBLIC_CLERK_SIGN_IN_URL_DEV}",
+        "NEXT_PUBLIC_CLERK_SIGN_UP_URL": "${NEXT_PUBLIC_CLERK_SIGN_UP_URL_DEV}",
         "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY_DEV}",
         "CLERK_SECRET_KEY": "${CLERK_SECRET_KEY_DEV}",
         "CLERK_JWT_ISSUER_DOMAIN": "${CLERK_JWT_ISSUER_DOMAIN_DEV}"
@@ -93,6 +110,8 @@
           "NEXT_PUBLIC_APP_URL": "${APP_URL_LOCAL}",
           "NEXT_PUBLIC_CONVEX_URL": "${NEXT_PUBLIC_CONVEX_URL_DEV}",
           "NEXT_PUBLIC_CONVEX_SITE_URL": "${NEXT_PUBLIC_CONVEX_SITE_URL_DEV}",
+          "NEXT_PUBLIC_CLERK_SIGN_IN_URL": "${NEXT_PUBLIC_CLERK_SIGN_IN_URL_DEV}",
+          "NEXT_PUBLIC_CLERK_SIGN_UP_URL": "${NEXT_PUBLIC_CLERK_SIGN_UP_URL_DEV}",
           "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY_DEV}",
           "CLERK_SECRET_KEY": {
             "value": "${CLERK_SECRET_KEY_DEV}",
@@ -111,6 +130,8 @@
           "NEXT_PUBLIC_APP_URL": "${APP_URL_PRODUCTION}",
           "NEXT_PUBLIC_CONVEX_URL": "${NEXT_PUBLIC_CONVEX_URL_PROD}",
           "NEXT_PUBLIC_CONVEX_SITE_URL": "${NEXT_PUBLIC_CONVEX_SITE_URL_PROD}",
+          "NEXT_PUBLIC_CLERK_SIGN_IN_URL": "${NEXT_PUBLIC_CLERK_SIGN_IN_URL_PROD}",
+          "NEXT_PUBLIC_CLERK_SIGN_UP_URL": "${NEXT_PUBLIC_CLERK_SIGN_UP_URL_PROD}",
           "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY_PROD}",
           "CLERK_SECRET_KEY": {
             "value": "${CLERK_SECRET_KEY_PROD}",
@@ -127,11 +148,6 @@
       "instances": {
         "dev": {
           "secretKey": "${CLERK_SECRET_KEY_DEV}",
-          "instance": {
-            "developmentOrigin": "${APP_URL_LOCAL}",
-            "allowedOrigins": ["${APP_URL_LOCAL}"],
-            "urlBasedSessionSyncing": true
-          },
           "jwtTemplates": [
             {
               "name": "convex",
@@ -145,9 +161,6 @@
         },
         "prod": {
           "secretKey": "${CLERK_SECRET_KEY_PROD}",
-          "instance": {
-            "allowedOrigins": ["${APP_URL_PRODUCTION}"]
-          },
           "jwtTemplates": [
             {
               "name": "convex",

@@ -1,12 +1,17 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { SignUp } from "@clerk/nextjs";
 
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
-import { publicServiceState } from "@/lib/env";
+import { publicEnv, publicServiceState } from "@/lib/env";
 
 export default function SignUpPage() {
+  if (publicServiceState.clerk && publicEnv.NEXT_PUBLIC_CLERK_SIGN_UP_URL) {
+    redirect(publicEnv.NEXT_PUBLIC_CLERK_SIGN_UP_URL);
+  }
+
   if (!publicServiceState.clerk) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-paper px-6">

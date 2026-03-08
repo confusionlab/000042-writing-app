@@ -14,7 +14,7 @@ async function main() {
   const rootDir = process.cwd();
   const configPath = path.join(rootDir, "platform", "unified.config.json");
   const config = JSON.parse(await fs.readFile(configPath, "utf8"));
-  const values = config.values ?? {};
+  const values = resolveValueMap(config.values ?? {});
   const context = {
     command,
     target,
@@ -165,6 +165,44 @@ function resolveNode(node, values) {
   }
 
   return node;
+}
+
+function resolveValueMap(rawValues) {
+  const resolvedValues = {};
+  const resolving = new Set();
+
+  function resolveKey(key) {
+    if (key in resolvedValues) {
+      return resolvedValues[key];
+    }
+
+    if (resolving.has(key)) {
+      throw new Error(`Cyclic value interpolation detected for ${key}`);
+    }
+
+    resolving.add(key);
+    const rawValue = rawValues[key];
+
+    if (typeof rawValue !== "string") {
+      resolvedValues[key] = rawValue;
+      resolving.delete(key);
+      return rawValue;
+    }
+
+    const resolvedValue = rawValue.replace(/\$\{([A-Z0-9_]+)\}/g, (_match, nestedKey) => {
+      return nestedKey in rawValues ? String(resolveKey(nestedKey) ?? "") : "";
+    });
+
+    resolvedValues[key] = resolvedValue;
+    resolving.delete(key);
+    return resolvedValue;
+  }
+
+  for (const key of Object.keys(rawValues)) {
+    resolveKey(key);
+  }
+
+  return resolvedValues;
 }
 
 function resolveEnvEntry(entry, values) {
