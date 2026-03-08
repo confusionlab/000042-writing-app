@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { useAuth } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
+import { useShallow } from "zustand/react/shallow";
 
 import { api } from "../../../convex/_generated/api";
 import { type WorkspaceSnapshot } from "@/lib/domain/schema";
@@ -22,14 +23,16 @@ export function WorkspaceSync({ convexEnabled }: { convexEnabled: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
   const hydrated = useWorkspaceStore((state) => state.hydrated);
   const replaceWorkspace = useWorkspaceStore((state) => state.replaceWorkspace);
-  const snapshot = useWorkspaceStore((state) => ({
-    comments: state.comments,
-    documents: state.documents,
-    folders: state.folders,
-    settings: state.settings,
-    suggestions: state.suggestions,
-    version: 1 as const,
-  }));
+  const snapshot = useWorkspaceStore(
+    useShallow((state) => ({
+      comments: state.comments,
+      documents: state.documents,
+      folders: state.folders,
+      settings: state.settings,
+      suggestions: state.suggestions,
+      version: 1 as const,
+    })),
+  );
 
   const remoteSnapshot = useQuery(
     api.workspace.get,
