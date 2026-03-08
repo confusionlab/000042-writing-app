@@ -217,29 +217,42 @@ function BlockControls({
   );
 }
 
+function BlockFieldWrapper({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return <div className={className}>{children}</div>;
+}
+
 function BlockLabelField({
   mode,
   className,
   style,
+  wrapperClassName,
   ...props
-}: { mode: EditorMode } & ComponentProps<typeof Input>) {
+}: { mode: EditorMode; wrapperClassName?: string } & ComponentProps<typeof Input>) {
   return (
-    <EditableField
-      baseClassName={cn(
-        "h-auto overflow-visible py-0 font-semibold placeholder:font-semibold",
-        mode === "write" ? "px-0" : undefined,
-      )}
-      baseStyle={{
-        height: "1.4rem",
-        fontSize: "var(--beat-label-size)",
-        fontWeight: 600,
-        lineHeight: "var(--beat-label-line-height)",
-        minHeight: "1.4rem",
-      }}
-      className={className}
-      style={style}
-      {...props}
-    />
+    <BlockFieldWrapper className={wrapperClassName}>
+      <EditableField
+        baseClassName={cn(
+          "h-auto overflow-visible py-0 font-semibold placeholder:font-semibold",
+          mode === "write" ? "px-0" : undefined,
+        )}
+        baseStyle={{
+          height: "1.4rem",
+          fontSize: "var(--beat-label-size)",
+          fontWeight: 600,
+          lineHeight: "var(--beat-label-line-height)",
+          minHeight: "1.4rem",
+        }}
+        className={className}
+        style={style}
+        {...props}
+      />
+    </BlockFieldWrapper>
   );
 }
 
@@ -272,20 +285,19 @@ function SectionLabelField({
   ...props
 }: { mode: EditorMode } & ComponentProps<typeof Input>) {
   return (
-    <div className="pb-6">
-      <BlockLabelField
-        mode={mode}
-        className={className}
-        style={{
-          height: "clamp(2.75rem, 5vw, 4rem)",
-          fontSize: "clamp(2.75rem, 5vw, 4rem)",
-          lineHeight: 1,
-          minHeight: "clamp(2.75rem, 5vw, 4rem)",
-          ...style,
-        }}
-        {...props}
-      />
-    </div>
+    <BlockLabelField
+      mode={mode}
+      className={className}
+      wrapperClassName="pb-6"
+      style={{
+        height: "clamp(2.75rem, 5vw, 4rem)",
+        fontSize: "clamp(2.75rem, 5vw, 4rem)",
+        lineHeight: 1,
+        minHeight: "clamp(2.75rem, 5vw, 4rem)",
+        ...style,
+      }}
+      {...props}
+    />
   );
 }
 
@@ -293,24 +305,27 @@ function BeatBodyField({
   mode,
   className,
   style,
+  wrapperClassName,
   ...props
-}: { mode: EditorMode } & ComponentProps<typeof Textarea>) {
+}: { mode: EditorMode; wrapperClassName?: string } & ComponentProps<typeof Textarea>) {
   return (
-    <EditableField
-      multiline
-      baseClassName={cn(
-        "min-h-0 font-normal placeholder:font-normal",
-        mode === "write" ? "px-0" : undefined,
-      )}
-      baseStyle={{
-        fontSize: "var(--beat-label-size)",
-        fontWeight: 400,
-        lineHeight: "var(--beat-label-line-height)",
-      }}
-      className={className}
-      style={style}
-      {...props}
-    />
+    <BlockFieldWrapper className={wrapperClassName}>
+      <EditableField
+        multiline
+        baseClassName={cn(
+          "min-h-0 font-normal placeholder:font-normal",
+          mode === "write" ? "px-0" : undefined,
+        )}
+        baseStyle={{
+          fontSize: "var(--beat-label-size)",
+          fontWeight: 400,
+          lineHeight: "var(--beat-label-line-height)",
+        }}
+        className={className}
+        style={style}
+        {...props}
+      />
+    </BlockFieldWrapper>
   );
 }
 
