@@ -133,3 +133,5 @@ pnpm typecheck
 pnpm lint
 pnpm build
 ```
+
+For a quick local smoke test, run `pnpm dev` after env setup and confirm the app shell loads.
