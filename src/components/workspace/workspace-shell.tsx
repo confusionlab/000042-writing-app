@@ -881,7 +881,7 @@ export function WorkspaceShell({
               <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
                 {({ attributes, listeners }) => (
                   <section className="space-y-0 px-4 pt-4">
-                    <div className="relative">
+                    <div className="section-label-row relative">
                       <BlockControls
                         addLabel="Add section"
                         dragHandleProps={{ attributes, listeners }}
@@ -939,7 +939,7 @@ export function WorkspaceShell({
                             >
                               {({ attributes: pointAttributes, listeners: pointListeners }) => (
                                 <div className="space-y-4">
-                    <div className="relative">
+                    <div className="point-label-row relative">
                       <BlockControls
                         addLabel="Add point"
                         dragHandleProps={{
