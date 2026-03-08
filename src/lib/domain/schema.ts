@@ -4,6 +4,7 @@ import { createId, slugify } from "@/lib/utils";
 
 export const WORKSPACE_ROOT_NAME = "Workspace";
 export const WORKSPACE_SNAPSHOT_VERSION = 2 as const;
+export const DEFAULT_DOCUMENT_TITLE = "Untitled draft";
 
 export const editorModeSchema = z.enum(["outline", "write", "polish"]);
 export type EditorMode = z.infer<typeof editorModeSchema>;
@@ -174,7 +175,7 @@ export function createDocument(
   partial?: Partial<WritingDocument>,
 ): WritingDocument {
   const timestamp = stampNow();
-  const title = partial?.title?.trim() || "Untitled draft";
+  const title = partial?.title?.trim() || DEFAULT_DOCUMENT_TITLE;
 
   return documentSchema.parse({
     createdAt: timestamp,
@@ -191,6 +192,29 @@ export function createDocument(
 
 export function createDocumentSlug(document: Pick<WritingDocument, "title">) {
   return slugify(document.title) || "untitled-draft";
+}
+
+function normalizeSectionRecord(section: Partial<Section>): Record<string, unknown> {
+  return {
+    ...section,
+    title: section.title?.trim() || "Untitled section",
+  };
+}
+
+function normalizeDocumentRecord(
+  document: Partial<WritingDocument>,
+  rootFolderId: string,
+  validFolderIds: Set<string>,
+): Record<string, unknown> {
+  return {
+    ...document,
+    folderId: validFolderIds.has(document.folderId ?? "") ? document.folderId : rootFolderId,
+    sections: document.sections?.map((section) => normalizeSectionRecord(section)) ?? [],
+    title: document.title?.trim() || DEFAULT_DOCUMENT_TITLE,
+    tone:
+      document.tone?.map((item) => item.trim()).filter(Boolean) ??
+      [],
+  };
 }
 
 export function normalizeWorkspaceSnapshot(snapshot: WorkspaceSnapshot): WorkspaceSnapshot {
@@ -224,12 +248,7 @@ export function normalizeWorkspaceSnapshot(snapshot: WorkspaceSnapshot): Workspa
   return workspaceSnapshotSchema.parse({
     ...snapshot,
     documents: snapshot.documents.map((document) =>
-      folderIds.has(document.folderId)
-        ? document
-        : {
-            ...document,
-            folderId: rootFolder.id,
-          },
+      normalizeDocumentRecord(document, rootFolder.id, folderIds),
     ),
     folders: normalizedFolders,
     version: WORKSPACE_SNAPSHOT_VERSION,

@@ -6,6 +6,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { pointToParagraph, replaceParagraphRange, reorderList } from "@/lib/domain/editor";
 import {
+  DEFAULT_DOCUMENT_TITLE,
   type CommentThread,
   type Folder,
   type RevisionSettings,
@@ -43,20 +44,18 @@ function createInitialWorkspace(): WorkspaceSnapshot {
 }
 
 function parseWorkspaceSnapshot(value: Partial<WorkspaceSnapshot> | undefined): WorkspaceSnapshot {
-  return normalizeWorkspaceSnapshot(
-    workspaceSnapshotSchema.parse({
-      comments: value?.comments ?? [],
-      documents: value?.documents ?? [],
-      folders: value?.folders ?? [],
-      settings: value?.settings ?? {
-        autoGenerateSuggestions: true,
-        optionsPerComment: 4,
-        preferredModel: "openai/gpt-4.1-mini",
-      },
-      suggestions: value?.suggestions ?? [],
-      version: WORKSPACE_SNAPSHOT_VERSION,
-    }),
-  );
+  return normalizeWorkspaceSnapshot({
+    comments: value?.comments ?? [],
+    documents: value?.documents ?? [],
+    folders: value?.folders ?? [],
+    settings: value?.settings ?? {
+      autoGenerateSuggestions: true,
+      optionsPerComment: 4,
+      preferredModel: "openai/gpt-4.1-mini",
+    },
+    suggestions: value?.suggestions ?? [],
+    version: WORKSPACE_SNAPSHOT_VERSION,
+  } as WorkspaceSnapshot);
 }
 
 function touchDocument(document: WritingDocument) {
@@ -465,7 +464,13 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
               return;
             }
 
-            Object.assign(document, patch);
+            Object.assign(document, {
+              ...patch,
+              title:
+                patch.title === undefined
+                  ? document.title
+                  : patch.title.trim() || DEFAULT_DOCUMENT_TITLE,
+            });
             touchDocument(document);
           }),
         ),

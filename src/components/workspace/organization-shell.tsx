@@ -124,7 +124,7 @@ const FolderRow = memo(function FolderRow({
     id: `folder:${id}`,
   });
 
-  const setNodeRef = (node: HTMLButtonElement | null) => {
+  const setNodeRef = (node: HTMLDivElement | null) => {
     setDraggableNodeRef(node);
     setDroppableNodeRef(node);
   };
@@ -156,7 +156,7 @@ const FolderRow = memo(function FolderRow({
   }, [deleteFolderById, id]);
 
   return (
-    <button
+    <div
       ref={setNodeRef}
       className={cn(
         "flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2",
@@ -164,7 +164,16 @@ const FolderRow = memo(function FolderRow({
         isOver && "bg-sage-soft",
       )}
       onClick={handleOpen}
-      type="button"
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          handleOpen();
+        }
+      }}
       {...listeners}
       {...attributes}
     >
@@ -213,7 +222,7 @@ const FolderRow = memo(function FolderRow({
           ) : null}
         </div>
       </div>
-    </button>
+    </div>
   );
 });
 
