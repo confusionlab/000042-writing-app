@@ -28,8 +28,9 @@ const guardedProxy = clerkMiddleware(async (auth, req) => {
 export default clerkEnabled
   ? guardedProxy
   : (req: NextRequest) => {
-      if (clerkPartiallyConfigured && isProtectedRoute(req)) {
-        return NextResponse.redirect(new URL("/sign-in?reason=clerk-misconfigured", req.url));
+      if (isProtectedRoute(req)) {
+        const reason = clerkPartiallyConfigured ? "clerk-misconfigured" : "auth-unavailable";
+        return NextResponse.redirect(new URL(`/sign-in?reason=${reason}`, req.url));
       }
 
       return NextResponse.next();

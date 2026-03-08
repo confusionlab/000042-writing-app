@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { ArrowRight, BookOpenText, MessageSquareText, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpenText, LockKeyhole, MessageSquareText, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -27,7 +27,7 @@ const surfaces = [
   "Folders, exports, billing, analytics, and service-ready wiring",
 ];
 
-export function LandingPage() {
+export function LandingPage({ clerkEnabled }: { clerkEnabled: boolean }) {
   return (
     <main className="min-h-screen bg-paper text-ink">
       <section className="border-b border-line">
@@ -45,14 +45,20 @@ export function LandingPage() {
             </div>
 
             <div className="mt-10 flex flex-wrap gap-3">
-              <Link href="/app">
+              <Link href="/sign-in">
                 <Button variant="ink" className="gap-2">
-                  Open workspace
+                  Sign in
                   <ArrowRight className="size-4" />
                 </Button>
               </Link>
+              <Link href="/sign-up">
+                <Button className="gap-2">
+                  Create account
+                  <LockKeyhole className="size-4" />
+                </Button>
+              </Link>
               <Link href="/pricing">
-                <Button>See plans</Button>
+                <Button variant="ghost">{clerkEnabled ? "See plans" : "Auth required"}</Button>
               </Link>
             </div>
           </div>

@@ -7,11 +7,15 @@ import { UserButton, useAuth } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
 
 export function WorkspaceAuthControls({ clerkEnabled }: { clerkEnabled: boolean }) {
-  const { isSignedIn } = useAuth();
-
   if (!clerkEnabled) {
     return null;
   }
+
+  return <WorkspaceAuthControlsInner />;
+}
+
+function WorkspaceAuthControlsInner() {
+  const { isSignedIn } = useAuth();
 
   return (
     <div className="flex flex-wrap items-center gap-2">

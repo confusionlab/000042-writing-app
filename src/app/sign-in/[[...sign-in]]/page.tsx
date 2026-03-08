@@ -25,18 +25,16 @@ export default function SignInPage() {
           <h1 className="mt-6 font-serif text-5xl leading-none">
             {serviceStatus.clerkMisconfigured
               ? "Authentication is blocked until both Clerk keys are present."
-              : "Authentication is wired, but running in local mode."}
+              : "Authentication is unavailable until Clerk is configured."}
           </h1>
           <p className="mt-6 text-base leading-8 text-muted">
             {serviceStatus.clerkMisconfigured
               ? "Set both NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY to enable the live auth surface."
-              : "Add your Clerk publishable and secret keys to switch these routes from fallback content to the live auth surface."}
+              : "Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY. The app no longer allows anonymous workspace access."}
           </p>
           <div className="mt-8">
-            <Link href={serviceStatus.clerkMisconfigured ? "/" : "/app"}>
-              <Button variant="ink">
-                {serviceStatus.clerkMisconfigured ? "Back home" : "Open workspace"}
-              </Button>
+            <Link href="/">
+              <Button variant="ink">Back home</Button>
             </Link>
           </div>
         </div>

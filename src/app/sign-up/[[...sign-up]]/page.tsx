@@ -20,21 +20,21 @@ export default function SignUpPage() {
       <main className="flex min-h-screen items-center justify-center bg-paper px-6">
         <div className="w-full max-w-xl border border-line bg-paper-2 p-8">
           <Pill tone={serviceStatus.clerkMisconfigured ? "rose" : "sage"}>
-            {serviceStatus.clerkMisconfigured ? "Clerk misconfigured" : "Service-ready fallback"}
+            {serviceStatus.clerkMisconfigured ? "Clerk misconfigured" : "Clerk not configured"}
           </Pill>
           <h1 className="mt-6 font-serif text-5xl leading-none">
             {serviceStatus.clerkMisconfigured
               ? "Account creation is blocked until Clerk is fully configured."
-              : "Billing and auth routes stay visible before keys are added."}
+              : "Account creation is unavailable until Clerk is configured."}
           </h1>
           <p className="mt-6 text-base leading-8 text-muted">
             {serviceStatus.clerkMisconfigured
               ? "The public key is present, but the server secret is missing. Add CLERK_SECRET_KEY to enable live sign-up."
-              : "The rest of the app is fully usable now. Configure Clerk later and these pages will switch to the live hosted flows automatically."}
+              : "Add NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY. The app no longer exposes anonymous access."}
           </p>
           <div className="mt-8">
-            <Link href="/pricing">
-              <Button variant="ink">See pricing</Button>
+            <Link href="/">
+              <Button variant="ink">Back home</Button>
             </Link>
           </div>
         </div>

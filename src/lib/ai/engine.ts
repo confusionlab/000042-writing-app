@@ -1,6 +1,5 @@
 import "server-only";
 
-import { generateMockLabelRefresh, generateMockOutline, generateMockReview, generateMockRewrite, generateMockStructure } from "@/lib/ai/mock";
 import { callStructuredAi } from "@/lib/ai/openrouter";
 import {
   outlinePrompt,
@@ -22,7 +21,6 @@ import {
   structureInputSchema,
   structureResultSchema,
 } from "@/lib/ai/schemas";
-import { serverServiceState } from "@/lib/server-env";
 
 export async function runServerAiTask(task: unknown, payload: unknown) {
   const parsedTask = aiTaskSchema.parse(task);
@@ -30,10 +28,6 @@ export async function runServerAiTask(task: unknown, payload: unknown) {
   switch (parsedTask) {
     case "outline": {
       const input = outlineInputSchema.parse(payload);
-
-      if (!serverServiceState.ai) {
-        return generateMockOutline(input);
-      }
 
       return callStructuredAi(
         {
@@ -48,10 +42,6 @@ export async function runServerAiTask(task: unknown, payload: unknown) {
     case "rewriteSelection": {
       const input = rewriteInputSchema.parse(payload);
 
-      if (!serverServiceState.ai) {
-        return generateMockRewrite(input);
-      }
-
       return callStructuredAi(
         {
           name: "rewrite_selection",
@@ -64,10 +54,6 @@ export async function runServerAiTask(task: unknown, payload: unknown) {
 
     case "reviewDocument": {
       const input = reviewInputSchema.parse(payload);
-
-      if (!serverServiceState.ai) {
-        return generateMockReview(input);
-      }
 
       return callStructuredAi(
         {
@@ -82,10 +68,6 @@ export async function runServerAiTask(task: unknown, payload: unknown) {
     case "structureDocument": {
       const input = structureInputSchema.parse(payload);
 
-      if (!serverServiceState.ai) {
-        return generateMockStructure(input);
-      }
-
       return callStructuredAi(
         {
           name: "structure_document",
@@ -98,10 +80,6 @@ export async function runServerAiTask(task: unknown, payload: unknown) {
 
     case "refreshLabels": {
       const input = refreshLabelsInputSchema.parse(payload);
-
-      if (!serverServiceState.ai) {
-        return generateMockLabelRefresh(input);
-      }
 
       return callStructuredAi(
         {
