@@ -954,7 +954,7 @@ export function WorkspaceShell({
                                     />
                                     <div className="min-w-0 flex-1">
                                       <Input
-                                        className="h-10 w-auto min-w-[12rem] max-w-full bg-[#f2e39b]/55 px-2 leading-[1.2]"
+                                        className="h-10 w-auto min-w-[12rem] max-w-full bg-[#f2e39b]/55 px-2"
                                         onChange={(event) =>
                                           updatePointLabel(
                                             selectedDocument.id,
@@ -1010,7 +1010,7 @@ export function WorkspaceShell({
                                             id={beat.id}
                                           >
                                             {({ attributes: beatAttributes, listeners: beatListeners }) => (
-                                              <div className="space-y-3">
+                                              <div className={mode === "write" ? "space-y-0" : "space-y-3"}>
                                                 <div className="relative">
                                                   <BlockControls
                                                     addLabel="Add beat"
