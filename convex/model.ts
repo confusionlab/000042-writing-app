@@ -21,6 +21,26 @@ export const sectionValidator = v.object({
   title: v.string(),
 });
 
+export const folderValidator = v.object({
+  color: v.string(),
+  createdAt: v.string(),
+  description: v.optional(v.string()),
+  id: v.string(),
+  name: v.string(),
+  updatedAt: v.string(),
+});
+
+export const documentValidator = v.object({
+  createdAt: v.string(),
+  folderId: v.string(),
+  id: v.string(),
+  sections: v.array(sectionValidator),
+  thesis: v.string(),
+  title: v.string(),
+  tone: v.array(v.string()),
+  updatedAt: v.string(),
+});
+
 export const commentAnchorValidator = v.object({
   beatIds: v.array(v.string()),
   end: v.number(),
@@ -28,8 +48,47 @@ export const commentAnchorValidator = v.object({
   start: v.number(),
 });
 
+export const commentThreadValidator = v.object({
+  anchor: commentAnchorValidator,
+  createdAt: v.string(),
+  diagnosis: v.string(),
+  documentId: v.string(),
+  id: v.string(),
+  instruction: v.string(),
+  optionCount: v.number(),
+  origin: v.union(v.literal("ai"), v.literal("user")),
+  pointId: v.string(),
+  sectionId: v.string(),
+  status: v.union(v.literal("accepted"), v.literal("open"), v.literal("resolved")),
+  suggestionStatus: v.union(v.literal("failed"), v.literal("pending"), v.literal("ready")),
+  updatedAt: v.string(),
+});
+
+export const suggestionValidator = v.object({
+  commentId: v.string(),
+  content: v.string(),
+  createdAt: v.string(),
+  documentId: v.string(),
+  id: v.string(),
+  index: v.number(),
+  label: v.string(),
+  pointId: v.string(),
+  rationale: v.string(),
+  sectionId: v.string(),
+  status: v.union(v.literal("accepted"), v.literal("ready"), v.literal("rejected")),
+});
+
 export const revisionSettingsValidator = v.object({
   autoGenerateSuggestions: v.boolean(),
   optionsPerComment: v.number(),
   preferredModel: v.string(),
+});
+
+export const workspaceSnapshotValidator = v.object({
+  comments: v.array(commentThreadValidator),
+  documents: v.array(documentValidator),
+  folders: v.array(folderValidator),
+  settings: revisionSettingsValidator,
+  suggestions: v.array(suggestionValidator),
+  version: v.literal(1),
 });

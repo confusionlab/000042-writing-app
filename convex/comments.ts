@@ -7,8 +7,10 @@ import { commentAnchorValidator, revisionSettingsValidator } from "./model";
 export const save = mutation({
   args: {
     anchor: commentAnchorValidator,
+    createdAt: v.optional(v.string()),
     diagnosis: v.string(),
-    documentId: v.id("documents"),
+    documentId: v.string(),
+    id: v.string(),
     instruction: v.string(),
     optionCount: v.number(),
     origin: v.union(v.literal("ai"), v.literal("user")),
@@ -23,7 +25,7 @@ export const save = mutation({
 
     return ctx.db.insert("comments", {
       ...args,
-      createdAt: timestamp,
+      createdAt: args.createdAt ?? timestamp,
       updatedAt: timestamp,
       userId,
     });
@@ -32,10 +34,13 @@ export const save = mutation({
 
 export const replaceSuggestions = mutation({
   args: {
-    commentId: v.id("comments"),
+    commentId: v.string(),
     suggestions: v.array(
       v.object({
         content: v.string(),
+        createdAt: v.optional(v.string()),
+        documentId: v.string(),
+        id: v.string(),
         label: v.string(),
         pointId: v.string(),
         rationale: v.string(),
@@ -46,7 +51,10 @@ export const replaceSuggestions = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
-    const comment = await ctx.db.get(args.commentId);
+    const comment = await ctx.db
+      .query("comments")
+      .withIndex("by_user_id", (query) => query.eq("userId", userId).eq("id", args.commentId))
+      .first();
 
     if (!comment || comment.userId !== userId) {
       throw new Error("Comment not found.");
@@ -66,8 +74,9 @@ export const replaceSuggestions = mutation({
         ctx.db.insert("suggestions", {
           commentId: args.commentId,
           content: suggestion.content,
-          createdAt: timestamp,
-          documentId: comment.documentId,
+          createdAt: suggestion.createdAt ?? timestamp,
+          documentId: suggestion.documentId,
+          id: suggestion.id,
           index,
           label: suggestion.label,
           pointId: suggestion.pointId,
@@ -79,7 +88,7 @@ export const replaceSuggestions = mutation({
       ),
     );
 
-    await ctx.db.patch(args.commentId, {
+    await ctx.db.patch(comment._id, {
       suggestionStatus: args.suggestions.length ? "ready" : "failed",
       updatedAt: timestamp,
     });

@@ -14,6 +14,7 @@ import type * as comments from "../comments.js";
 import type * as documents from "../documents.js";
 import type * as folders from "../folders.js";
 import type * as model from "../model.js";
+import type * as workspace from "../workspace.js";
 
 import type {
   ApiFromModules,
@@ -28,6 +29,7 @@ declare const fullApi: ApiFromModules<{
   documents: typeof documents;
   folders: typeof folders;
   model: typeof model;
+  workspace: typeof workspace;
 }>;
 
 /**

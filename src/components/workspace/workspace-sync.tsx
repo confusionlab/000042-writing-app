@@ -1,0 +1,110 @@
+"use client";
+
+import { useEffect, useMemo, useRef } from "react";
+
+import { useAuth } from "@clerk/nextjs";
+import { useMutation, useQuery } from "convex/react";
+
+import { api } from "../../../convex/_generated/api";
+import { type WorkspaceSnapshot } from "@/lib/domain/schema";
+import { useWorkspaceStore } from "@/lib/workspace-store";
+
+function isWorkspaceEmpty(snapshot: WorkspaceSnapshot) {
+  return (
+    snapshot.folders.length === 0 &&
+    snapshot.documents.length === 0 &&
+    snapshot.comments.length === 0 &&
+    snapshot.suggestions.length === 0
+  );
+}
+
+export function WorkspaceSync({ convexEnabled }: { convexEnabled: boolean }) {
+  const { isLoaded, isSignedIn } = useAuth();
+  const hydrated = useWorkspaceStore((state) => state.hydrated);
+  const replaceWorkspace = useWorkspaceStore((state) => state.replaceWorkspace);
+  const snapshot = useWorkspaceStore((state) => ({
+    comments: state.comments,
+    documents: state.documents,
+    folders: state.folders,
+    settings: state.settings,
+    suggestions: state.suggestions,
+    version: 1 as const,
+  }));
+
+  const remoteSnapshot = useQuery(
+    api.workspace.get,
+    convexEnabled && isLoaded && isSignedIn ? {} : "skip",
+  );
+  const syncWorkspace = useMutation(api.workspace.sync);
+
+  const normalizedRemoteSnapshot = useMemo(
+    () =>
+      remoteSnapshot
+        ? ({
+            ...remoteSnapshot,
+            version: 1 as const,
+          } satisfies WorkspaceSnapshot)
+        : undefined,
+    [remoteSnapshot],
+  );
+
+  const localSnapshot = useMemo(
+    () =>
+      ({
+        ...snapshot,
+        version: 1 as const,
+      } satisfies WorkspaceSnapshot),
+    [snapshot],
+  );
+
+  const lastAppliedRemoteRef = useRef<string | null>(null);
+  const lastSyncedLocalRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!convexEnabled || !hydrated || !normalizedRemoteSnapshot) {
+      return;
+    }
+
+    if (isWorkspaceEmpty(normalizedRemoteSnapshot)) {
+      return;
+    }
+
+    const remoteFingerprint = JSON.stringify(normalizedRemoteSnapshot);
+
+    if (
+      remoteFingerprint === lastAppliedRemoteRef.current ||
+      remoteFingerprint === lastSyncedLocalRef.current
+    ) {
+      lastAppliedRemoteRef.current = remoteFingerprint;
+      return;
+    }
+
+    replaceWorkspace(normalizedRemoteSnapshot);
+    lastAppliedRemoteRef.current = remoteFingerprint;
+  }, [convexEnabled, hydrated, normalizedRemoteSnapshot, replaceWorkspace]);
+
+  useEffect(() => {
+    if (!convexEnabled || !hydrated || !isLoaded || !isSignedIn || normalizedRemoteSnapshot === undefined) {
+      return;
+    }
+
+    const localFingerprint = JSON.stringify(localSnapshot);
+
+    if (
+      localFingerprint === lastAppliedRemoteRef.current ||
+      localFingerprint === lastSyncedLocalRef.current
+    ) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      void syncWorkspace({ snapshot: localSnapshot }).then(() => {
+        lastSyncedLocalRef.current = localFingerprint;
+      });
+    }, 500);
+
+    return () => window.clearTimeout(timeout);
+  }, [convexEnabled, hydrated, isLoaded, isSignedIn, localSnapshot, normalizedRemoteSnapshot, syncWorkspace]);
+
+  return null;
+}

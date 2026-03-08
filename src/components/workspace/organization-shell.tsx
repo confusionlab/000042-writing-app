@@ -8,6 +8,7 @@ import { FileText, FolderOpen, Plus, Sparkles } from "lucide-react";
 
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { RequireSignIn } from "@/components/workspace/require-sign-in";
+import { WorkspaceSync } from "@/components/workspace/workspace-sync";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { type AppServiceStatus } from "@/lib/service-status";
@@ -76,6 +77,7 @@ export function OrganizationShell({
 
   return (
     <RequireSignIn clerkEnabled={serviceStatus.clerk}>
+      <WorkspaceSync convexEnabled={serviceStatus.convex} />
       <main className="min-h-screen bg-paper text-ink">
       <section className="border-b border-line bg-paper-2">
         <div className="mx-auto flex min-h-[34vh] w-full max-w-[1500px] flex-col justify-between gap-10 px-6 py-8 lg:px-10">

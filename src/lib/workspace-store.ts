@@ -66,6 +66,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   hydrated: boolean;
   markHydrated: () => void;
   renameFolder: (folderId: string, name: string) => void;
+  replaceWorkspace: (snapshot: WorkspaceSnapshot) => void;
   replaceDocument: (documentId: string, nextDocument: WritingDocument) => void;
   replacePoint: (
     documentId: string,
@@ -232,6 +233,11 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         ),
       hydrated: false,
       markHydrated: () => set({ hydrated: true }),
+      replaceWorkspace: (snapshot) =>
+        set({
+          ...snapshot,
+          hydrated: true,
+        }),
       renameFolder: (folderId, name) =>
         set(
           produce((state: WorkspaceStore) => {

@@ -6,7 +6,7 @@ import { sectionValidator } from "./model";
 
 export const list = query({
   args: {
-    folderId: v.optional(v.id("folders")),
+    folderId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
@@ -26,8 +26,8 @@ export const list = query({
 
 export const getWorkspace = query({
   args: {
-    documentId: v.optional(v.id("documents")),
-    folderId: v.optional(v.id("folders")),
+    documentId: v.optional(v.string()),
+    folderId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
@@ -45,7 +45,12 @@ export const getWorkspace = query({
           .collect()
       : await ctx.db.query("documents").withIndex("by_user", (query) => query.eq("userId", userId)).collect();
 
-    const document = args.documentId ? await ctx.db.get(args.documentId) : null;
+    const document = args.documentId
+      ? await ctx.db
+          .query("documents")
+          .withIndex("by_user_id", (query) => query.eq("userId", userId).eq("id", args.documentId!))
+          .first()
+      : null;
     const comments =
       document && document.userId === userId
         ? await ctx.db.query("comments").withIndex("by_document", (query) => query.eq("documentId", document._id)).collect()
@@ -76,7 +81,8 @@ export const getWorkspace = query({
 
 export const create = mutation({
   args: {
-    folderId: v.id("folders"),
+    folderId: v.string(),
+    id: v.string(),
     sections: v.optional(v.array(sectionValidator)),
     thesis: v.optional(v.string()),
     title: v.string(),
@@ -89,6 +95,7 @@ export const create = mutation({
     return ctx.db.insert("documents", {
       createdAt: timestamp,
       folderId: args.folderId,
+      id: args.id,
       sections: args.sections ?? [],
       thesis: args.thesis ?? "",
       title: args.title,
@@ -101,8 +108,8 @@ export const create = mutation({
 
 export const upsert = mutation({
   args: {
-    documentId: v.id("documents"),
-    folderId: v.id("folders"),
+    documentId: v.string(),
+    folderId: v.string(),
     sections: v.array(sectionValidator),
     thesis: v.string(),
     title: v.string(),
@@ -110,14 +117,18 @@ export const upsert = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
-    const existing = await ctx.db.get(args.documentId);
+    const existing = await ctx.db
+      .query("documents")
+      .withIndex("by_user_id", (query) => query.eq("userId", userId).eq("id", args.documentId))
+      .first();
 
     if (!existing || existing.userId !== userId) {
       throw new Error("Document not found.");
     }
 
-    await ctx.db.patch(args.documentId, {
+    await ctx.db.patch(existing._id, {
       folderId: args.folderId,
+      id: args.documentId,
       sections: args.sections,
       thesis: args.thesis,
       title: args.title,
@@ -129,11 +140,14 @@ export const upsert = mutation({
 
 export const remove = mutation({
   args: {
-    documentId: v.id("documents"),
+    documentId: v.string(),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
-    const existing = await ctx.db.get(args.documentId);
+    const existing = await ctx.db
+      .query("documents")
+      .withIndex("by_user_id", (query) => query.eq("userId", userId).eq("id", args.documentId))
+      .first();
 
     if (!existing || existing.userId !== userId) {
       throw new Error("Document not found.");
@@ -151,7 +165,7 @@ export const remove = mutation({
     await Promise.all([
       ...comments.map((comment) => ctx.db.delete(comment._id)),
       ...suggestions.map((suggestion) => ctx.db.delete(suggestion._id)),
-      ctx.db.delete(args.documentId),
+      ctx.db.delete(existing._id),
     ]);
   },
 });

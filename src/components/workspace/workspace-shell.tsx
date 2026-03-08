@@ -27,6 +27,7 @@ import {
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { PolishPointEditor } from "@/components/workspace/polish-point-editor";
 import { RequireSignIn } from "@/components/workspace/require-sign-in";
+import { WorkspaceSync } from "@/components/workspace/workspace-sync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
@@ -954,6 +955,7 @@ export function WorkspaceShell({
 
   return (
     <RequireSignIn clerkEnabled={serviceStatus.clerk}>
+      <WorkspaceSync convexEnabled={serviceStatus.convex} />
       <main className="min-h-screen bg-paper text-ink">
       <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="border-b border-line lg:border-b-0">
