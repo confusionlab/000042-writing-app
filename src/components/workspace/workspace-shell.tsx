@@ -279,7 +279,7 @@ function PointLabelField({
     <BlockLabelField
       mode={mode}
       className={className}
-      wrapperClassName="pb-4"
+      wrapperClassName="mb-4"
       style={{
         fontSize: "2.25rem",
         lineHeight: "var(--beat-label-line-height)",
@@ -300,7 +300,7 @@ function SectionLabelField({
     <BlockLabelField
       mode={mode}
       className={className}
-      wrapperClassName="pb-6"
+      wrapperClassName="mb-6"
       style={{
         fontSize: "clamp(2.75rem, 5vw, 4rem)",
         lineHeight: 1,
