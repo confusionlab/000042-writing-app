@@ -37,7 +37,7 @@ pnpm dev
 
 Without service keys, the app runs in:
 
-- local demo data mode instead of Convex-backed sync
+- local workspace mode until Convex-backed sync is configured
 - local deterministic AI mode instead of OpenRouter
 - fallback auth / pricing pages instead of live Clerk flows
 

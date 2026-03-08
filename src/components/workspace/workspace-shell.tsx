@@ -56,8 +56,8 @@ import {
   createEmptyBeat,
   stampNow,
 } from "@/lib/domain/schema";
-import { useMockWorkspaceStore } from "@/lib/mock/workspace-store";
 import { type AppServiceStatus } from "@/lib/service-status";
+import { useWorkspaceStore } from "@/lib/workspace-store";
 import { downloadTextFile, formatTimestamp, createId, cn } from "@/lib/utils";
 
 type WorkspaceShellProps = {
@@ -258,29 +258,29 @@ export function WorkspaceShell({
   const [busyTask, setBusyTask] = useState<string | null>(null);
   const [isNavigating, startNavigation] = useTransition();
 
-  const hydrated = useMockWorkspaceStore((state) => state.hydrated);
-  const documents = useMockWorkspaceStore((state) => state.documents);
-  const comments = useMockWorkspaceStore((state) => state.comments);
-  const suggestions = useMockWorkspaceStore((state) => state.suggestions);
-  const settings = useMockWorkspaceStore((state) => state.settings);
-  const createDocumentAction = useMockWorkspaceStore((state) => state.createDocument);
-  const deleteDocument = useMockWorkspaceStore((state) => state.deleteDocument);
-  const updateDocumentMeta = useMockWorkspaceStore((state) => state.updateDocumentMeta);
-  const updateSectionTitle = useMockWorkspaceStore((state) => state.updateSectionTitle);
-  const updatePointLabel = useMockWorkspaceStore((state) => state.updatePointLabel);
-  const updateBeat = useMockWorkspaceStore((state) => state.updateBeat);
-  const addSection = useMockWorkspaceStore((state) => state.addSection);
-  const addPoint = useMockWorkspaceStore((state) => state.addPoint);
-  const addBeat = useMockWorkspaceStore((state) => state.addBeat);
-  const reorderSections = useMockWorkspaceStore((state) => state.reorderSections);
-  const reorderPoints = useMockWorkspaceStore((state) => state.reorderPoints);
-  const reorderBeats = useMockWorkspaceStore((state) => state.reorderBeats);
-  const replacePoint = useMockWorkspaceStore((state) => state.replacePoint);
-  const replaceDocument = useMockWorkspaceStore((state) => state.replaceDocument);
-  const saveComment = useMockWorkspaceStore((state) => state.saveComment);
-  const saveSuggestions = useMockWorkspaceStore((state) => state.saveSuggestions);
-  const acceptSuggestion = useMockWorkspaceStore((state) => state.acceptSuggestion);
-  const updateRevisionSettings = useMockWorkspaceStore((state) => state.updateRevisionSettings);
+  const hydrated = useWorkspaceStore((state) => state.hydrated);
+  const documents = useWorkspaceStore((state) => state.documents);
+  const comments = useWorkspaceStore((state) => state.comments);
+  const suggestions = useWorkspaceStore((state) => state.suggestions);
+  const settings = useWorkspaceStore((state) => state.settings);
+  const createDocumentAction = useWorkspaceStore((state) => state.createDocument);
+  const deleteDocument = useWorkspaceStore((state) => state.deleteDocument);
+  const updateDocumentMeta = useWorkspaceStore((state) => state.updateDocumentMeta);
+  const updateSectionTitle = useWorkspaceStore((state) => state.updateSectionTitle);
+  const updatePointLabel = useWorkspaceStore((state) => state.updatePointLabel);
+  const updateBeat = useWorkspaceStore((state) => state.updateBeat);
+  const addSection = useWorkspaceStore((state) => state.addSection);
+  const addPoint = useWorkspaceStore((state) => state.addPoint);
+  const addBeat = useWorkspaceStore((state) => state.addBeat);
+  const reorderSections = useWorkspaceStore((state) => state.reorderSections);
+  const reorderPoints = useWorkspaceStore((state) => state.reorderPoints);
+  const reorderBeats = useWorkspaceStore((state) => state.reorderBeats);
+  const replacePoint = useWorkspaceStore((state) => state.replacePoint);
+  const replaceDocument = useWorkspaceStore((state) => state.replaceDocument);
+  const saveComment = useWorkspaceStore((state) => state.saveComment);
+  const saveSuggestions = useWorkspaceStore((state) => state.saveSuggestions);
+  const acceptSuggestion = useWorkspaceStore((state) => state.acceptSuggestion);
+  const updateRevisionSettings = useWorkspaceStore((state) => state.updateRevisionSettings);
 
   const selectedDocument =
     documents.find((document) => document.id === activeDocumentId) ??
@@ -977,7 +977,7 @@ export function WorkspaceShell({
                     {serviceStatus.clerk ? "Auth ready" : "Auth off"}
                   </Pill>
                   <Pill tone={serviceStatus.convex ? "sage" : "muted"}>
-                    {serviceStatus.convex ? "Convex live" : "Demo data"}
+                    {serviceStatus.convex ? "Convex live" : "Local workspace"}
                   </Pill>
                   <Pill tone={serviceStatus.ai ? "rose" : "muted"}>
                     {serviceStatus.ai ? "OpenRouter live" : "AI off"}

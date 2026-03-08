@@ -10,8 +10,8 @@ import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { RequireSignIn } from "@/components/workspace/require-sign-in";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
-import { useMockWorkspaceStore } from "@/lib/mock/workspace-store";
 import { type AppServiceStatus } from "@/lib/service-status";
+import { useWorkspaceStore } from "@/lib/workspace-store";
 import { cn, formatTimestamp } from "@/lib/utils";
 
 type OrganizationShellProps = {
@@ -24,11 +24,11 @@ export function OrganizationShell({
   serviceStatus,
 }: OrganizationShellProps) {
   const router = useRouter();
-  const hydrated = useMockWorkspaceStore((state) => state.hydrated);
-  const folders = useMockWorkspaceStore((state) => state.folders);
-  const documents = useMockWorkspaceStore((state) => state.documents);
-  const createFolder = useMockWorkspaceStore((state) => state.createFolder);
-  const createDocument = useMockWorkspaceStore((state) => state.createDocument);
+  const hydrated = useWorkspaceStore((state) => state.hydrated);
+  const folders = useWorkspaceStore((state) => state.folders);
+  const documents = useWorkspaceStore((state) => state.documents);
+  const createFolder = useWorkspaceStore((state) => state.createFolder);
+  const createDocument = useWorkspaceStore((state) => state.createDocument);
 
   const selectedFolder = useMemo(
     () => folders.find((folder) => folder.id === activeFolderId) ?? folders[0] ?? null,
@@ -97,7 +97,7 @@ export function OrganizationShell({
                   {serviceStatus.clerk ? "Auth ready" : "Auth off"}
                 </Pill>
                 <Pill tone={serviceStatus.convex ? "sage" : "muted"}>
-                  {serviceStatus.convex ? "Convex live" : "Demo data"}
+                  {serviceStatus.convex ? "Convex live" : "Local workspace"}
                 </Pill>
                 <Pill tone={serviceStatus.ai ? "rose" : "muted"}>
                   {serviceStatus.ai ? "OpenRouter live" : "AI off"}

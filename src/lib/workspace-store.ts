@@ -12,18 +12,31 @@ import {
   type Suggestion,
   type WritingDocument,
   createDocument,
+  createFolder as createFolderRecord,
   createEmptyBeat,
   createEmptyPoint,
   createEmptySection,
   stampNow,
+  type WorkspaceSnapshot,
+  workspaceSnapshotSchema,
 } from "@/lib/domain/schema";
-import { createSeedWorkspace } from "@/lib/mock/seed";
 import { createId } from "@/lib/utils";
 
 type DocumentMetaPatch = Partial<Pick<WritingDocument, "thesis" | "title" | "tone">>;
 
-function cloneSeed() {
-  return createSeedWorkspace();
+function createInitialWorkspace(): WorkspaceSnapshot {
+  return workspaceSnapshotSchema.parse({
+    comments: [],
+    documents: [],
+    folders: [createFolderRecord("Workspace", "sage")],
+    settings: {
+      autoGenerateSuggestions: true,
+      optionsPerComment: 4,
+      preferredModel: "openai/gpt-4.1-mini",
+    },
+    suggestions: [],
+    version: 1,
+  });
 }
 
 function touchDocument(document: WritingDocument) {
@@ -42,7 +55,7 @@ function findPoint(document: WritingDocument, sectionId: string, pointId: string
   return findSection(document, sectionId)?.points.find((point) => point.id === pointId);
 }
 
-type WorkspaceStore = ReturnType<typeof cloneSeed> & {
+type WorkspaceStore = WorkspaceSnapshot & {
   acceptSuggestion: (suggestionId: string) => void;
   addBeat: (documentId: string, sectionId: string, pointId: string) => void;
   addPoint: (documentId: string, sectionId: string) => void;
@@ -85,10 +98,10 @@ type WorkspaceStore = ReturnType<typeof cloneSeed> & {
   updateSectionTitle: (documentId: string, sectionId: string, title: string) => void;
 };
 
-export const useMockWorkspaceStore = create<WorkspaceStore>()(
+export const useWorkspaceStore = create<WorkspaceStore>()(
   persist(
     (set) => ({
-      ...cloneSeed(),
+      ...createInitialWorkspace(),
       acceptSuggestion: (suggestionId) =>
         set(
           produce((state: WorkspaceStore) => {
@@ -305,7 +318,7 @@ export const useMockWorkspaceStore = create<WorkspaceStore>()(
             touchDocument(document);
           }),
         ),
-      resetWorkspace: () => set({ ...cloneSeed(), hydrated: true }),
+      resetWorkspace: () => set({ ...createInitialWorkspace(), hydrated: true }),
       saveComment: (comment) =>
         set(
           produce((state: WorkspaceStore) => {
@@ -408,7 +421,7 @@ export const useMockWorkspaceStore = create<WorkspaceStore>()(
         ),
     }),
     {
-      name: "writing-app-workspace-v1",
+      name: "writing-app-workspace-v2",
       onRehydrateStorage: () => (state) => {
         state?.markHydrated();
       },
@@ -418,7 +431,7 @@ export const useMockWorkspaceStore = create<WorkspaceStore>()(
 );
 
 export function useDocumentParagraph(documentId: string, sectionId: string, pointId: string) {
-  return useMockWorkspaceStore((state) => {
+  return useWorkspaceStore((state) => {
     const document = state.documents.find((item) => item.id === documentId);
     const point = document?.sections
       .find((section) => section.id === sectionId)
