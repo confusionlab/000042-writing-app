@@ -59,10 +59,10 @@ type WorkspaceShellProps = {
   activeDocumentId?: string;
 };
 
-type InspectorTab = "ai" | "metadata" | "revision";
-
 type ActiveSelection = {
   end: number;
+  overlayLeft: number;
+  overlayTop: number;
   pointId: string;
   sectionId: string;
   start: number;
@@ -239,7 +239,6 @@ export function WorkspaceShell({
   const router = useRouter();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const [mode, setMode] = useState<EditorMode>("write");
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("metadata");
   const [selection, setSelection] = useState<ActiveSelection | null>(null);
   const [selectionInstruction, setSelectionInstruction] = useState("");
   const [importInput, setImportInput] = useState("");
@@ -257,7 +256,6 @@ export function WorkspaceShell({
   const suggestions = useWorkspaceStore((state) => state.suggestions);
   const settings = useWorkspaceStore((state) => state.settings);
   const createDocumentAction = useWorkspaceStore((state) => state.createDocument);
-  const deleteDocument = useWorkspaceStore((state) => state.deleteDocument);
   const updateDocumentMeta = useWorkspaceStore((state) => state.updateDocumentMeta);
   const updateSectionTitle = useWorkspaceStore((state) => state.updateSectionTitle);
   const updatePointLabel = useWorkspaceStore((state) => state.updatePointLabel);
@@ -273,7 +271,6 @@ export function WorkspaceShell({
   const saveComment = useWorkspaceStore((state) => state.saveComment);
   const saveSuggestions = useWorkspaceStore((state) => state.saveSuggestions);
   const acceptSuggestion = useWorkspaceStore((state) => state.acceptSuggestion);
-  const updateRevisionSettings = useWorkspaceStore((state) => state.updateRevisionSettings);
 
   const selectedDocument =
     documents.find((document) => document.id === activeDocumentId) ??
@@ -289,6 +286,24 @@ export function WorkspaceShell({
   const documentSuggestions = useMemo(
     () => suggestions.filter((suggestion) => suggestion.documentId === selectedDocument?.id),
     [selectedDocument?.id, suggestions],
+  );
+  const commentsByPointId = useMemo(
+    () =>
+      deferredComments.reduce<Record<string, CommentThread[]>>((accumulator, comment) => {
+        accumulator[comment.pointId] ??= [];
+        accumulator[comment.pointId].push(comment);
+        return accumulator;
+      }, {}),
+    [deferredComments],
+  );
+  const suggestionsByCommentId = useMemo(
+    () =>
+      documentSuggestions.reduce<Record<string, typeof documentSuggestions>>((accumulator, suggestion) => {
+        accumulator[suggestion.commentId] ??= [];
+        accumulator[suggestion.commentId].push(suggestion);
+        return accumulator;
+      }, {}),
+    [documentSuggestions],
   );
 
   useEffect(() => {
@@ -336,6 +351,13 @@ export function WorkspaceShell({
     };
   }, [exportMenuOpen]);
 
+  useEffect(() => {
+    if (mode !== "polish" && selection) {
+      setSelection(null);
+      setSelectionInstruction("");
+    }
+  }, [mode, selection]);
+
   const currentPointSnapshots = useMemo(
     () => (selectedDocument ? emptyPointSnapshot(selectedDocument) : []),
     [selectedDocument],
@@ -376,6 +398,15 @@ export function WorkspaceShell({
     captureClientEvent("document_exported", { format });
   };
 
+  const handleSelectionChange = (nextSelection: ActiveSelection | null) => {
+    if (!nextSelection) {
+      return;
+    }
+
+    setSelectionInstruction("");
+    setSelection(nextSelection);
+  };
+
   const createCommentFromSelection = async () => {
     if (!selection || !selectionInstruction.trim()) {
       return;
@@ -413,7 +444,6 @@ export function WorkspaceShell({
     };
 
     saveComment(comment);
-    setInspectorTab("revision");
     captureClientEvent("comment_created", { mode: "polish" });
 
     if (!settings.autoGenerateSuggestions) {
@@ -565,8 +595,7 @@ export function WorkspaceShell({
         );
       });
 
-      setInspectorTab("revision");
-      setAiMessage("Editorial review comments added across the document.");
+      setAiMessage("AI comments added across the document.");
       captureClientEvent("document_review_generated");
     } catch (error) {
       setAiMessage(error instanceof Error ? error.message : "Document review failed.");
@@ -706,29 +735,129 @@ export function WorkspaceShell({
               <div className="space-y-4">
                 {section.points.map((point) => {
                   const paragraph = pointToParagraph(point);
+                  const pointComments = commentsByPointId[point.id] ?? [];
 
                   return (
                     <div key={point.id} className="space-y-2">
                       <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
                         {point.label || defaultPointLabel(section.points.indexOf(point))}
                       </div>
-                      <PolishPointEditor
-                        className={selection?.pointId === point.id ? "border-ink" : undefined}
-                        onChange={(nextText) => {
-                          replacePoint(selectedDocument.id, section.id, point.id, (currentPoint) =>
-                            resegmentPoint(currentPoint, nextText),
-                          );
-                        }}
-                        onSelectionChange={(nextSelection) => {
-                          setSelection(nextSelection);
-                          if (nextSelection) {
-                            setInspectorTab("revision");
-                          }
-                        }}
-                        pointId={point.id}
-                        sectionId={section.id}
-                        text={paragraph.text}
-                      />
+                      <div className="relative">
+                        <PolishPointEditor
+                          className={selection?.pointId === point.id ? "border-ink" : undefined}
+                          onChange={(nextText) => {
+                            replacePoint(selectedDocument.id, section.id, point.id, (currentPoint) =>
+                              resegmentPoint(currentPoint, nextText),
+                            );
+                          }}
+                          onSelectionChange={handleSelectionChange}
+                          pointId={point.id}
+                          sectionId={section.id}
+                          text={paragraph.text}
+                        />
+                        {selection?.pointId === point.id ? (
+                          <div
+                            className="absolute z-10 w-[min(320px,calc(100%-2rem))] border border-line bg-paper p-3 shadow-[0_14px_32px_rgba(15,23,42,0.08)]"
+                            style={{
+                              left: `${selection.overlayLeft}px`,
+                              top: `${selection.overlayTop}px`,
+                            }}
+                          >
+                            <div className="space-y-3">
+                              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                                Selected text
+                              </div>
+                              <div className="text-sm leading-6 text-muted">{selection.text}</div>
+                              <Textarea
+                                className="min-h-24"
+                                onChange={(event) => setSelectionInstruction(event.target.value)}
+                                placeholder="Make this sharper. Less abstract. Tie it back to the thesis."
+                                value={selectionInstruction}
+                              />
+                              <Button
+                                className="w-full"
+                                disabled={!selectionInstruction.trim() || busyTask !== null}
+                                onClick={createCommentFromSelection}
+                                type="button"
+                                variant="ink"
+                              >
+                                {busyTask ? "Generating..." : "Create comment"}
+                              </Button>
+                              <Button
+                                className="w-full"
+                                onClick={() => {
+                                  setSelection(null);
+                                  setSelectionInstruction("");
+                                }}
+                                type="button"
+                                variant="ghost"
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                      {pointComments.length ? (
+                        <div className="space-y-3 pt-2">
+                          {pointComments.map((comment) => {
+                            const commentSuggestions = (suggestionsByCommentId[comment.id] ?? []).sort(
+                              (left, right) => left.index - right.index,
+                            );
+
+                            return (
+                              <article key={comment.id} className="border border-line bg-paper-2 p-4">
+                                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                                  {comment.origin === "ai" ? "AI review" : "User comment"}
+                                </div>
+                                <div className="mt-2 border border-dashed border-line bg-paper px-3 py-3 text-sm leading-7">
+                                  {comment.anchor.selectedText}
+                                </div>
+                                <div className="mt-3 text-sm leading-7 text-muted">{comment.instruction}</div>
+                                {comment.diagnosis ? (
+                                  <div className="mt-2 text-sm leading-7 text-muted">{comment.diagnosis}</div>
+                                ) : null}
+
+                                <div className="mt-4 space-y-3">
+                                  {commentSuggestions.length ? (
+                                    commentSuggestions.map((suggestion) => (
+                                      <div key={suggestion.id} className="border border-line bg-paper p-3">
+                                        <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
+                                          {suggestion.label}
+                                        </div>
+                                        <div className="mt-3 font-serif text-[18px] leading-8">
+                                          {suggestion.content}
+                                        </div>
+                                        <div className="mt-3 text-sm leading-7 text-muted">
+                                          {suggestion.rationale}
+                                        </div>
+                                        <div className="mt-4">
+                                          <Button
+                                            onClick={() => acceptSuggestion(suggestion.id)}
+                                            type="button"
+                                            variant="ink"
+                                          >
+                                            Accept
+                                          </Button>
+                                        </div>
+                                      </div>
+                                    ))
+                                  ) : (
+                                    <Button
+                                      disabled={busyTask === comment.id}
+                                      onClick={() => generateSuggestionsForComment(comment)}
+                                      type="button"
+                                      variant="soft"
+                                    >
+                                      Generate suggestions
+                                    </Button>
+                                  )}
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -1025,25 +1154,47 @@ export function WorkspaceShell({
           </div>
 
           <div className="editorial-grid h-[calc(100vh-140px)] overflow-y-auto px-5 py-6 scrollbar-thin">
-            {renderEditorCanvas()}
+            <div className="space-y-6">
+              <div className="border border-line bg-paper p-5">
+                <div className="space-y-3">
+                  <Input
+                    className="h-auto border-0 px-0 py-0 font-serif text-4xl tracking-[-0.04em]"
+                    onChange={(event) =>
+                      updateDocumentMeta(selectedDocument.id, { title: event.target.value })
+                    }
+                    value={selectedDocument.title}
+                  />
+                  <Textarea
+                    className="min-h-28"
+                    onChange={(event) =>
+                      updateDocumentMeta(selectedDocument.id, { thesis: event.target.value })
+                    }
+                    placeholder="State the document's thesis in one or two sentences."
+                    value={selectedDocument.thesis}
+                  />
+                  <Input
+                    onChange={(event) =>
+                      updateDocumentMeta(selectedDocument.id, {
+                        tone: event.target.value
+                          .split(",")
+                          .map((item) => item.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                    placeholder="Precise, reflective, calm"
+                    value={selectedDocument.tone.join(", ")}
+                  />
+                </div>
+              </div>
+
+              {renderEditorCanvas()}
+            </div>
           </div>
         </section>
 
         <aside className="bg-paper-2 lg:border-l lg:border-line">
-          <div className="flex border-b border-line bg-paper px-3 py-3">
-            {(["metadata", "revision", "ai"] as InspectorTab[]).map((tab) => (
-              <button
-                key={tab}
-                className={cn(
-                  "flex-1 border-r border-line px-3 py-2 text-[11px] uppercase tracking-[0.18em] last:border-r-0",
-                  inspectorTab === tab ? "bg-paper-3 text-ink" : "text-muted",
-                )}
-                onClick={() => setInspectorTab(tab)}
-                type="button"
-              >
-                {tab}
-              </button>
-            ))}
+          <div className="border-b border-line bg-paper px-5 py-4 text-[11px] uppercase tracking-[0.18em] text-muted">
+            AI
           </div>
 
           <div className="h-[calc(100vh-61px)] space-y-6 overflow-y-auto p-5 scrollbar-thin">
@@ -1052,172 +1203,6 @@ export function WorkspaceShell({
                 {aiMessage}
               </div>
             ) : null}
-
-            {inspectorTab === "metadata" ? (
-              <div className="space-y-4">
-                <div className="border border-line bg-paper p-4">
-                  <div className="space-y-3">
-                    <Input
-                      onChange={(event) =>
-                        updateDocumentMeta(selectedDocument.id, { title: event.target.value })
-                      }
-                      value={selectedDocument.title}
-                    />
-                    <Textarea
-                      className="min-h-32"
-                      onChange={(event) =>
-                        updateDocumentMeta(selectedDocument.id, { thesis: event.target.value })
-                      }
-                      placeholder="State the document's thesis in one or two sentences."
-                      value={selectedDocument.thesis}
-                    />
-                    <Input
-                      onChange={(event) =>
-                        updateDocumentMeta(selectedDocument.id, {
-                          tone: event.target.value
-                            .split(",")
-                            .map((item) => item.trim())
-                            .filter(Boolean),
-                        })
-                      }
-                      placeholder="Precise, reflective, calm"
-                      value={selectedDocument.tone.join(", ")}
-                    />
-                  </div>
-                </div>
-
-                <div className="border border-line bg-paper p-4">
-                  <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Danger zone</div>
-                  <div className="mt-4 space-y-3">
-                    <Button
-                      onClick={() => {
-                        deleteDocument(selectedDocument.id);
-                        router.push("/");
-                      }}
-                      type="button"
-                      variant="ghost"
-                    >
-                      Delete current draft
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {inspectorTab === "revision" ? (
-              <div className="space-y-4">
-                <div className="border border-line bg-paper p-4">
-                  <div className="space-y-3">
-                    <div className="border border-dashed border-line bg-paper-2 px-3 py-3 text-sm leading-7 text-muted">
-                      {selection ? selection.text : "Select a passage in polish mode to attach a targeted comment."}
-                    </div>
-                    <Textarea
-                      className="min-h-24"
-                      onChange={(event) => setSelectionInstruction(event.target.value)}
-                      placeholder="Make this sharper. Less abstract. Tie it back to the thesis."
-                      value={selectionInstruction}
-                    />
-                    <Button
-                      className="w-full"
-                      disabled={!selection || !selectionInstruction.trim() || busyTask !== null}
-                      onClick={createCommentFromSelection}
-                      type="button"
-                      variant="ink"
-                    >
-                      {busyTask && selection ? "Generating..." : "Create comment"}
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="border border-line bg-paper p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Revision settings</div>
-                    <Button
-                      onClick={() =>
-                        updateRevisionSettings({
-                          autoGenerateSuggestions: !settings.autoGenerateSuggestions,
-                        })
-                      }
-                      type="button"
-                    >
-                      {settings.autoGenerateSuggestions ? "Instant suggestions on" : "Instant suggestions off"}
-                    </Button>
-                  </div>
-                  <div className="mt-4 space-y-3">
-                    <Input
-                      max={5}
-                      min={3}
-                      onChange={(event) =>
-                        updateRevisionSettings({
-                          optionsPerComment: Number(event.target.value),
-                        })
-                      }
-                      type="number"
-                      value={String(settings.optionsPerComment)}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  {deferredComments.map((comment) => {
-                    const commentSuggestions = documentSuggestions
-                      .filter((suggestion) => suggestion.commentId === comment.id)
-                      .sort((left, right) => left.index - right.index);
-
-                    return (
-                      <article key={comment.id} className="border border-line bg-paper p-4">
-                        <div>
-                          <div>
-                            <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                              {comment.origin === "ai" ? "AI review" : "User comment"}
-                            </div>
-                            <div className="mt-2 text-sm leading-7 text-muted">{comment.diagnosis}</div>
-                          </div>
-                        </div>
-                        <div className="mt-4 border border-dashed border-line bg-paper-2 px-3 py-3 text-sm leading-7">
-                          {comment.anchor.selectedText}
-                        </div>
-                        <div className="mt-4 text-sm leading-7">{comment.instruction}</div>
-
-                        <div className="mt-4 space-y-3">
-                          {commentSuggestions.length ? (
-                            commentSuggestions.map((suggestion) => (
-                              <div key={suggestion.id} className="border border-line bg-paper-2 p-3">
-                                <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
-                                  {suggestion.label}
-                                </div>
-                                <div className="mt-3 font-serif text-[18px] leading-8">{suggestion.content}</div>
-                                <div className="mt-3 text-sm leading-7 text-muted">{suggestion.rationale}</div>
-                                <div className="mt-4 flex gap-2">
-                                  <Button
-                                    onClick={() => acceptSuggestion(suggestion.id)}
-                                    type="button"
-                                    variant="ink"
-                                  >
-                                    Accept
-                                  </Button>
-                                </div>
-                              </div>
-                            ))
-                          ) : (
-                            <Button
-                              disabled={busyTask === comment.id}
-                              onClick={() => generateSuggestionsForComment(comment)}
-                              type="button"
-                              variant="soft"
-                            >
-                              Generate suggestions
-                            </Button>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {inspectorTab === "ai" ? (
               <div className="space-y-4">
                 <div className="border border-line bg-paper p-4">
                   <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
@@ -1256,29 +1241,12 @@ export function WorkspaceShell({
                   ) : null}
                 </div>
 
-                <div className="border border-line bg-paper p-4">
-                  <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
-                    <WandSparkles className="size-4" />
-                    Structure lab
-                  </div>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <Button
-                      disabled={busyTask === "structure"}
-                      onClick={refineStructure}
-                      type="button"
-                      variant="ink"
-                    >
-                      Refine structure
-                    </Button>
-                    <Button
-                      disabled={busyTask === "labels"}
-                      onClick={refreshLabels}
-                      type="button"
-                    >
-                      Refresh labels
-                    </Button>
-                  </div>
-                  {structurePreview ? (
+                {structurePreview ? (
+                  <div className="border border-line bg-paper p-4">
+                    <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
+                      <WandSparkles className="size-4" />
+                      Structure proposal
+                    </div>
                     <div className="mt-4 space-y-3 border border-line bg-paper-2 p-4">
                       <div className="font-serif text-2xl leading-tight">{structurePreview.summary}</div>
                       <div className="space-y-2">
@@ -1292,30 +1260,53 @@ export function WorkspaceShell({
                         Apply proposal
                       </Button>
                     </div>
-                  ) : null}
-                </div>
+                  </div>
+                ) : null}
 
-                <div className="border border-line bg-paper p-4">
-                  <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
-                    <RefreshCw className="size-4" />
-                    Editorial review
-                  </div>
-                  <div className="mt-4">
-                    <Button
-                      disabled={busyTask === "review"}
-                      onClick={reviewWholeDocument}
-                      type="button"
-                      variant="ink"
-                    >
-                      Review document
-                    </Button>
-                  </div>
-                </div>
               </div>
-            ) : null}
           </div>
         </aside>
       </div>
+
+      {mode === "polish" ? (
+        <div className="fixed bottom-5 right-5 z-50">
+          <Button
+            className="gap-2 shadow-[0_14px_32px_rgba(15,23,42,0.12)]"
+            disabled={busyTask === "review"}
+            onClick={reviewWholeDocument}
+            type="button"
+            variant="ink"
+          >
+            <RefreshCw className="size-4" />
+            {busyTask === "review" ? "AI Comments..." : "AI Comments"}
+          </Button>
+        </div>
+      ) : null}
+
+      {(mode === "outline" || mode === "write") ? (
+        <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2">
+          <Button
+            className="gap-2 shadow-[0_14px_32px_rgba(15,23,42,0.12)]"
+            disabled={busyTask === "structure"}
+            onClick={refineStructure}
+            type="button"
+            variant="ink"
+          >
+            <WandSparkles className="size-4" />
+            {busyTask === "structure" ? "Refining..." : "Refine structure"}
+          </Button>
+          <Button
+            className="gap-2 shadow-[0_14px_32px_rgba(15,23,42,0.12)]"
+            disabled={busyTask === "labels"}
+            onClick={refreshLabels}
+            type="button"
+            variant="soft"
+          >
+            <RefreshCw className="size-4" />
+            {busyTask === "labels" ? "Refreshing..." : "Refresh labels"}
+          </Button>
+        </div>
+      ) : null}
 
       {isNavigating ? (
         <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 border border-line bg-paper px-4 py-2 text-[11px] uppercase tracking-[0.18em] text-muted">

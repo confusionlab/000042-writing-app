@@ -75,6 +75,22 @@ function findPoint(document: WritingDocument, sectionId: string, pointId: string
   return findSection(document, sectionId)?.points.find((point) => point.id === pointId);
 }
 
+function isDescendantFolder(folders: Folder[], folderId: string, candidateParentId: string) {
+  let cursor = folders.find((folder) => folder.id === candidateParentId);
+  const visited = new Set<string>();
+
+  while (cursor && !visited.has(cursor.id)) {
+    if (cursor.id === folderId) {
+      return true;
+    }
+
+    visited.add(cursor.id);
+    cursor = cursor.parentId ? folders.find((folder) => folder.id === cursor?.parentId) : undefined;
+  }
+
+  return false;
+}
+
 type WorkspaceStore = WorkspaceSnapshot & {
   acceptSuggestion: (suggestionId: string) => void;
   addBeat: (documentId: string, sectionId: string, pointId: string) => void;
@@ -85,6 +101,8 @@ type WorkspaceStore = WorkspaceSnapshot & {
   deleteDocument: (documentId: string) => void;
   hydrated: boolean;
   markHydrated: () => void;
+  moveDocument: (documentId: string, folderId: string) => void;
+  moveFolder: (folderId: string, parentId: string) => void;
   renameFolder: (folderId: string, name: string) => void;
   replaceWorkspace: (snapshot: WorkspaceSnapshot) => void;
   replaceDocument: (documentId: string, nextDocument: WritingDocument) => void;
@@ -246,6 +264,37 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         ),
       hydrated: false,
       markHydrated: () => set({ hydrated: true }),
+      moveDocument: (documentId, folderId) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document || document.folderId === folderId) {
+              return;
+            }
+
+            document.folderId = folderId;
+            touchDocument(document);
+          }),
+        ),
+      moveFolder: (folderId, parentId) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const folder = state.folders.find((item) => item.id === folderId);
+
+            if (
+              !folder ||
+              folder.id === parentId ||
+              folder.parentId === parentId ||
+              isDescendantFolder(state.folders, folderId, parentId)
+            ) {
+              return;
+            }
+
+            folder.parentId = parentId;
+            folder.updatedAt = stampNow();
+          }),
+        ),
       replaceWorkspace: (snapshot) =>
         set({
           ...normalizeWorkspaceSnapshot(snapshot),

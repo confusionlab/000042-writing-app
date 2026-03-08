@@ -1,17 +1,28 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { ChevronRight, FileText, FolderOpen, Plus } from "lucide-react";
+import {
+  DndContext,
+  PointerSensor,
+  type DragEndEvent,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { CSS } from "@dnd-kit/utilities";
+import { ChevronLeft, ChevronRight, Ellipsis, FileText, FolderOpen, Plus } from "lucide-react";
 
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { type Folder } from "@/lib/domain/schema";
 import { WORKSPACE_ROOT_NAME } from "@/lib/domain/schema";
 import { type AppServiceStatus } from "@/lib/service-status";
 import { useWorkspaceStore } from "@/lib/workspace-store";
-import { formatTimestamp } from "@/lib/utils";
+import { cn, formatTimestamp } from "@/lib/utils";
 
 type OrganizationShellProps = {
   serviceStatus: AppServiceStatus;
@@ -32,6 +43,163 @@ type ExplorerItem =
       updatedAt: string;
     };
 
+function FolderRow({
+  description,
+  id,
+  label,
+  onOpen,
+  updatedAt,
+}: {
+  description?: string;
+  id: string;
+  label: string;
+  onOpen: () => void;
+  updatedAt: string;
+}) {
+  const { attributes, isDragging, listeners, setNodeRef: setDraggableNodeRef, transform } = useDraggable({
+    data: {
+      folderId: id,
+      type: "folder",
+    },
+    id: `folder:${id}`,
+  });
+  const { isOver, setNodeRef: setDroppableNodeRef } = useDroppable({
+    data: {
+      folderId: id,
+      type: "folder",
+    },
+    id: `folder:${id}`,
+  });
+
+  const setNodeRef = (node: HTMLButtonElement | null) => {
+    setDraggableNodeRef(node);
+    setDroppableNodeRef(node);
+  };
+
+  return (
+    <button
+      ref={setNodeRef}
+      className={cn(
+        "flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2",
+        isDragging && "opacity-60",
+        isOver && "bg-sage-soft",
+      )}
+      onClick={onOpen}
+      style={{ transform: CSS.Translate.toString(transform) }}
+      type="button"
+      {...listeners}
+      {...attributes}
+    >
+      <div className="min-w-0 flex items-center gap-3">
+        <FolderOpen className="size-4 shrink-0 text-muted" />
+        <div className="min-w-0">
+          <div className="truncate font-medium">{label}</div>
+          {description ? <div className="truncate text-sm text-muted">{description}</div> : null}
+        </div>
+      </div>
+      <div className="shrink-0 text-[11px] uppercase tracking-[0.16em] text-muted">
+        Updated {formatTimestamp(updatedAt)}
+      </div>
+    </button>
+  );
+}
+
+function DraggableDocumentRow({
+  deleteDocument,
+  id,
+  label,
+  onOpen,
+  updatedAt,
+}: {
+  deleteDocument: () => void;
+  id: string;
+  label: string;
+  onOpen: () => void;
+  updatedAt: string;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const { attributes, isDragging, listeners, setNodeRef, transform } = useDraggable({
+    data: {
+      documentId: id,
+      type: "document",
+    },
+    id: `document:${id}`,
+  });
+
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [menuOpen]);
+
+  return (
+    <button
+      ref={setNodeRef}
+      className={cn(
+        "flex w-full cursor-grab items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2 active:cursor-grabbing",
+        isDragging && "opacity-60",
+      )}
+      onClick={onOpen}
+      style={{ transform: CSS.Translate.toString(transform) }}
+      type="button"
+      {...listeners}
+      {...attributes}
+    >
+      <div className="min-w-0 flex items-center gap-3">
+        <FileText className="size-4 shrink-0 text-muted" />
+        <div className="truncate font-medium">{label}</div>
+      </div>
+      <div className="flex shrink-0 items-center gap-3">
+        <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
+          Updated {formatTimestamp(updatedAt)}
+        </div>
+        <div className="relative" ref={menuRef}>
+          <button
+            className="inline-flex size-9 items-center justify-center border border-transparent bg-transparent text-muted transition hover:border-line hover:bg-paper"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setMenuOpen((open) => !open);
+            }}
+            type="button"
+          >
+            <Ellipsis className="size-4" />
+          </button>
+          {menuOpen ? (
+            <div className="absolute right-0 top-full z-20 mt-2 min-w-40 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
+              <button
+                className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setMenuOpen(false);
+                  deleteDocument();
+                }}
+                type="button"
+              >
+                Delete draft
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </button>
+  );
+}
+
 function findRootFolder(folders: Folder[]) {
   return (
     folders.find((folder) => !folder.parentId && folder.name === WORKSPACE_ROOT_NAME) ??
@@ -47,14 +215,22 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const documents = useWorkspaceStore((state) => state.documents);
   const createFolder = useWorkspaceStore((state) => state.createFolder);
   const createDocument = useWorkspaceStore((state) => state.createDocument);
+  const deleteDocument = useWorkspaceStore((state) => state.deleteDocument);
+  const moveDocument = useWorkspaceStore((state) => state.moveDocument);
+  const moveFolder = useWorkspaceStore((state) => state.moveFolder);
+  const settings = useWorkspaceStore((state) => state.settings);
+  const updateRevisionSettings = useWorkspaceStore((state) => state.updateRevisionSettings);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const rootFolder = useMemo(() => findRootFolder(folders), [folders]);
   const foldersById = useMemo(() => new Map(folders.map((folder) => [folder.id, folder])), [folders]);
   const activeFolderId =
     currentFolderId && foldersById.has(currentFolderId) ? currentFolderId : rootFolder?.id ?? null;
   const currentFolder = (activeFolderId ? foldersById.get(activeFolderId) : undefined) ?? rootFolder ?? null;
+  const parentFolder =
+    currentFolder?.parentId ? foldersById.get(currentFolder.parentId) ?? rootFolder : null;
 
   const childFolders = useMemo(
     () =>
@@ -133,11 +309,43 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     router.push(`/${newDocumentId}`);
   };
 
+  const handleDragEnd = (event: DragEndEvent) => {
+    const activeType = event.active.data.current?.type;
+    const targetType = event.over?.data.current?.type;
+    const documentId = event.active.data.current?.documentId;
+    const activeFolderId = event.active.data.current?.folderId;
+    const folderId = event.over?.data.current?.folderId;
+
+    if (targetType !== "folder" || typeof folderId !== "string") {
+      return;
+    }
+
+    if (activeType === "document" && typeof documentId === "string") {
+      moveDocument(documentId, folderId);
+      return;
+    }
+
+    if (activeType === "folder" && typeof activeFolderId === "string") {
+      moveFolder(activeFolderId, folderId);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-paper text-ink">
       <section className="border-b border-line bg-paper-2">
         <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-center justify-between gap-4 px-6 py-6 lg:px-10">
           <div className="flex flex-wrap gap-3">
+            {parentFolder ? (
+              <Button
+                className="gap-2"
+                onClick={() => setCurrentFolderId(parentFolder.id)}
+                type="button"
+                variant="soft"
+              >
+                <ChevronLeft className="size-4" />
+                Up
+              </Button>
+            ) : null}
             <Button className="gap-2" onClick={createNewDraft} type="button" variant="ink">
               <Plus className="size-4" />
               New draft
@@ -153,79 +361,101 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       </section>
 
       <section className="mx-auto w-full max-w-[1500px] px-6 py-8 lg:px-10">
-        <div className="border border-line bg-paper">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
-            <nav className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
-              {breadcrumb.length ? (
-                breadcrumb.map((folder, index) => (
-                  <div key={folder.id} className="flex items-center gap-2">
-                    <button
-                      className="hover:text-ink"
-                      onClick={() => setCurrentFolderId(folder.id)}
-                      type="button"
-                    >
-                      {folder.name}
-                    </button>
-                    {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
-                  </div>
-                ))
-              ) : (
-                <span>All files</span>
-              )}
-            </nav>
+        <div className="mb-6 border border-line bg-paper p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">User settings</div>
+              <div className="mt-1 text-sm text-muted">Default revision behavior for every document.</div>
+            </div>
+            <Button
+              onClick={() =>
+                updateRevisionSettings({
+                  autoGenerateSuggestions: !settings.autoGenerateSuggestions,
+                })
+              }
+              type="button"
+              variant={settings.autoGenerateSuggestions ? "ink" : "soft"}
+            >
+              {settings.autoGenerateSuggestions ? "Instant suggestions on" : "Instant suggestions off"}
+            </Button>
+          </div>
 
-            <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-              {explorerItems.length} {explorerItems.length === 1 ? "item" : "items"}
+          <div className="mt-4 grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
+            <div className="space-y-2">
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Options per comment</div>
+              <Input
+                max={5}
+                min={3}
+                onChange={(event) =>
+                  updateRevisionSettings({
+                    optionsPerComment: Number(event.target.value),
+                  })
+                }
+                type="number"
+                value={String(settings.optionsPerComment)}
+              />
             </div>
           </div>
-
-          <div className="divide-y divide-line">
-            {explorerItems.map((item) =>
-              item.kind === "folder" ? (
-                <button
-                  key={item.id}
-                  className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2"
-                  onClick={() => setCurrentFolderId(item.id)}
-                  type="button"
-                >
-                  <div className="min-w-0 flex items-center gap-3">
-                    <FolderOpen className="size-4 shrink-0 text-muted" />
-                    <div className="min-w-0">
-                      <div className="truncate font-medium">{item.label}</div>
-                      {item.description ? (
-                        <div className="truncate text-sm text-muted">{item.description}</div>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-[11px] uppercase tracking-[0.16em] text-muted">
-                    Updated {formatTimestamp(item.updatedAt)}
-                  </div>
-                </button>
-              ) : (
-                <button
-                  key={item.id}
-                  className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2"
-                  onClick={() => router.push(`/${item.id}`)}
-                  type="button"
-                >
-                  <div className="min-w-0 flex items-center gap-3">
-                    <FileText className="size-4 shrink-0 text-muted" />
-                    <div className="truncate font-medium">{item.label}</div>
-                  </div>
-                  <div className="shrink-0 text-[11px] uppercase tracking-[0.16em] text-muted">
-                    Updated {formatTimestamp(item.updatedAt)}
-                  </div>
-                </button>
-              ),
-            )}
-
-            {explorerItems.length === 0 ? (
-              <div className="px-5 py-10 text-sm text-muted">
-                This folder is empty. Create a draft or make a subfolder here.
-              </div>
-            ) : null}
-          </div>
         </div>
+
+        <DndContext onDragEnd={handleDragEnd} sensors={sensors}>
+          <div className="border border-line bg-paper">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
+              <nav className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
+                {breadcrumb.length ? (
+                  breadcrumb.map((folder, index) => (
+                    <div key={folder.id} className="flex items-center gap-2">
+                      <button
+                        className="hover:text-ink"
+                        onClick={() => setCurrentFolderId(folder.id)}
+                        type="button"
+                      >
+                        {folder.name}
+                      </button>
+                      {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
+                    </div>
+                  ))
+                ) : (
+                  <span>All files</span>
+                )}
+              </nav>
+
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                {explorerItems.length} {explorerItems.length === 1 ? "item" : "items"}
+              </div>
+            </div>
+
+            <div className="divide-y divide-line">
+              {explorerItems.map((item) =>
+                item.kind === "folder" ? (
+                  <FolderRow
+                    key={item.id}
+                    description={item.description}
+                    id={item.id}
+                    label={item.label}
+                    onOpen={() => setCurrentFolderId(item.id)}
+                    updatedAt={item.updatedAt}
+                  />
+                ) : (
+                  <DraggableDocumentRow
+                    deleteDocument={() => deleteDocument(item.id)}
+                    key={item.id}
+                    id={item.id}
+                    label={item.label}
+                    onOpen={() => router.push(`/${item.id}`)}
+                    updatedAt={item.updatedAt}
+                  />
+                ),
+              )}
+
+              {explorerItems.length === 0 ? (
+                <div className="px-5 py-10 text-sm text-muted">
+                  This folder is empty. Create a draft or make a subfolder here.
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </DndContext>
       </section>
     </main>
   );

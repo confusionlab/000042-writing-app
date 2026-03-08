@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 
 type SelectionPayload = {
   end: number;
+  overlayLeft: number;
+  overlayTop: number;
   pointId: string;
   sectionId: string;
   start: number;
@@ -47,6 +49,7 @@ export function PolishPointEditor({
   sectionId,
   text,
 }: PolishPointEditorProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const editor = useEditor({
     content: textToEditorHtml(text),
     editorProps: {
@@ -89,8 +92,23 @@ export function PolishPointEditor({
         return;
       }
 
+      const wrapperRect = containerRef.current?.getBoundingClientRect();
+      const domSelection = window.getSelection();
+      const rangeRect =
+        domSelection && domSelection.rangeCount > 0
+          ? domSelection.getRangeAt(0).getBoundingClientRect()
+          : null;
+      const overlayLeft =
+        wrapperRect && rangeRect
+          ? Math.max(16, Math.min(rangeRect.left - wrapperRect.left, wrapperRect.width - 272))
+          : 16;
+      const overlayTop =
+        wrapperRect && rangeRect ? rangeRect.bottom - wrapperRect.top + 12 : 16;
+
       onSelectionChange({
         end: textBeforeEnd.length,
+        overlayLeft,
+        overlayTop,
         pointId,
         sectionId,
         start: textBeforeStart.length,
@@ -129,7 +147,7 @@ export function PolishPointEditor({
   }, [onSelectionChange]);
 
   return (
-    <div className={cn("border border-line bg-paper px-4 py-4", className)}>
+    <div ref={containerRef} className={cn("relative border border-line bg-paper px-4 py-4", className)}>
       <EditorContent editor={editor} />
     </div>
   );
