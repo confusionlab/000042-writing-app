@@ -1004,7 +1004,7 @@ export function WorkspaceShell({
                                       items={point.beats.map((beat) => beat.id)}
                                       strategy={verticalListSortingStrategy}
                                     >
-                                      <div className="space-y-3">
+                                      <div className={mode === "write" ? "space-y-0" : "space-y-3"}>
                                         {point.beats.map((beat, beatIndex) => (
                                           <SortableBlock
                                             key={beat.id}
