@@ -1149,6 +1149,7 @@ export function WorkspaceShell({
                                               scopeClass="beat-controls"
                                             />
                                             <BlockLabelField
+                                              className="h-auto min-h-0 p-0"
                                               mode={mode}
                                               onChange={(event) =>
                                                 updateBeat(
