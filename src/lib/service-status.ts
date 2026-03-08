@@ -4,12 +4,10 @@ import { publicServiceState } from "@/lib/env";
 import { serverServiceState } from "@/lib/server-env";
 
 export function getAppServiceStatus() {
-  const clerk = publicServiceState.clerk && serverServiceState.clerk;
-
   return {
     ai: serverServiceState.ai,
-    clerk,
-    clerkMisconfigured: publicServiceState.clerk !== serverServiceState.clerk,
+    clerk: publicServiceState.clerk,
+    clerkServer: serverServiceState.clerk,
     convex: publicServiceState.convex,
     posthog: publicServiceState.posthog,
     sentry: publicServiceState.sentry || serverServiceState.sentry,

@@ -26,6 +26,7 @@ import {
 
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { PolishPointEditor } from "@/components/workspace/polish-point-editor";
+import { RequireSignIn } from "@/components/workspace/require-sign-in";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
@@ -952,7 +953,8 @@ export function WorkspaceShell({
   );
 
   return (
-    <main className="min-h-screen bg-paper text-ink">
+    <RequireSignIn clerkEnabled={serviceStatus.clerk}>
+      <main className="min-h-screen bg-paper text-ink">
       <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="border-b border-line lg:border-b-0">
           <div className="border-b border-line bg-paper/90 px-5 py-4 backdrop-blur">
@@ -971,12 +973,8 @@ export function WorkspaceShell({
 
               <div className="flex flex-col items-start gap-3 lg:items-end">
                 <div className="flex flex-wrap gap-2">
-                  <Pill tone={serviceStatus.clerk ? "sage" : serviceStatus.clerkMisconfigured ? "rose" : "muted"}>
-                    {serviceStatus.clerk
-                      ? "Auth live"
-                      : serviceStatus.clerkMisconfigured
-                        ? "Auth misconfigured"
-                        : "Auth off"}
+                  <Pill tone={serviceStatus.clerk ? "sage" : "muted"}>
+                    {serviceStatus.clerk ? "Auth ready" : "Auth off"}
                   </Pill>
                   <Pill tone={serviceStatus.convex ? "sage" : "muted"}>
                     {serviceStatus.convex ? "Convex live" : "Demo data"}
@@ -1351,6 +1349,7 @@ export function WorkspaceShell({
           Navigating
         </div>
       ) : null}
-    </main>
+      </main>
+    </RequireSignIn>
   );
 }

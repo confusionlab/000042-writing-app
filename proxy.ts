@@ -9,9 +9,7 @@ const clerkSignUpUrl = process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL?.trim();
 const clerkEnabled = Boolean(
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY,
 );
-const clerkPartiallyConfigured = Boolean(
-  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.CLERK_SECRET_KEY,
-) && !clerkEnabled;
+const clerkClientEnabled = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
 const isProtectedRoute = createRouteMatcher(["/app(.*)"]);
 
@@ -29,8 +27,9 @@ export default clerkEnabled
   ? guardedProxy
   : (req: NextRequest) => {
       if (isProtectedRoute(req)) {
-        const reason = clerkPartiallyConfigured ? "clerk-misconfigured" : "auth-unavailable";
-        return NextResponse.redirect(new URL(`/sign-in?reason=${reason}`, req.url));
+        if (!clerkClientEnabled) {
+          return NextResponse.redirect(new URL("/sign-in?reason=auth-unavailable", req.url));
+        }
       }
 
       return NextResponse.next();

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { FileText, FolderOpen, Plus, Sparkles } from "lucide-react";
 
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
+import { RequireSignIn } from "@/components/workspace/require-sign-in";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { useMockWorkspaceStore } from "@/lib/mock/workspace-store";
@@ -74,7 +75,8 @@ export function OrganizationShell({
   };
 
   return (
-    <main className="min-h-screen bg-paper text-ink">
+    <RequireSignIn clerkEnabled={serviceStatus.clerk}>
+      <main className="min-h-screen bg-paper text-ink">
       <section className="border-b border-line bg-paper-2">
         <div className="mx-auto flex min-h-[34vh] w-full max-w-[1500px] flex-col justify-between gap-10 px-6 py-8 lg:px-10">
           <div className="flex flex-wrap items-start justify-between gap-6">
@@ -91,12 +93,8 @@ export function OrganizationShell({
 
             <div className="flex flex-col items-start gap-3 lg:items-end">
               <div className="flex flex-wrap gap-2">
-                <Pill tone={serviceStatus.clerk ? "sage" : serviceStatus.clerkMisconfigured ? "rose" : "muted"}>
-                  {serviceStatus.clerk
-                    ? "Auth live"
-                    : serviceStatus.clerkMisconfigured
-                      ? "Auth misconfigured"
-                      : "Auth off"}
+                <Pill tone={serviceStatus.clerk ? "sage" : "muted"}>
+                  {serviceStatus.clerk ? "Auth ready" : "Auth off"}
                 </Pill>
                 <Pill tone={serviceStatus.convex ? "sage" : "muted"}>
                   {serviceStatus.convex ? "Convex live" : "Demo data"}
@@ -215,6 +213,7 @@ export function OrganizationShell({
           ) : null}
         </div>
       </section>
-    </main>
+      </main>
+    </RequireSignIn>
   );
 }
