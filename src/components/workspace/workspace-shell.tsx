@@ -877,235 +877,224 @@ export function WorkspaceShell({
           items={selectedDocument.sections.map((section) => section.id)}
           strategy={verticalListSortingStrategy}
         >
-          <div className="space-y-0">
-            {selectedDocument.sections.map((section) => (
-              <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
-                {({ attributes, listeners }) => (
-                  <section className="space-y-0 px-4 pt-0">
-                    <div className="section-label-row relative">
-                      <BlockControls
-                        addLabel="Add section"
-                        dragHandleProps={{ attributes, listeners }}
-                        onAdd={() => addSection(selectedDocument.id)}
-                        scopeClass="section-controls"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <input
-                          className="w-full bg-transparent px-0 py-0 text-ink outline-none placeholder:text-muted"
-                          onChange={(event) =>
-                            updateSectionTitle(selectedDocument.id, section.id, event.target.value)
-                          }
-                          placeholder="Untitled section"
-                          style={{
-                            fontFamily: "var(--font-serif)",
-                            fontSize: "clamp(3rem, 5vw, 3.75rem)",
-                            fontWeight: 500,
-                            letterSpacing: "-0.05em",
-                            lineHeight: 1,
-                          }}
-                          value={section.title}
-                        />
-                      </div>
-                    </div>
-
-                    <DndContext
-                      collisionDetection={closestCenter}
-                      onDragEnd={(event) => {
-                        if (!event.over || event.active.id === event.over.id) {
-                          return;
-                        }
-
-                        const activeIndex = section.points.findIndex((point) => point.id === event.active.id);
-                        const overIndex = section.points.findIndex((point) => point.id === event.over?.id);
-
-                        if (activeIndex >= 0 && overIndex >= 0) {
-                          reorderPoints(selectedDocument.id, section.id, activeIndex, overIndex);
-                        }
+          {selectedDocument.sections.map((section) => (
+            <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
+              {({ attributes, listeners }) => (
+                <section className="px-4">
+                  <div className="section-label-row relative">
+                    <BlockControls
+                      addLabel="Add section"
+                      dragHandleProps={{ attributes, listeners }}
+                      onAdd={() => addSection(selectedDocument.id)}
+                      scopeClass="section-controls"
+                    />
+                    <input
+                      className="w-full bg-transparent px-0 py-0 text-ink outline-none placeholder:text-muted"
+                      onChange={(event) =>
+                        updateSectionTitle(selectedDocument.id, section.id, event.target.value)
+                      }
+                      placeholder="Untitled section"
+                      style={{
+                        fontFamily: "var(--font-serif)",
+                        fontSize: "clamp(3rem, 5vw, 3.75rem)",
+                        fontWeight: 500,
+                        letterSpacing: "-0.05em",
+                        lineHeight: 1,
                       }}
-                      sensors={sensors}
+                      value={section.title}
+                    />
+                  </div>
+
+                  <DndContext
+                    collisionDetection={closestCenter}
+                    onDragEnd={(event) => {
+                      if (!event.over || event.active.id === event.over.id) {
+                        return;
+                      }
+
+                      const activeIndex = section.points.findIndex((point) => point.id === event.active.id);
+                      const overIndex = section.points.findIndex((point) => point.id === event.over?.id);
+
+                      if (activeIndex >= 0 && overIndex >= 0) {
+                        reorderPoints(selectedDocument.id, section.id, activeIndex, overIndex);
+                      }
+                    }}
+                    sensors={sensors}
+                  >
+                    <SortableContext
+                      items={section.points.map((point) => point.id)}
+                      strategy={verticalListSortingStrategy}
                     >
-                      <SortableContext
-                        items={section.points.map((point) => point.id)}
-                        strategy={verticalListSortingStrategy}
-                      >
-                        <div className="space-y-0">
-                          {section.points.map((point, pointIndex) => (
-                            <SortableBlock
-                              key={point.id}
-                              className={cn(
-                                "point-block bg-paper",
-                                mode === "write" ? "py-0" : "px-4 py-0",
-                              )}
-                              id={point.id}
-                            >
-                              {({ attributes: pointAttributes, listeners: pointListeners }) => (
-                                <div className="space-y-0">
-                    <div className="point-label-row relative">
-                      <BlockControls
-                        addLabel="Add point"
-                        dragHandleProps={{
-                                        attributes: pointAttributes,
-                                        listeners: pointListeners,
-                                      }}
-                                      onAdd={() => addPoint(selectedDocument.id, section.id)}
-                                      scopeClass="point-controls"
-                                    />
-                                    <div className="min-w-0">
-                                      <div className="relative inline-block max-w-full bg-[#f2e39b]/55 align-top">
-                                        <span
-                                          aria-hidden="true"
-                                          className="invisible inline-flex h-10 items-center whitespace-pre px-2 leading-[1.2]"
-                                        >
-                                          {point.label || " "}
-                                        </span>
-                                        <Input
-                                          className="absolute inset-0 h-10 min-w-0 bg-transparent px-2 leading-[1.2]"
-                                          onChange={(event) =>
-                                            updatePointLabel(
-                                              selectedDocument.id,
-                                              section.id,
-                                              point.id,
-                                              event.target.value,
-                                            )
-                                          }
-                                          placeholder={defaultPointLabel(pointIndex)}
-                                          value={point.label ?? ""}
-                                        />
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <DndContext
-                                    collisionDetection={closestCenter}
-                                    onDragEnd={(event) => {
-                                      if (!event.over || event.active.id === event.over.id) {
-                                        return;
-                                      }
-
-                                      const activeIndex = point.beats.findIndex(
-                                        (beat) => beat.id === event.active.id,
-                                      );
-                                      const overIndex = point.beats.findIndex(
-                                        (beat) => beat.id === event.over?.id,
-                                      );
-
-                                      if (activeIndex >= 0 && overIndex >= 0) {
-                                        reorderBeats(
-                                          selectedDocument.id,
-                                          section.id,
-                                          point.id,
-                                          activeIndex,
-                                          overIndex,
-                                        );
-                                      }
-                                    }}
-                                    sensors={sensors}
+                      {section.points.map((point, pointIndex) => (
+                        <SortableBlock
+                          key={point.id}
+                          className={cn(
+                            "point-block bg-paper",
+                            mode === "write" ? "py-0" : "px-4 py-0",
+                          )}
+                          id={point.id}
+                        >
+                          {({ attributes: pointAttributes, listeners: pointListeners }) => (
+                            <>
+                              <div className="point-label-row relative">
+                                <BlockControls
+                                  addLabel="Add point"
+                                  dragHandleProps={{
+                                    attributes: pointAttributes,
+                                    listeners: pointListeners,
+                                  }}
+                                  onAdd={() => addPoint(selectedDocument.id, section.id)}
+                                  scopeClass="point-controls"
+                                />
+                                <div className="relative inline-block max-w-full bg-[#f2e39b]/55 align-top">
+                                  <span
+                                    aria-hidden="true"
+                                    className="invisible inline-flex h-10 items-center whitespace-pre px-2 leading-[1.2]"
                                   >
-                                    <SortableContext
-                                      items={point.beats.map((beat) => beat.id)}
-                                      strategy={verticalListSortingStrategy}
-                                    >
-                                      <div className="space-y-0">
-                                        {point.beats.map((beat, beatIndex) => (
-                                          <SortableBlock
-                                            key={beat.id}
-                                            className={cn(
-                                              "beat-block bg-paper",
-                                              mode === "write" ? "py-0" : "px-3 py-0",
-                                            )}
-                                            id={beat.id}
-                                          >
-                                            {({ attributes: beatAttributes, listeners: beatListeners }) => (
-                                              <div
-                                                className={cn(
-                                                  "beat-shell py-3",
-                                                  mode === "write" ? "space-y-0" : "space-y-3",
-                                                )}
-                                              >
-                                                <div className="beat-label-row relative">
-                                                  <BlockControls
-                                                    addLabel="Add beat"
-                                                    dragHandleProps={{
-                                                      attributes: beatAttributes,
-                                                      listeners: beatListeners,
-                                                    }}
-                                                    onAdd={() =>
-                                                      addBeat(selectedDocument.id, section.id, point.id)
-                                                    }
-                                                    scopeClass="beat-controls"
-                                                  />
-                                                  <Input
-                                                    className={cn(
-                                                      "font-semibold placeholder:font-semibold",
-                                                      mode === "write" ? "px-0" : undefined,
-                                                    )}
-                                                    onChange={(event) =>
-                                                      updateBeat(
-                                                        selectedDocument.id,
-                                                        section.id,
-                                                        point.id,
-                                                        beat.id,
-                                                        {
-                                                          label: event.target.value,
-                                                          labelStatus: "fresh",
-                                                        },
-                                                      )
-                                                    }
-                                                    placeholder={defaultBeatLabel(beatIndex)}
-                                                    style={{
-                                                      fontWeight: 600,
-                                                      fontSize: "var(--beat-label-size)",
-                                                      lineHeight: "var(--beat-label-line-height)",
-                                                    }}
-                                                    value={beat.label ?? ""}
-                                                  />
-                                                </div>
-
-                                                {mode === "write" ? (
-                                                  <div className="beat-body-row relative">
-                                                    <Textarea
-                                                      autosize
-                                                      className="bg-paper px-0 py-0"
-                                                      onChange={(event) =>
-                                                        updateBeat(
-                                                          selectedDocument.id,
-                                                          section.id,
-                                                          point.id,
-                                                          beat.id,
-                                                          {
-                                                            content: event.target.value,
-                                                          },
-                                                        )
-                                                      }
-                                                      placeholder="Draft the sentence or beat here."
-                                                      style={{
-                                                        fontSize: "var(--editorial-copy-size)",
-                                                        lineHeight: "var(--editorial-copy-line-height)",
-                                                      }}
-                                                      value={beat.content}
-                                                    />
-                                                  </div>
-                                                ) : null}
-                                              </div>
-                                            )}
-                                          </SortableBlock>
-                                        ))}
-                                      </div>
-                                    </SortableContext>
-                                  </DndContext>
+                                    {point.label || " "}
+                                  </span>
+                                  <Input
+                                    className="absolute inset-0 h-10 min-w-0 bg-transparent px-2 leading-[1.2]"
+                                    onChange={(event) =>
+                                      updatePointLabel(
+                                        selectedDocument.id,
+                                        section.id,
+                                        point.id,
+                                        event.target.value,
+                                      )
+                                    }
+                                    placeholder={defaultPointLabel(pointIndex)}
+                                    value={point.label ?? ""}
+                                  />
                                 </div>
-                              )}
-                            </SortableBlock>
-                          ))}
-                        </div>
-                      </SortableContext>
-                    </DndContext>
+                              </div>
 
-                  </section>
-                )}
-              </SortableBlock>
-            ))}
-          </div>
+                              <DndContext
+                                collisionDetection={closestCenter}
+                                onDragEnd={(event) => {
+                                  if (!event.over || event.active.id === event.over.id) {
+                                    return;
+                                  }
+
+                                  const activeIndex = point.beats.findIndex(
+                                    (beat) => beat.id === event.active.id,
+                                  );
+                                  const overIndex = point.beats.findIndex(
+                                    (beat) => beat.id === event.over?.id,
+                                  );
+
+                                  if (activeIndex >= 0 && overIndex >= 0) {
+                                    reorderBeats(
+                                      selectedDocument.id,
+                                      section.id,
+                                      point.id,
+                                      activeIndex,
+                                      overIndex,
+                                    );
+                                  }
+                                }}
+                                sensors={sensors}
+                              >
+                                <SortableContext
+                                  items={point.beats.map((beat) => beat.id)}
+                                  strategy={verticalListSortingStrategy}
+                                >
+                                  {point.beats.map((beat, beatIndex) => (
+                                    <SortableBlock
+                                      key={beat.id}
+                                      className={cn(
+                                        "beat-block bg-paper",
+                                        mode === "write" ? "py-0" : "px-3 py-0",
+                                      )}
+                                      id={beat.id}
+                                    >
+                                      {({ attributes: beatAttributes, listeners: beatListeners }) => (
+                                        <div
+                                          className={cn(
+                                            "beat-shell py-3",
+                                            mode === "write" ? "space-y-0" : "space-y-3",
+                                          )}
+                                        >
+                                          <div className="beat-label-row relative">
+                                            <BlockControls
+                                              addLabel="Add beat"
+                                              dragHandleProps={{
+                                                attributes: beatAttributes,
+                                                listeners: beatListeners,
+                                              }}
+                                              onAdd={() =>
+                                                addBeat(selectedDocument.id, section.id, point.id)
+                                              }
+                                              scopeClass="beat-controls"
+                                            />
+                                            <Input
+                                              className={cn(
+                                                "font-semibold placeholder:font-semibold",
+                                                mode === "write" ? "px-0" : undefined,
+                                              )}
+                                              onChange={(event) =>
+                                                updateBeat(
+                                                  selectedDocument.id,
+                                                  section.id,
+                                                  point.id,
+                                                  beat.id,
+                                                  {
+                                                    label: event.target.value,
+                                                    labelStatus: "fresh",
+                                                  },
+                                                )
+                                              }
+                                              placeholder={defaultBeatLabel(beatIndex)}
+                                              style={{
+                                                fontWeight: 600,
+                                                fontSize: "var(--beat-label-size)",
+                                                lineHeight: "var(--beat-label-line-height)",
+                                              }}
+                                              value={beat.label ?? ""}
+                                            />
+                                          </div>
+
+                                          {mode === "write" ? (
+                                            <div className="beat-body-row relative">
+                                              <Textarea
+                                                autosize
+                                                className="bg-paper px-0 py-0"
+                                                onChange={(event) =>
+                                                  updateBeat(
+                                                    selectedDocument.id,
+                                                    section.id,
+                                                    point.id,
+                                                    beat.id,
+                                                    {
+                                                      content: event.target.value,
+                                                    },
+                                                  )
+                                                }
+                                                placeholder="Draft the sentence or beat here."
+                                                style={{
+                                                  fontSize: "var(--editorial-copy-size)",
+                                                  lineHeight: "var(--editorial-copy-line-height)",
+                                                }}
+                                                value={beat.content}
+                                              />
+                                            </div>
+                                          ) : null}
+                                        </div>
+                                      )}
+                                    </SortableBlock>
+                                  ))}
+                                </SortableContext>
+                              </DndContext>
+                            </>
+                          )}
+                        </SortableBlock>
+                      ))}
+                    </SortableContext>
+                  </DndContext>
+                </section>
+              )}
+            </SortableBlock>
+          ))}
         </SortableContext>
       </DndContext>
     );
