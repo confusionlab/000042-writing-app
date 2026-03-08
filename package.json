@@ -7,8 +7,6 @@
     "convex:dev": "convex dev --once --typecheck disable",
     "dev": "next dev",
     "lint": "eslint .",
-    "platform:apply": "node scripts/platform-sync.mjs apply",
-    "platform:plan": "node scripts/platform-sync.mjs plan",
     "start": "next start",
     "typecheck": "tsc --noEmit"
   },

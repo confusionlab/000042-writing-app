@@ -41,44 +41,6 @@ Without service keys, the app runs in:
 - local deterministic AI mode instead of OpenRouter
 - fallback auth / pricing pages instead of live Clerk flows
 
-## Platform sync
-
-Use `platform/unified.config.json` as the single source of truth for local env, Convex, Vercel, and Clerk wiring.
-
-1. Copy the template if needed:
-
-```bash
-cp platform/unified.config.example.json platform/unified.config.json
-```
-
-2. Fill values in `platform/unified.config.json`.
-
-3. Preview changes:
-
-```bash
-pnpm platform:plan
-```
-
-4. Apply changes:
-
-```bash
-pnpm platform:apply
-```
-
-Helpful scoped runs:
-
-```bash
-node scripts/platform-sync.mjs plan --target dev
-node scripts/platform-sync.mjs plan --target prod
-node scripts/platform-sync.mjs plan --services convex,vercel
-```
-
-Notes:
-
-- `platform/unified.config.json` is gitignored.
-- Remote providers skip blank values instead of overwriting secrets with empty strings.
-- Remaining non-automatable work is tracked in `manualRequired`.
-
 ## Service setup notes
 
 ### Clerk
@@ -94,6 +56,7 @@ Notes:
 ### Convex
 
 - Add `NEXT_PUBLIC_CONVEX_URL`.
+- Add `CONVEX_DEPLOYMENT` if you want local development to connect to a real Convex deployment instead of demo mode.
 - Configure your Convex deployment, then run:
 
 ```bash
@@ -123,6 +86,17 @@ pnpm convex:dev
   - `SENTRY_AUTH_TOKEN`
   - `SENTRY_ORG`
   - `SENTRY_PROJECT`
+
+## Manual platform setup
+
+Set local and hosted environment variables directly in each platform you use:
+
+- Local development: edit `.env.local`.
+- Vercel: add project env vars in the Vercel dashboard.
+- Convex: configure deployment env vars with the Convex CLI or dashboard.
+- Clerk: manage instance settings, domains, redirects, and JWT templates in Clerk.
+
+This repo no longer includes a unified sync layer for platform configuration.
 
 ## Verification
 

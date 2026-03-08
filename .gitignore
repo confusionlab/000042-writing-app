@@ -34,9 +34,6 @@ yarn-error.log*
 .env*
 !/.env.example
 
-# platform config source of truth (contains secrets locally)
-/platform/unified.config.json
-
 # vercel
 .vercel
 
