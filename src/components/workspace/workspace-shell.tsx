@@ -1055,27 +1055,29 @@ export function WorkspaceShell({
                                                 </div>
 
                                                 {mode === "write" ? (
-                                                  <Textarea
-                                                    autosize
-                                                    className="bg-paper px-0 py-0"
-                                                    onChange={(event) =>
-                                                      updateBeat(
-                                                        selectedDocument.id,
-                                                        section.id,
-                                                        point.id,
-                                                        beat.id,
-                                                        {
-                                                          content: event.target.value,
-                                                        },
-                                                      )
-                                                    }
-                                                    placeholder="Draft the sentence or beat here."
-                                                    style={{
-                                                      fontSize: "var(--editorial-copy-size)",
-                                                      lineHeight: "var(--editorial-copy-line-height)",
-                                                    }}
-                                                    value={beat.content}
-                                                  />
+                                                  <div className="beat-body-row relative">
+                                                    <Textarea
+                                                      autosize
+                                                      className="bg-paper px-0 py-0"
+                                                      onChange={(event) =>
+                                                        updateBeat(
+                                                          selectedDocument.id,
+                                                          section.id,
+                                                          point.id,
+                                                          beat.id,
+                                                          {
+                                                            content: event.target.value,
+                                                          },
+                                                        )
+                                                      }
+                                                      placeholder="Draft the sentence or beat here."
+                                                      style={{
+                                                        fontSize: "var(--editorial-copy-size)",
+                                                        lineHeight: "var(--editorial-copy-line-height)",
+                                                      }}
+                                                      value={beat.content}
+                                                    />
+                                                  </div>
                                                 ) : null}
                                               </div>
                                             )}

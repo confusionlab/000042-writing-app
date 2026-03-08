@@ -115,8 +115,10 @@ textarea {
 .section-label-row:focus-within .section-controls,
 .point-label-row:hover .point-controls,
 .point-label-row:focus-within .point-controls,
-.beat-label-row:hover .beat-controls,
-.beat-label-row:focus-within .beat-controls {
+.beat-block:has(.beat-label-row:hover) .beat-controls,
+.beat-block:has(.beat-label-row:focus-within) .beat-controls,
+.beat-block:has(.beat-body-row:hover) .beat-controls,
+.beat-block:has(.beat-body-row:focus-within) .beat-controls {
   opacity: 1;
   pointer-events: auto;
 }
@@ -125,8 +127,12 @@ textarea {
 .section-block:has(.point-label-row:focus-within) .section-controls,
 .section-block:has(.beat-label-row:hover) .section-controls,
 .section-block:has(.beat-label-row:focus-within) .section-controls,
+.section-block:has(.beat-body-row:hover) .section-controls,
+.section-block:has(.beat-body-row:focus-within) .section-controls,
 .point-block:has(.beat-label-row:hover) .point-controls,
-.point-block:has(.beat-label-row:focus-within) .point-controls {
+.point-block:has(.beat-label-row:focus-within) .point-controls,
+.point-block:has(.beat-body-row:hover) .point-controls,
+.point-block:has(.beat-body-row:focus-within) .point-controls {
   opacity: 0;
   pointer-events: none;
 }
