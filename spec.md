@@ -208,6 +208,7 @@ Beat
   id
   label
   content
+  leadingBreak
 ```
 
 Authoring rules:
@@ -219,6 +220,7 @@ Authoring rules:
 - If a point label is missing, the UI should show a placeholder such as `Point #1`
 - If a beat label is missing, the UI should show a placeholder such as `Beat #1`
 - Placeholder numbering should reflect the current visible order within its parent container
+- A beat may optionally declare a visual line break before itself without becoming a new point
 
 ### 4.3 Output Semantics
 
@@ -231,6 +233,7 @@ Final prose is derived from beat content:
 - Beats combine into a paragraph
 - Points combine into a section
 - Sections combine into the full piece
+- A beat-level line break may appear inside a point for emphasis without changing the point into multiple paragraphs
 
 ## 5. Editing Modes
 
@@ -284,6 +287,7 @@ Behavior:
 - Each beat appears on its own line or block, similar to block-based editors like Notion
 - Hierarchy remains visible while writing
 - Supports drag-and-drop reordering of sections, points, and beats
+- A beat may visually indicate that it starts after an intentional line break within the same point
 
 This mode keeps structure visible while allowing the writer to draft actual sentences.
 
@@ -314,6 +318,20 @@ Editing behavior:
 - User writes a specific editorial instruction
 - AI returns 3 to 5 rewrite options for that exact selection
 
+Direct editing behavior:
+
+- Users can edit condensed prose directly in polish mode
+- Direct editing must not break the underlying section / point / beat structure
+- Polish mode should preserve structure by mapping prose edits back into the existing beat model using deterministic rules
+
+Structural constraints:
+
+- Each point still remains one paragraph-level container
+- Each paragraph in polish mode maps to exactly one point
+- Direct text editing should be allowed freely within a single paragraph
+- Direct text editing should not silently merge two points or split one point into multiple points
+- If a user attempts an edit across paragraph boundaries, the UI should either block it or convert it into an explicit structural operation instead of guessing
+
 This mode should support both:
 
 - A focused iterative workflow on one passage
@@ -340,8 +358,127 @@ In polish mode:
 - Beat boundaries are not shown as separate line-broken blocks
 - Multiple beats within a point are rendered as a normal paragraph
 - The document reads as regular writing
+- A beat may insert a single intentional line break inside the rendered paragraph flow for emphasis
 
 This allows the user to evaluate rhythm, transitions, and sentence quality in a more natural reading form.
+
+## 6.3 Intra-Point Line Breaks
+
+The system should support intentional line breaks between beats inside the same point.
+
+Purpose:
+
+- Allow emphasis or pacing shifts
+- Preserve rhetorical impact without forcing the writer to create a new point
+
+Example use case:
+
+- A point contains a short opening or closing sentence separated by a line break for emphasis
+
+Rule:
+
+- A line break between two beats does not create a new point
+- A point remains the paragraph-level structural unit even if one or more beat boundaries render with a line break
+
+Suggested model:
+
+- Store this as a beat-level formatting flag such as `leadingBreak`
+- The break belongs to the following beat, meaning "render a line break before this beat"
+
+Rendering by mode:
+
+- Outline mode: show the beat as a normal outline item, optionally with a subtle marker if needed
+- Write mode: show the break explicitly between beats so the writer can understand pacing
+- Polish mode: render the line break in the prose view while keeping the content inside the same point
+
+Export semantics:
+
+- The exported result may contain a single line break inside a point when that break is intentional
+- This should not be interpreted as a paragraph break unless the user explicitly converts it into a new point
+
+## 6.4 Selection Mapping in Polish Mode
+
+When polish mode renders prose, the app should still preserve hidden source mapping back to the underlying beats.
+
+Conceptually:
+
+- A paragraph is rendered from the ordered beats inside one point
+- Each beat contributes a text range to the final paragraph
+- The rendered paragraph should retain invisible offset metadata so selections can be mapped back to source beats
+
+This means a text selection in polish mode can resolve to:
+
+- A range inside one beat
+- A range spanning multiple consecutive beats within one point
+- A full beat
+- Multiple full beats within one point
+
+For direct text editing in MVP, edits should be constrained to a single point.
+
+Commenting may later support broader selections, but direct prose editing should remain structurally local.
+
+Selections may include an intentional intra-point line break if it falls within the selected beat range.
+
+## 6.5 Beat Preservation Rules in Polish Mode
+
+When a user edits prose in polish mode, the app should apply the smallest structural change possible.
+
+### Case 1: Edit fully inside one beat
+
+Rule:
+
+- Update only that beat's `content`
+- Keep the beat in place
+- Keep neighboring beats unchanged
+- Keep the beat label unchanged unless the user edits the label separately
+
+### Case 2: Edit spans multiple beats within one point
+
+Rule:
+
+- Treat the touched beats as one editable range
+- Replace only the affected range
+- Re-segment the edited text back into beats after the edit
+- Leave untouched beats before and after the selection unchanged
+
+Resegmentation principle:
+
+- Use minimal structural change
+- Prefer preserving the existing number of beats when the edited text still fits that shape
+- If the edited text clearly becomes shorter or longer, allow the affected beats to merge or split
+
+Practical behavior:
+
+- If multiple beats become one continuous thought, they may merge into fewer beats
+- If one edited region now contains multiple distinct sentence groups, it may split into more beats
+- This merge/split behavior applies only inside the edited range, not the entire point
+- If the edited range includes an intentional intra-point line break, the break should be preserved unless the replacement clearly removes that rhetorical separation
+
+### Case 3: Edit attempts to cross point boundaries
+
+Rule:
+
+- Do not guess
+- The UI should prevent or interrupt this action
+- If supported later, it should become an explicit restructure action such as "merge points" or "move sentence to previous paragraph"
+
+## 6.6 Labels After Polish-Mode Edits
+
+Point and beat labels are internal intent labels, not guaranteed summaries of final prose.
+
+After direct prose edits:
+
+- Untouched labels remain unchanged
+- Labels on edited beats may become stale
+- The system may keep them temporarily, but should surface that they may need refresh
+
+Suggested behavior:
+
+- If an edited beat still roughly matches its prior intent, keep the existing label
+- If an edited beat changes meaning substantially, clear the label or mark it for rename suggestion
+- The UI may offer a quick action such as "Regenerate beat labels" or "Refresh point/beat labels"
+
+This preserves writing flow without forcing users to rename structure on every sentence edit.
 
 ## 7. AI Workflows
 
@@ -534,7 +671,65 @@ Positioning summary:
 - More opinionated than a blank-page editor
 - More writing-focused than a generic document app
 
-## 11. Key UX Characteristics
+## 11. Visual Design Direction
+
+The product should follow a restrained editorial interface style.
+
+Core aesthetic:
+
+- Flat
+- Not rounded
+- Serif-forward
+- Pastel
+- Simple
+
+### 11.1 Shape Language
+
+The interface should avoid soft, pill-like UI patterns.
+
+Guidelines:
+
+- Prefer square or near-square corners
+- Use flat surfaces over elevated card-heavy UI
+- Avoid bubbly controls and overly friendly consumer-app styling
+- Use borders, spacing, and typography for hierarchy more than shadows or rounded containers
+
+### 11.2 Typography
+
+Typography should feel literary, editorial, and intentional.
+
+Guidelines:
+
+- Serif should be the primary visual voice
+- The type system should feel suitable for reading and writing, not dashboard-like
+- Headings and long-form text should both benefit from the chosen serif direction
+- Supporting UI text may use a secondary typeface if needed, but the overall impression should remain serif-led
+
+### 11.3 Color Direction
+
+The interface should use a soft pastel palette.
+
+Guidelines:
+
+- Prefer muted, calm colors over saturated product-style accents
+- Keep contrast strong enough for readability even within a pastel palette
+- Use color sparingly and intentionally so the interface stays focused
+- The palette should support long writing sessions without feeling loud or sterile
+
+### 11.4 Simplicity Standard
+
+Simplicity here means reduction, not emptiness.
+
+The interface should:
+
+- Feel clean and quiet
+- Avoid visual clutter
+- Avoid decorative UI that competes with the writing
+- Preserve enough structure and density that the writing hierarchy remains easy to scan
+
+The result should feel more like a focused editorial tool than a generic SaaS dashboard.
+
+## 12. Key UX Characteristics
 
 The product should feel:
 
@@ -552,7 +747,7 @@ It should avoid:
 - Chat-first AI UX that breaks writing flow
 - Heavy enterprise complexity
 
-## 12. Suggested MVP Scope
+## 13. Suggested MVP Scope
 
 An MVP could include:
 
@@ -569,19 +764,11 @@ An MVP could include:
 11. Comment-based rewrite suggestions
 12. AI-generated comments on passages
 
-## 13. Open Product Questions
+## 14. Open Product Questions
 
 These points are implied but not yet fully specified.
 
-### 13.1 Polish Mode Editing Semantics
-
-Need to define:
-
-- How text selection maps back to underlying beats
-- Whether users can freely edit condensed prose directly
-- How edits in polish mode split or merge beats under the hood
-
-### 13.2 AI Suggestion Persistence
+### 14.1 AI Suggestion Persistence
 
 Need to define:
 
@@ -589,7 +776,7 @@ Need to define:
 - Whether suggestion history is versioned
 - Whether accepted suggestions remain auditable
 
-### 13.3 Export Formats
+### 14.2 Export Formats
 
 Need to define:
 
@@ -597,7 +784,7 @@ Need to define:
 - Markdown export
 - PDF or share link export
 
-### 13.4 Collaboration Scope
+### 14.3 Collaboration Scope
 
 Need to define later whether the app is:
 
@@ -606,7 +793,7 @@ Need to define later whether the app is:
 
 Current description suggests the Google Docs comparison is about comments UX, not real-time multiplayer.
 
-## 14. Concise Product Definition
+## 15. Concise Product Definition
 
 This app is a web-based, subscription writing tool for structured short-to-medium-form composition.
 
