@@ -20,7 +20,6 @@ import {
   ListTree,
   PenSquare,
   RefreshCw,
-  Sparkles,
   WandSparkles,
 } from "lucide-react";
 
@@ -48,12 +47,11 @@ import {
   type CommentThread,
   type EditorMode,
   type WritingDocument,
-  createDocument as createDocumentRecord,
   createEmptyBeat,
   stampNow,
 } from "@/lib/domain/schema";
 import { useWorkspaceStore } from "@/lib/workspace-store";
-import { downloadTextFile, formatTimestamp, createId, cn } from "@/lib/utils";
+import { downloadTextFile, createId, cn } from "@/lib/utils";
 
 type WorkspaceShellProps = {
   activeDocumentId?: string;
@@ -241,8 +239,6 @@ export function WorkspaceShell({
   const [mode, setMode] = useState<EditorMode>("write");
   const [selection, setSelection] = useState<ActiveSelection | null>(null);
   const [selectionInstruction, setSelectionInstruction] = useState("");
-  const [importInput, setImportInput] = useState("");
-  const [outlinePreview, setOutlinePreview] = useState<OutlineResult | null>(null);
   const [structurePreview, setStructurePreview] = useState<StructureResult | null>(null);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<string | null>(null);
@@ -255,7 +251,6 @@ export function WorkspaceShell({
   const comments = useWorkspaceStore((state) => state.comments);
   const suggestions = useWorkspaceStore((state) => state.suggestions);
   const settings = useWorkspaceStore((state) => state.settings);
-  const createDocumentAction = useWorkspaceStore((state) => state.createDocument);
   const updateDocumentMeta = useWorkspaceStore((state) => state.updateDocumentMeta);
   const updateSectionTitle = useWorkspaceStore((state) => state.updateSectionTitle);
   const updatePointLabel = useWorkspaceStore((state) => state.updatePointLabel);
@@ -602,48 +597,6 @@ export function WorkspaceShell({
     } finally {
       setBusyTask(null);
     }
-  };
-
-  const generateOutline = async () => {
-    if (!importInput.trim()) {
-      return;
-    }
-
-    setBusyTask("outline");
-    try {
-      const result = await runAiTask<OutlineResult>("outline", {
-        freeform: importInput,
-        preferredTone: selectedDocument.tone,
-      });
-
-      setOutlinePreview(result);
-      setAiMessage("Structured outline generated.");
-      captureClientEvent("outline_import_generated");
-    } catch (error) {
-      setAiMessage(error instanceof Error ? error.message : "Outline generation failed.");
-    } finally {
-      setBusyTask(null);
-    }
-  };
-
-  const applyOutlinePreview = (target: "current" | "new") => {
-    if (!outlinePreview) {
-      return;
-    }
-
-    if (target === "current") {
-      replaceDocument(selectedDocument.id, outlineToDocument(outlinePreview, selectedDocument));
-    } else {
-      const newDocument = outlineToDocument(
-        outlinePreview,
-        createDocumentRecord(selectedFolderId, { title: outlinePreview.title }),
-      );
-      const newId = createDocumentAction(selectedFolderId, newDocument);
-      router.push(`/${newId}`);
-    }
-
-    setOutlinePreview(null);
-    setImportInput("");
   };
 
   const refineStructure = async () => {
@@ -1098,19 +1051,13 @@ export function WorkspaceShell({
 
   return (
     <main className="min-h-screen bg-paper text-ink">
-      <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <section className="border-b border-line lg:border-b-0">
+      <div className="min-h-screen">
+        <section>
           <div className="border-b border-line bg-paper/90 px-5 py-4 backdrop-blur">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-2">
-                <Link href="/" className="text-[11px] uppercase tracking-[0.18em] text-muted hover:text-ink">
-                  Back to workspace
-                </Link>
-                <div className="font-serif text-4xl tracking-[-0.04em]">{selectedDocument.title}</div>
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                  Updated {formatTimestamp(selectedDocument.updatedAt)}
-                </div>
-              </div>
+              <Link href="/" className="text-[11px] uppercase tracking-[0.18em] text-muted hover:text-ink">
+                Back to workspace
+              </Link>
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
@@ -1158,7 +1105,7 @@ export function WorkspaceShell({
               <div className="border border-line bg-paper p-5">
                 <div className="space-y-3">
                   <Input
-                    className="h-auto border-0 px-0 py-0 font-serif text-4xl tracking-[-0.04em]"
+                    className="h-auto border-0 px-0 py-0 font-serif text-4xl leading-tight tracking-[-0.04em]"
                     onChange={(event) =>
                       updateDocumentMeta(selectedDocument.id, { title: event.target.value })
                     }
@@ -1187,85 +1134,38 @@ export function WorkspaceShell({
                 </div>
               </div>
 
+              {aiMessage ? (
+                <div className="border border-line bg-paper px-4 py-3 text-sm leading-7 text-muted">
+                  {aiMessage}
+                </div>
+              ) : null}
+
+              {structurePreview ? (
+                <div className="border border-line bg-paper p-4">
+                  <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
+                    <WandSparkles className="size-4" />
+                    Structure proposal
+                  </div>
+                  <div className="mt-4 space-y-3 border border-line bg-paper-2 p-4">
+                    <div className="font-serif text-2xl leading-tight">{structurePreview.summary}</div>
+                    <div className="space-y-2">
+                      {structurePreview.highlights.map((highlight) => (
+                        <div key={highlight} className="text-sm leading-7 text-muted">
+                          {highlight}
+                        </div>
+                      ))}
+                    </div>
+                    <Button onClick={applyStructureProposal} type="button" variant="ink">
+                      Apply proposal
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
               {renderEditorCanvas()}
             </div>
           </div>
         </section>
-
-        <aside className="bg-paper-2 lg:border-l lg:border-line">
-          <div className="border-b border-line bg-paper px-5 py-4 text-[11px] uppercase tracking-[0.18em] text-muted">
-            AI
-          </div>
-
-          <div className="h-[calc(100vh-61px)] space-y-6 overflow-y-auto p-5 scrollbar-thin">
-            {aiMessage ? (
-              <div className="border border-line bg-paper px-3 py-3 text-sm leading-7 text-muted">
-                {aiMessage}
-              </div>
-            ) : null}
-              <div className="space-y-4">
-                <div className="border border-line bg-paper p-4">
-                  <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
-                    <Sparkles className="size-4" />
-                    Freeform to structure
-                  </div>
-                  <Textarea
-                    className="mt-4 min-h-32"
-                    onChange={(event) => setImportInput(event.target.value)}
-                    placeholder="Paste rough notes, a transcript, or a loose draft."
-                    value={importInput}
-                  />
-                  <div className="mt-4 flex gap-2">
-                    <Button
-                      disabled={busyTask === "outline"}
-                      onClick={generateOutline}
-                      type="button"
-                      variant="ink"
-                    >
-                      Generate outline
-                    </Button>
-                  </div>
-                  {outlinePreview ? (
-                    <div className="mt-4 space-y-3 border border-line bg-paper-2 p-4">
-                      <div className="font-serif text-2xl">{outlinePreview.title}</div>
-                      <div className="text-sm leading-7 text-muted">{outlinePreview.thesis}</div>
-                      <div className="flex flex-wrap gap-2">
-                        <Button onClick={() => applyOutlinePreview("current")} type="button" variant="ink">
-                          Apply to current draft
-                        </Button>
-                        <Button onClick={() => applyOutlinePreview("new")} type="button">
-                          Create as new draft
-                        </Button>
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-
-                {structurePreview ? (
-                  <div className="border border-line bg-paper p-4">
-                    <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
-                      <WandSparkles className="size-4" />
-                      Structure proposal
-                    </div>
-                    <div className="mt-4 space-y-3 border border-line bg-paper-2 p-4">
-                      <div className="font-serif text-2xl leading-tight">{structurePreview.summary}</div>
-                      <div className="space-y-2">
-                        {structurePreview.highlights.map((highlight) => (
-                          <div key={highlight} className="text-sm leading-7 text-muted">
-                            {highlight}
-                          </div>
-                        ))}
-                      </div>
-                      <Button onClick={applyStructureProposal} type="button" variant="ink">
-                        Apply proposal
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-
-              </div>
-          </div>
-        </aside>
       </div>
 
       {mode === "polish" ? (

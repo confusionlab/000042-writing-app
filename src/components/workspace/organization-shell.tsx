@@ -18,11 +18,13 @@ import { ChevronLeft, ChevronRight, Ellipsis, FileText, FolderOpen, Plus } from 
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { type Folder } from "@/lib/domain/schema";
+import { Textarea } from "@/components/ui/textarea";
+import { type OutlineResult } from "@/lib/ai/schemas";
+import { createEmptyBeat, type Folder } from "@/lib/domain/schema";
 import { WORKSPACE_ROOT_NAME } from "@/lib/domain/schema";
 import { type AppServiceStatus } from "@/lib/service-status";
 import { useWorkspaceStore } from "@/lib/workspace-store";
-import { cn, formatTimestamp } from "@/lib/utils";
+import { cn, createId, formatTimestamp } from "@/lib/utils";
 
 type OrganizationShellProps = {
   serviceStatus: AppServiceStatus;
@@ -42,6 +44,23 @@ type ExplorerItem =
       label: string;
       updatedAt: string;
     };
+
+async function runAiTask<T>(task: string, payload: unknown) {
+  const response = await fetch("/api/ai", {
+    body: JSON.stringify({ payload, task }),
+    headers: {
+      "Content-Type": "application/json",
+    },
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    const details = await response.text();
+    throw new Error(details || "AI request failed.");
+  }
+
+  return (await response.json()) as T;
+}
 
 function FolderRow({
   description,
@@ -222,7 +241,31 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const updateRevisionSettings = useWorkspaceStore((state) => state.updateRevisionSettings);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  const [createFromTextOpen, setCreateFromTextOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [busyTask, setBusyTask] = useState<"fromText" | null>(null);
+  const createMenuRef = useRef<HTMLDivElement | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
+
+  useEffect(() => {
+    if (!createMenuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!createMenuRef.current?.contains(event.target as Node)) {
+        setCreateMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [createMenuOpen]);
 
   const rootFolder = useMemo(() => findRootFolder(folders), [folders]);
   const foldersById = useMemo(() => new Map(folders.map((folder) => [folder.id, folder])), [folders]);
@@ -309,6 +352,52 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     router.push(`/${newDocumentId}`);
   };
 
+  const createDraftFromText = async () => {
+    if (!importText.trim()) {
+      return;
+    }
+
+    setBusyTask("fromText");
+    setCreateError(null);
+
+    try {
+      const result = await runAiTask<OutlineResult>("outline", {
+        freeform: importText,
+        preferredTone: ["Precise", "Reflective", "Calm"],
+      });
+      const newDocumentId = createDocument(currentFolder.id, {
+        sections: result.sections.map((section) => ({
+          id: createId("section"),
+          points: section.points.map((point) => ({
+            beats: point.beats.map((beat) =>
+              createEmptyBeat({
+                content: beat.content,
+                label: beat.label,
+                leadingBreak: beat.leadingBreak,
+              }),
+            ),
+            id: createId("point"),
+            label: point.label,
+            labelStatus: "fresh" as const,
+          })),
+          title: section.title,
+        })),
+        thesis: result.thesis,
+        title: result.title,
+        tone: result.tone,
+      });
+
+      setCreateFromTextOpen(false);
+      setCreateMenuOpen(false);
+      setImportText("");
+      router.push(`/${newDocumentId}`);
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : "Draft generation failed.");
+    } finally {
+      setBusyTask(null);
+    }
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const activeType = event.active.data.current?.type;
     const targetType = event.over?.data.current?.type;
@@ -346,10 +435,42 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                 Up
               </Button>
             ) : null}
-            <Button className="gap-2" onClick={createNewDraft} type="button" variant="ink">
-              <Plus className="size-4" />
-              New draft
-            </Button>
+            <div className="relative" ref={createMenuRef}>
+              <Button
+                className="gap-2"
+                onClick={() => setCreateMenuOpen((open) => !open)}
+                type="button"
+                variant="ink"
+              >
+                <Plus className="size-4" />
+                New draft
+              </Button>
+              {createMenuOpen ? (
+                <div className="absolute left-0 top-full z-20 mt-2 min-w-48 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
+                  <button
+                    className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                    onClick={() => {
+                      setCreateMenuOpen(false);
+                      setCreateFromTextOpen(false);
+                      createNewDraft();
+                    }}
+                    type="button"
+                  >
+                    From scratch
+                  </button>
+                  <button
+                    className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                    onClick={() => {
+                      setCreateFromTextOpen(true);
+                      setCreateMenuOpen(false);
+                    }}
+                    type="button"
+                  >
+                    From a text
+                  </button>
+                </div>
+              ) : null}
+            </div>
             <Button className="gap-2" onClick={createNewFolder} type="button">
               <FolderOpen className="size-4" />
               New folder
@@ -361,6 +482,50 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       </section>
 
       <section className="mx-auto w-full max-w-[1500px] px-6 py-8 lg:px-10">
+        {createFromTextOpen ? (
+          <div className="mb-6 border border-line bg-paper p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">From a text</div>
+                <div className="mt-1 text-sm text-muted">
+                  Paste rough notes, a transcript, or a loose draft and create a structured document.
+                </div>
+              </div>
+              <Button
+                onClick={() => {
+                  setCreateFromTextOpen(false);
+                  setImportText("");
+                  setCreateError(null);
+                }}
+                type="button"
+                variant="ghost"
+              >
+                Close
+              </Button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <Textarea
+                className="min-h-40"
+                onChange={(event) => setImportText(event.target.value)}
+                placeholder="Paste rough notes, a transcript, or a loose draft."
+                value={importText}
+              />
+              {createError ? <div className="text-sm text-muted">{createError}</div> : null}
+              <div className="flex gap-2">
+                <Button
+                  disabled={!importText.trim() || busyTask === "fromText"}
+                  onClick={createDraftFromText}
+                  type="button"
+                  variant="ink"
+                >
+                  {busyTask === "fromText" ? "Creating..." : "Create draft"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         <div className="mb-6 border border-line bg-paper p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
