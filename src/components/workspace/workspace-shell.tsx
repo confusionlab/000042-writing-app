@@ -35,7 +35,6 @@ import {
 import { PolishPointEditor } from "@/components/workspace/polish-point-editor";
 import { Button } from "@/components/ui/button";
 import { EditableField } from "@/components/ui/editable-field";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type OutlineResult,
@@ -423,6 +422,7 @@ export function WorkspaceShell({
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<string | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [isNavigating, startNavigation] = useTransition();
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -532,6 +532,10 @@ export function WorkspaceShell({
       setSelectionInstruction("");
     }
   }, [mode, selection]);
+
+  useEffect(() => {
+    setTitleDraft(null);
+  }, [selectedDocument?.id, selectedDocument?.title]);
 
   const currentPointSnapshots = useMemo(
     () => (selectedDocument ? emptyPointSnapshot(selectedDocument) : []),
@@ -1286,9 +1290,14 @@ export function WorkspaceShell({
                   <Textarea
                     autosize
                     className="min-h-0 resize-none px-0 py-2 text-center font-serif tracking-[-0.04em] placeholder:text-muted"
-                    onChange={(event) =>
-                      updateDocumentMeta(selectedDocument.id, { title: event.target.value })
-                    }
+                    onBlur={(event) => {
+                      const nextTitle = event.currentTarget.value.trim() || DEFAULT_DOCUMENT_TITLE;
+                      setTitleDraft(null);
+                      updateDocumentMeta(selectedDocument.id, { title: nextTitle });
+                    }}
+                    onChange={(event) => {
+                      setTitleDraft(event.target.value);
+                    }}
                     onFocus={(event) => {
                       const currentValue = event.currentTarget.value.trim();
 
@@ -1299,13 +1308,13 @@ export function WorkspaceShell({
                         event.currentTarget.select();
                       }
                     }}
-                    placeholder="Untitled document"
                     rows={1}
                     style={{
                       fontSize: "clamp(2.75rem, 5vw, 4rem)",
                       lineHeight: 1.08,
+                      minHeight: "calc(clamp(2.75rem, 5vw, 4rem) * 1.08 + 1rem)",
                     }}
-                    value={selectedDocument.title}
+                    value={titleDraft ?? selectedDocument.title}
                   />
 
                   <div className="space-y-4">
