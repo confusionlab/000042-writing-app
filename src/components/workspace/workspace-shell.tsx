@@ -240,6 +240,30 @@ function BlockLabelField({
   );
 }
 
+function BeatBodyField({
+  mode,
+  className,
+  style,
+  ...props
+}: { mode: EditorMode } & ComponentProps<typeof Textarea>) {
+  return (
+    <Textarea
+      className={cn(
+        "min-h-0 font-semibold placeholder:font-semibold",
+        mode === "write" ? "px-0" : undefined,
+        className,
+      )}
+      style={{
+        fontSize: "var(--beat-label-size)",
+        fontWeight: 600,
+        lineHeight: "var(--beat-label-line-height)",
+        ...style,
+      }}
+      {...props}
+    />
+  );
+}
+
 function emptyPointSnapshot(document: WritingDocument) {
   return document.sections.flatMap((section) =>
     section.points.map<PointSnapshot>((point) => ({
@@ -1066,9 +1090,9 @@ export function WorkspaceShell({
 
                                           {mode === "write" ? (
                                             <div className="beat-body-row relative">
-                                              <Textarea
+                                              <BeatBodyField
                                                 autosize
-                                                className="bg-paper px-0 py-0"
+                                                mode={mode}
                                                 onChange={(event) =>
                                                   updateBeat(
                                                     selectedDocument.id,
@@ -1081,10 +1105,6 @@ export function WorkspaceShell({
                                                   )
                                                 }
                                                 placeholder="Draft the sentence or beat here."
-                                                style={{
-                                                  fontSize: "var(--editorial-copy-size)",
-                                                  lineHeight: "var(--editorial-copy-line-height)",
-                                                }}
                                                 value={beat.content}
                                               />
                                             </div>
