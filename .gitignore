@@ -32,6 +32,10 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!/.env.example
+
+# platform config source of truth (contains secrets locally)
+/platform/unified.config.json
 
 # vercel
 .vercel

@@ -41,13 +41,53 @@ Without service keys, the app runs in:
 - local deterministic AI mode instead of OpenRouter
 - fallback auth / pricing pages instead of live Clerk flows
 
+## Platform sync
+
+Use `platform/unified.config.json` as the single source of truth for local env, Convex, Vercel, and Clerk wiring.
+
+1. Copy the template if needed:
+
+```bash
+cp platform/unified.config.example.json platform/unified.config.json
+```
+
+2. Fill values in `platform/unified.config.json`.
+
+3. Preview changes:
+
+```bash
+pnpm platform:plan
+```
+
+4. Apply changes:
+
+```bash
+pnpm platform:apply
+```
+
+Helpful scoped runs:
+
+```bash
+node scripts/platform-sync.mjs plan --target dev
+node scripts/platform-sync.mjs plan --target prod
+node scripts/platform-sync.mjs plan --services convex,vercel
+```
+
+Notes:
+
+- `platform/unified.config.json` is gitignored.
+- Remote providers skip blank values instead of overwriting secrets with empty strings.
+- Remaining non-automatable work is tracked in `manualRequired`.
+
 ## Service setup notes
 
 ### Clerk
 
 - Add `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`.
+- Add `CLERK_JWT_ISSUER_DOMAIN` for Convex auth.
 - The app uses `proxy.ts` with `clerkMiddleware` to protect `/app`.
 - Pricing uses Clerk `PricingTable` when Clerk is configured.
+- For production, use a real custom domain instead of the default `vercel.app` hostname.
 
 ### Convex
 

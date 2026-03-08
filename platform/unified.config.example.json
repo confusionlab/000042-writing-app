@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "values": {
+    "APP_URL_LOCAL": "http://localhost:3000",
+    "APP_URL_PRODUCTION": "https://your-app.example.com",
+    "VERCEL_PROJECT_NAME": "your-project-name",
+    "VERCEL_SCOPE": "your-vercel-scope",
+    "CONVEX_DEPLOYMENT_DEV": "dev:your-dev-deployment",
+    "NEXT_PUBLIC_CONVEX_URL_DEV": "https://your-dev.convex.cloud",
+    "NEXT_PUBLIC_CONVEX_SITE_URL_DEV": "https://your-dev.convex.site",
+    "NEXT_PUBLIC_CONVEX_URL_PROD": "https://your-prod.convex.cloud",
+    "NEXT_PUBLIC_CONVEX_SITE_URL_PROD": "https://your-prod.convex.site",
+    "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY_DEV": "",
+    "CLERK_SECRET_KEY_DEV": "",
+    "CLERK_JWT_ISSUER_DOMAIN_DEV": "",
+    "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY_PROD": "",
+    "CLERK_SECRET_KEY_PROD": "",
+    "CLERK_JWT_ISSUER_DOMAIN_PROD": "",
+    "CONVEX_DEPLOY_KEY_PREVIEW": "",
+    "CONVEX_DEPLOY_KEY_PRODUCTION": ""
+  },
+  "manualRequired": [
+    {
+      "id": "clerk-production-domain",
+      "service": "clerk",
+      "title": "Replace the default Vercel production URL with a real custom domain before Clerk production rollout",
+      "why": "Clerk production instances do not support the default vercel.app hostname, so production auth needs a stable custom domain.",
+      "instructions": "Attach your production domain in Vercel, configure that same domain in Clerk, then replace APP_URL_PRODUCTION and the production Clerk values in platform/unified.config.json.",
+      "done": false,
+      "blocking": false,
+      "appliesTo": ["prod", "all"]
+    },
+    {
+      "id": "convex-deploy-keys",
+      "service": "convex",
+      "title": "Add Convex deploy keys for Vercel preview and production builds",
+      "why": "Convex preview and production builds on Vercel can auto-infer NEXT_PUBLIC_CONVEX_URL only when CONVEX_DEPLOY_KEY is available at build time.",
+      "instructions": "Create preview and production deploy keys in Convex, then fill CONVEX_DEPLOY_KEY_PREVIEW and CONVEX_DEPLOY_KEY_PRODUCTION in platform/unified.config.json.",
+      "done": false,
+      "blocking": false,
+      "appliesTo": ["prod", "all"]
+    }
+  ],
+  "localEnvFiles": [
+    {
+      "path": ".env.local",
+      "values": {
+        "NEXT_PUBLIC_APP_URL": "${APP_URL_LOCAL}",
+        "CONVEX_DEPLOYMENT": "${CONVEX_DEPLOYMENT_DEV}",
+        "NEXT_PUBLIC_CONVEX_URL": "${NEXT_PUBLIC_CONVEX_URL_DEV}",
+        "NEXT_PUBLIC_CONVEX_SITE_URL": "${NEXT_PUBLIC_CONVEX_SITE_URL_DEV}",
+        "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY_DEV}",
+        "CLERK_SECRET_KEY": "${CLERK_SECRET_KEY_DEV}",
+        "CLERK_JWT_ISSUER_DOMAIN": "${CLERK_JWT_ISSUER_DOMAIN_DEV}"
+      }
+    }
+  ],
+  "providers": {
+    "convex": {
+      "environments": {
+        "dev": {
+          "selector": {
+            "kind": "default"
+          },
+          "env": {
+            "CLERK_JWT_ISSUER_DOMAIN": {
+              "value": "${CLERK_JWT_ISSUER_DOMAIN_DEV}",
+              "sensitive": false
+            }
+          }
+        },
+        "prod": {
+          "selector": {
+            "kind": "prod"
+          },
+          "env": {
+            "CLERK_JWT_ISSUER_DOMAIN": {
+              "value": "${CLERK_JWT_ISSUER_DOMAIN_PROD}",
+              "sensitive": false
+            }
+          }
+        }
+      }
+    },
+    "vercel": {
+      "cwd": ".",
+      "scope": "${VERCEL_SCOPE}",
+      "projectName": "${VERCEL_PROJECT_NAME}",
+      "createIfMissing": true,
+      "link": true,
+      "environments": {
+        "development": {
+          "NEXT_PUBLIC_APP_URL": "${APP_URL_LOCAL}",
+          "NEXT_PUBLIC_CONVEX_URL": "${NEXT_PUBLIC_CONVEX_URL_DEV}",
+          "NEXT_PUBLIC_CONVEX_SITE_URL": "${NEXT_PUBLIC_CONVEX_SITE_URL_DEV}",
+          "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY_DEV}",
+          "CLERK_SECRET_KEY": {
+            "value": "${CLERK_SECRET_KEY_DEV}",
+            "sensitive": true
+          }
+        },
+        "preview": {
+          "NEXT_PUBLIC_CONVEX_URL": "${NEXT_PUBLIC_CONVEX_URL_DEV}",
+          "NEXT_PUBLIC_CONVEX_SITE_URL": "${NEXT_PUBLIC_CONVEX_SITE_URL_DEV}",
+          "CONVEX_DEPLOY_KEY": {
+            "value": "${CONVEX_DEPLOY_KEY_PREVIEW}",
+            "sensitive": true
+          }
+        },
+        "production": {
+          "NEXT_PUBLIC_APP_URL": "${APP_URL_PRODUCTION}",
+          "NEXT_PUBLIC_CONVEX_URL": "${NEXT_PUBLIC_CONVEX_URL_PROD}",
+          "NEXT_PUBLIC_CONVEX_SITE_URL": "${NEXT_PUBLIC_CONVEX_SITE_URL_PROD}",
+          "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY_PROD}",
+          "CLERK_SECRET_KEY": {
+            "value": "${CLERK_SECRET_KEY_PROD}",
+            "sensitive": true
+          },
+          "CONVEX_DEPLOY_KEY": {
+            "value": "${CONVEX_DEPLOY_KEY_PRODUCTION}",
+            "sensitive": true
+          }
+        }
+      }
+    },
+    "clerk": {
+      "instances": {
+        "dev": {
+          "secretKey": "${CLERK_SECRET_KEY_DEV}",
+          "instance": {
+            "developmentOrigin": "${APP_URL_LOCAL}",
+            "allowedOrigins": ["${APP_URL_LOCAL}"],
+            "urlBasedSessionSyncing": true
+          },
+          "jwtTemplates": [
+            {
+              "name": "convex",
+              "claims": {
+                "aud": "convex"
+              },
+              "lifetime": 60,
+              "allowedClockSkew": 5
+            }
+          ]
+        },
+        "prod": {
+          "secretKey": "${CLERK_SECRET_KEY_PROD}",
+          "instance": {
+            "allowedOrigins": ["${APP_URL_PRODUCTION}"]
+          },
+          "jwtTemplates": [
+            {
+              "name": "convex",
+              "claims": {
+                "aud": "convex"
+              },
+              "lifetime": 60,
+              "allowedClockSkew": 5
+            }
+          ]
+        }
+      }
+    }
+  }
+}
