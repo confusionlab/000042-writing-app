@@ -102,3 +102,23 @@ textarea {
 .scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
 }
+
+.section-block:hover .section-controls,
+.section-block:focus-within .section-controls,
+.point-block:hover .point-controls,
+.point-block:focus-within .point-controls,
+.beat-block:hover .beat-controls,
+.beat-block:focus-within .beat-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.section-block:has(.point-block:hover) .section-controls,
+.section-block:has(.point-block:focus-within) .section-controls,
+.section-block:has(.beat-block:hover) .section-controls,
+.section-block:has(.beat-block:focus-within) .section-controls,
+.point-block:has(.beat-block:hover) .point-controls,
+.point-block:has(.beat-block:focus-within) .point-controls {
+  opacity: 0;
+  pointer-events: none;
+}

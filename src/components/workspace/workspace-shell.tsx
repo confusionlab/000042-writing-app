@@ -169,13 +169,13 @@ function DragHandle({
 function BlockControls({
   addLabel,
   className,
-  visibilityClass,
+  scopeClass,
   onAdd,
   dragHandleProps,
 }: {
   addLabel: string;
   className?: string;
-  visibilityClass: string;
+  scopeClass: string;
   onAdd: () => void;
   dragHandleProps: {
     attributes: Record<string, unknown>;
@@ -185,8 +185,8 @@ function BlockControls({
   return (
     <div
       className={cn(
-        "flex gap-2 opacity-0 pointer-events-none transition",
-        visibilityClass,
+        "block-controls flex gap-2 opacity-0 pointer-events-none transition",
+        scopeClass,
         className,
       )}
     >
@@ -880,7 +880,7 @@ export function WorkspaceShell({
         >
           <div className="space-y-5">
             {selectedDocument.sections.map((section) => (
-              <SortableBlock key={section.id} className="group/section bg-paper" id={section.id}>
+              <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
                 {({ attributes, listeners }) => (
                   <section className="space-y-4 p-4">
                     <div className="flex items-start gap-3 border-b border-line pb-4">
@@ -888,7 +888,7 @@ export function WorkspaceShell({
                         addLabel="Add section"
                         dragHandleProps={{ attributes, listeners }}
                         onAdd={() => addSection(selectedDocument.id)}
-                        visibilityClass="group-hover/section:opacity-100 group-hover/section:pointer-events-auto group-focus-within/section:opacity-100 group-focus-within/section:pointer-events-auto"
+                        scopeClass="section-controls"
                       />
                       <div className="min-w-0 flex-1">
                         <Input
@@ -925,7 +925,7 @@ export function WorkspaceShell({
                           {section.points.map((point, pointIndex) => (
                             <SortableBlock
                               key={point.id}
-                              className="group/point bg-paper p-4"
+                              className="point-block bg-paper p-4"
                               id={point.id}
                             >
                               {({ attributes: pointAttributes, listeners: pointListeners }) => (
@@ -938,7 +938,7 @@ export function WorkspaceShell({
                                         listeners: pointListeners,
                                       }}
                                       onAdd={() => addPoint(selectedDocument.id, section.id)}
-                                      visibilityClass="group-hover/point:opacity-100 group-hover/point:pointer-events-auto group-focus-within/point:opacity-100 group-focus-within/point:pointer-events-auto"
+                                      scopeClass="point-controls"
                                     />
                                     <div className="min-w-0 flex-1">
                                       <Input
@@ -991,7 +991,7 @@ export function WorkspaceShell({
                                         {point.beats.map((beat, beatIndex) => (
                                           <SortableBlock
                                             key={beat.id}
-                                            className="group/beat bg-paper p-3"
+                                            className="beat-block bg-paper p-3"
                                             id={beat.id}
                                           >
                                             {({ attributes: beatAttributes, listeners: beatListeners }) => (
@@ -1006,7 +1006,7 @@ export function WorkspaceShell({
                                                     onAdd={() =>
                                                       addBeat(selectedDocument.id, section.id, point.id)
                                                     }
-                                                    visibilityClass="group-hover/beat:opacity-100 group-hover/beat:pointer-events-auto group-focus-within/beat:opacity-100 group-focus-within/beat:pointer-events-auto"
+                                                    scopeClass="beat-controls"
                                                   />
                                                   <div className="grid min-w-0 flex-1 gap-3 md:grid-cols-[1fr_auto]">
                                                     <Input
@@ -1100,16 +1100,18 @@ export function WorkspaceShell({
       <div className="min-h-screen">
         <section>
           <div className="border-b border-line bg-paper/90 px-5 py-4 backdrop-blur">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <Link href="/" className="text-[11px] uppercase tracking-[0.18em] text-muted hover:text-ink">
-                Back to workspace
-              </Link>
-            </div>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+              <div className="justify-self-start">
+                <Link href="/" className="text-[11px] uppercase tracking-[0.18em] text-muted hover:text-ink">
+                  Home
+                </Link>
+              </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-              <ModeToggle mode={mode} onChange={setMode} />
+              <div className="justify-self-center">
+                <ModeToggle mode={mode} onChange={setMode} />
+              </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="justify-self-end">
                 <div className="relative" ref={exportMenuRef}>
                   <Button
                     aria-expanded={exportMenuOpen}
