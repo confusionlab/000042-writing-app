@@ -4,6 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "r
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { UserButton, useAuth } from "@clerk/nextjs";
 import {
   closestCenter,
   DndContext,
@@ -178,6 +179,38 @@ function emptyPointSnapshot(document: WritingDocument) {
       sectionTitle: section.title,
       text: pointToParagraph(point).text,
     })),
+  );
+}
+
+function WorkspaceAuthControls({ clerkEnabled }: { clerkEnabled: boolean }) {
+  const { isSignedIn } = useAuth();
+
+  if (!clerkEnabled) {
+    return null;
+  }
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2">
+      {isSignedIn ? (
+        <div className="flex items-center gap-3 border border-line bg-paper px-3 py-2">
+          <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Account</div>
+          <UserButton />
+        </div>
+      ) : (
+        <>
+          <Link href="/sign-in">
+            <Button type="button" variant="ink">
+              Sign in
+            </Button>
+          </Link>
+          <Link href="/sign-up">
+            <Button type="button" variant="line">
+              Create account
+            </Button>
+          </Link>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -992,6 +1025,13 @@ export function WorkspaceShell({
               </div>
 
               <div className="mt-4 flex flex-wrap gap-2">
+                <Pill tone={serviceStatus.clerk ? "sage" : serviceStatus.clerkMisconfigured ? "rose" : "muted"}>
+                  {serviceStatus.clerk
+                    ? "Auth live"
+                    : serviceStatus.clerkMisconfigured
+                      ? "Auth misconfigured"
+                      : "Auth off"}
+                </Pill>
                 <Pill tone={serviceStatus.convex ? "sage" : "muted"}>
                   {serviceStatus.convex ? "Convex live" : "Demo data"}
                 </Pill>
@@ -999,6 +1039,8 @@ export function WorkspaceShell({
                   {serviceStatus.ai ? "OpenRouter live" : "Local AI"}
                 </Pill>
               </div>
+
+              <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
             </div>
 
             <section className="space-y-3">

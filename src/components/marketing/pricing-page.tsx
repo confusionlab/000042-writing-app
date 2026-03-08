@@ -6,8 +6,6 @@ import { PricingTable } from "@clerk/nextjs";
 
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
-import { publicServiceState } from "@/lib/env";
-
 const fallbackPlans = [
   {
     copy: "All editor modes, local AI fallback, exports, and full workspace features.",
@@ -21,7 +19,7 @@ const fallbackPlans = [
   },
 ];
 
-export function PricingPage() {
+export function PricingPage({ clerkEnabled }: { clerkEnabled: boolean }) {
   return (
     <main className="min-h-screen bg-paper px-6 py-8 text-ink lg:px-10">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-8">
@@ -41,7 +39,7 @@ export function PricingPage() {
           </Link>
         </div>
 
-        {publicServiceState.clerk ? (
+        {clerkEnabled ? (
           <div className="border border-line bg-paper p-6">
             <PricingTable />
           </div>

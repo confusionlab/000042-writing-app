@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
@@ -9,6 +9,9 @@ const clerkSignUpUrl = process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL?.trim();
 const clerkEnabled = Boolean(
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY,
 );
+const clerkPartiallyConfigured = Boolean(
+  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.CLERK_SECRET_KEY,
+) && !clerkEnabled;
 
 const isProtectedRoute = createRouteMatcher(["/app(.*)"]);
 
@@ -22,7 +25,15 @@ const guardedProxy = clerkMiddleware(async (auth, req) => {
   signUpUrl: clerkSignUpUrl || undefined,
 });
 
-export default clerkEnabled ? guardedProxy : () => NextResponse.next();
+export default clerkEnabled
+  ? guardedProxy
+  : (req: NextRequest) => {
+      if (clerkPartiallyConfigured && isProtectedRoute(req)) {
+        return NextResponse.redirect(new URL("/sign-in?reason=clerk-misconfigured", req.url));
+      }
+
+      return NextResponse.next();
+    };
 
 export const config = {
   matcher: ["/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|png|gif|svg|ttf|woff2?|ico)).*)"],

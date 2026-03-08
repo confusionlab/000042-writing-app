@@ -6,7 +6,7 @@ import { ClerkProvider, useAuth } from "@clerk/nextjs";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 
-import { publicEnv, publicServiceState } from "@/lib/env";
+import { publicEnv } from "@/lib/env";
 
 let convexClient: ConvexReactClient | null = null;
 
@@ -14,12 +14,15 @@ if (publicEnv.NEXT_PUBLIC_CONVEX_URL) {
   convexClient = new ConvexReactClient(publicEnv.NEXT_PUBLIC_CONVEX_URL);
 }
 
-function ConvexBoundary({ children }: PropsWithChildren) {
+function ConvexBoundary({
+  children,
+  clerkEnabled,
+}: PropsWithChildren<{ clerkEnabled: boolean }>) {
   if (!convexClient) {
     return children;
   }
 
-  if (publicServiceState.clerk) {
+  if (clerkEnabled) {
     return (
       <ConvexProviderWithClerk client={convexClient} useAuth={useAuth}>
         {children}
@@ -30,16 +33,19 @@ function ConvexBoundary({ children }: PropsWithChildren) {
   return <ConvexProvider client={convexClient}>{children}</ConvexProvider>;
 }
 
-export function RootProviders({ children }: PropsWithChildren) {
+export function RootProviders({
+  children,
+  clerkEnabled,
+}: PropsWithChildren<{ clerkEnabled: boolean }>) {
   const clerkSignInUrl = publicEnv.NEXT_PUBLIC_CLERK_SIGN_IN_URL || undefined;
   const clerkSignUpUrl = publicEnv.NEXT_PUBLIC_CLERK_SIGN_UP_URL || undefined;
   const wrapped = (
     <>
-      <ConvexBoundary>{children}</ConvexBoundary>
+      <ConvexBoundary clerkEnabled={clerkEnabled}>{children}</ConvexBoundary>
     </>
   );
 
-  if (!publicServiceState.clerk) {
+  if (!clerkEnabled) {
     return wrapped;
   }
 
