@@ -147,7 +147,7 @@ export function PolishPointEditor({
   }, [onSelectionChange]);
 
   return (
-    <div ref={containerRef} className={cn("relative border border-line bg-paper px-4 py-4", className)}>
+    <div ref={containerRef} className={cn("relative bg-transparent px-4 py-4", className)}>
       <EditorContent editor={editor} />
     </div>
   );

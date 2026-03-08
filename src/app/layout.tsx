@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
+import { EB_Garamond, IBM_Plex_Mono, Newsreader } from "next/font/google";
 
 import { RootProviders } from "@/components/providers/root-providers";
 import { WorkspaceAppBoundary } from "@/components/workspace/app-boundary";
@@ -14,10 +14,10 @@ const newsreader = Newsreader({
   weight: ["400", "500", "600", "700"],
 });
 
-const plexSans = IBM_Plex_Sans({
+const ebGaramond = EB_Garamond({
   subsets: ["latin"],
   variable: "--font-ui",
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const plexMono = IBM_Plex_Mono({
@@ -42,7 +42,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${newsreader.variable} ${plexSans.variable} ${plexMono.variable} min-h-screen bg-paper font-ui text-ink antialiased`}
+        className={`${newsreader.variable} ${ebGaramond.variable} ${plexMono.variable} min-h-screen bg-paper font-ui text-ink antialiased`}
       >
         <RootProviders clerkEnabled={publicServiceState.clerk}>
           <WorkspaceAppBoundary serviceStatus={serviceStatus}>{children}</WorkspaceAppBoundary>

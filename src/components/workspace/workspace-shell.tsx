@@ -154,7 +154,7 @@ function DragHandle({
   return (
     <button
       className={cn(
-        "inline-flex h-8 w-8 items-center justify-center border border-line bg-paper-2 text-muted hover:text-ink",
+        "inline-flex h-6 items-center justify-center bg-paper px-0 text-muted hover:text-ink",
         className,
       )}
       type="button"
@@ -185,14 +185,14 @@ function BlockControls({
   return (
     <div
       className={cn(
-        "block-controls flex gap-2 opacity-0 pointer-events-none transition",
+        "block-controls absolute left-[-1.75rem] top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 pointer-events-none transition",
         scopeClass,
         className,
       )}
     >
       <button
         aria-label={addLabel}
-        className="inline-flex h-8 w-8 items-center justify-center border border-line bg-paper-2 text-muted hover:text-ink"
+        className="inline-flex h-6 items-center justify-center bg-paper px-0 text-muted hover:text-ink"
         onClick={onAdd}
         type="button"
       >
@@ -200,7 +200,7 @@ function BlockControls({
       </button>
       <DragHandle
         attributes={dragHandleProps.attributes}
-        className="bg-paper-2"
+        className="bg-paper"
         listeners={dragHandleProps.listeners}
       />
     </div>
@@ -730,7 +730,9 @@ export function WorkspaceShell({
           {selectedDocument.sections.map((section) => (
             <section key={section.id} className="space-y-5">
               <div className="border-b border-line pb-3">
-                <h2 className="font-serif text-4xl leading-tight">{section.title}</h2>
+                <h2 className="font-serif text-6xl font-semibold leading-none tracking-[-0.05em]">
+                  {section.title}
+                </h2>
               </div>
               <div className="space-y-4">
                 {section.points.map((point) => {
@@ -744,7 +746,6 @@ export function WorkspaceShell({
                       </div>
                       <div className="relative">
                         <PolishPointEditor
-                          className={selection?.pointId === point.id ? "border-ink" : undefined}
                           onChange={(nextText) => {
                             replacePoint(selectedDocument.id, section.id, point.id, (currentPoint) =>
                               resegmentPoint(currentPoint, nextText),
@@ -883,7 +884,7 @@ export function WorkspaceShell({
               <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
                 {({ attributes, listeners }) => (
                   <section className="space-y-4 p-4">
-                    <div className="flex items-start gap-3 border-b border-line pb-4">
+                    <div className="relative border-b border-line pb-4">
                       <BlockControls
                         addLabel="Add section"
                         dragHandleProps={{ attributes, listeners }}
@@ -891,11 +892,12 @@ export function WorkspaceShell({
                         scopeClass="section-controls"
                       />
                       <div className="min-w-0 flex-1">
-                        <Input
-                          className="h-auto border-0 px-0 py-0 font-serif text-4xl tracking-[-0.04em]"
+                        <input
+                          className="w-full bg-transparent px-0 py-0 font-serif text-7xl font-semibold leading-[0.9] tracking-[-0.06em] text-ink outline-none placeholder:text-muted md:text-8xl"
                           onChange={(event) =>
                             updateSectionTitle(selectedDocument.id, section.id, event.target.value)
                           }
+                          placeholder="Untitled section"
                           value={section.title}
                         />
                       </div>
@@ -930,10 +932,10 @@ export function WorkspaceShell({
                             >
                               {({ attributes: pointAttributes, listeners: pointListeners }) => (
                                 <div className="space-y-4">
-                                  <div className="flex items-start gap-3">
-                                    <BlockControls
-                                      addLabel="Add point"
-                                      dragHandleProps={{
+                    <div className="relative">
+                      <BlockControls
+                        addLabel="Add point"
+                        dragHandleProps={{
                                         attributes: pointAttributes,
                                         listeners: pointListeners,
                                       }}
@@ -942,7 +944,7 @@ export function WorkspaceShell({
                                     />
                                     <div className="min-w-0 flex-1">
                                       <Input
-                                        className="h-10"
+                                        className="h-10 w-auto min-w-[12rem] max-w-full bg-[#f2e39b]/55 px-2"
                                         onChange={(event) =>
                                           updatePointLabel(
                                             selectedDocument.id,
@@ -996,7 +998,7 @@ export function WorkspaceShell({
                                           >
                                             {({ attributes: beatAttributes, listeners: beatListeners }) => (
                                               <div className="space-y-3">
-                                                <div className="flex items-start gap-3">
+                                                <div className="relative">
                                                   <BlockControls
                                                     addLabel="Add beat"
                                                     dragHandleProps={{
@@ -1008,7 +1010,7 @@ export function WorkspaceShell({
                                                     }
                                                     scopeClass="beat-controls"
                                                   />
-                                                  <div className="grid min-w-0 flex-1 gap-3 md:grid-cols-[1fr_auto]">
+                                                  <div className="grid min-w-0 gap-3 md:grid-cols-[1fr_auto]">
                                                     <Input
                                                       onChange={(event) =>
                                                         updateBeat(
