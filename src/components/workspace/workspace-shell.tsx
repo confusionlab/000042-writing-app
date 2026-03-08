@@ -272,18 +272,20 @@ function SectionLabelField({
   ...props
 }: { mode: EditorMode } & ComponentProps<typeof Input>) {
   return (
-    <BlockLabelField
-      mode={mode}
-      className={className}
-      style={{
-        height: "clamp(2.75rem, 5vw, 4rem)",
-        fontSize: "clamp(2.75rem, 5vw, 4rem)",
-        lineHeight: 1,
-        minHeight: "clamp(2.75rem, 5vw, 4rem)",
-        ...style,
-      }}
-      {...props}
-    />
+    <div className="pb-6">
+      <BlockLabelField
+        mode={mode}
+        className={className}
+        style={{
+          height: "clamp(2.75rem, 5vw, 4rem)",
+          fontSize: "clamp(2.75rem, 5vw, 4rem)",
+          lineHeight: 1,
+          minHeight: "clamp(2.75rem, 5vw, 4rem)",
+          ...style,
+        }}
+        {...props}
+      />
+    </div>
   );
 }
 
