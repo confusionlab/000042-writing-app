@@ -19,6 +19,7 @@ import {
   Layers3,
   ListTree,
   PenSquare,
+  Plus,
   RefreshCw,
   WandSparkles,
 } from "lucide-react";
@@ -142,21 +143,64 @@ function ModeToggle({
 }
 
 function DragHandle({
+  className,
   attributes,
   listeners,
 }: {
+  className?: string;
   attributes: Record<string, unknown>;
   listeners: Record<string, unknown> | undefined;
 }) {
   return (
     <button
-      className="inline-flex h-8 w-8 items-center justify-center border border-line bg-paper-2 text-muted hover:text-ink"
+      className={cn(
+        "inline-flex h-8 w-8 items-center justify-center border border-line bg-paper-2 text-muted hover:text-ink",
+        className,
+      )}
       type="button"
       {...attributes}
       {...listeners}
     >
       <GripVertical className="size-4" />
     </button>
+  );
+}
+
+function BlockControls({
+  addLabel,
+  className,
+  onAdd,
+  dragHandleProps,
+}: {
+  addLabel: string;
+  className?: string;
+  onAdd: () => void;
+  dragHandleProps: {
+    attributes: Record<string, unknown>;
+    listeners: Record<string, unknown> | undefined;
+  };
+}) {
+  return (
+    <div
+      className={cn(
+        "flex gap-2 opacity-0 pointer-events-none transition group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto",
+        className,
+      )}
+    >
+      <button
+        aria-label={addLabel}
+        className="inline-flex h-8 w-8 items-center justify-center border border-line bg-paper-2 text-muted hover:text-ink"
+        onClick={onAdd}
+        type="button"
+      >
+        <Plus className="size-4" />
+      </button>
+      <DragHandle
+        attributes={dragHandleProps.attributes}
+        className="bg-paper-2"
+        listeners={dragHandleProps.listeners}
+      />
+    </div>
   );
 }
 
@@ -832,18 +876,19 @@ export function WorkspaceShell({
           strategy={verticalListSortingStrategy}
         >
           <div className="space-y-5">
-            {selectedDocument.sections.map((section, sectionIndex) => (
-              <SortableBlock key={section.id} className="border border-line bg-paper" id={section.id}>
+            {selectedDocument.sections.map((section) => (
+              <SortableBlock key={section.id} className="group bg-paper" id={section.id}>
                 {({ attributes, listeners }) => (
                   <section className="space-y-4 p-4">
                     <div className="flex items-start gap-3 border-b border-line pb-4">
-                      <DragHandle attributes={attributes} listeners={listeners} />
+                      <BlockControls
+                        addLabel="Add section"
+                        dragHandleProps={{ attributes, listeners }}
+                        onAdd={() => addSection(selectedDocument.id)}
+                      />
                       <div className="min-w-0 flex-1">
-                        <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                          Section {sectionIndex + 1}
-                        </div>
                         <Input
-                          className="mt-2 h-auto border-0 px-0 py-0 font-serif text-4xl tracking-[-0.04em]"
+                          className="h-auto border-0 px-0 py-0 font-serif text-4xl tracking-[-0.04em]"
                           onChange={(event) =>
                             updateSectionTitle(selectedDocument.id, section.id, event.target.value)
                           }
@@ -876,19 +921,23 @@ export function WorkspaceShell({
                           {section.points.map((point, pointIndex) => (
                             <SortableBlock
                               key={point.id}
-                              className="border border-line bg-paper-2 p-4"
+                              className="group bg-paper p-4"
                               id={point.id}
                             >
                               {({ attributes: pointAttributes, listeners: pointListeners }) => (
                                 <div className="space-y-4">
                                   <div className="flex items-start gap-3">
-                                    <DragHandle attributes={pointAttributes} listeners={pointListeners} />
+                                    <BlockControls
+                                      addLabel="Add point"
+                                      dragHandleProps={{
+                                        attributes: pointAttributes,
+                                        listeners: pointListeners,
+                                      }}
+                                      onAdd={() => addPoint(selectedDocument.id, section.id)}
+                                    />
                                     <div className="min-w-0 flex-1">
-                                      <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                                        Point {pointIndex + 1}
-                                      </div>
                                       <Input
-                                        className="mt-2"
+                                        className="h-10"
                                         onChange={(event) =>
                                           updatePointLabel(
                                             selectedDocument.id,
@@ -937,15 +986,21 @@ export function WorkspaceShell({
                                         {point.beats.map((beat, beatIndex) => (
                                           <SortableBlock
                                             key={beat.id}
-                                            className="border border-line bg-paper p-3"
+                                            className="group bg-paper p-3"
                                             id={beat.id}
                                           >
                                             {({ attributes: beatAttributes, listeners: beatListeners }) => (
                                               <div className="space-y-3">
                                                 <div className="flex items-start gap-3">
-                                                  <DragHandle
-                                                    attributes={beatAttributes}
-                                                    listeners={beatListeners}
+                                                  <BlockControls
+                                                    addLabel="Add beat"
+                                                    dragHandleProps={{
+                                                      attributes: beatAttributes,
+                                                      listeners: beatListeners,
+                                                    }}
+                                                    onAdd={() =>
+                                                      addBeat(selectedDocument.id, section.id, point.id)
+                                                    }
                                                   />
                                                   <div className="grid min-w-0 flex-1 gap-3 md:grid-cols-[1fr_auto]">
                                                     <Input
@@ -1016,16 +1071,6 @@ export function WorkspaceShell({
                                       </div>
                                     </SortableContext>
                                   </DndContext>
-
-                                  <div className="flex flex-wrap gap-2">
-                                    <Button
-                                      onClick={() => addBeat(selectedDocument.id, section.id, point.id)}
-                                      type="button"
-                                      variant="soft"
-                                    >
-                                      Add beat
-                                    </Button>
-                                  </div>
                                 </div>
                               )}
                             </SortableBlock>
@@ -1034,11 +1079,6 @@ export function WorkspaceShell({
                       </SortableContext>
                     </DndContext>
 
-                    <div className="flex flex-wrap gap-2">
-                      <Button onClick={() => addPoint(selectedDocument.id, section.id)} type="button" variant="soft">
-                        Add point
-                      </Button>
-                    </div>
                   </section>
                 )}
               </SortableBlock>
@@ -1064,9 +1104,6 @@ export function WorkspaceShell({
               <ModeToggle mode={mode} onChange={setMode} />
 
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => addSection(selectedDocument.id)} type="button" variant="soft">
-                  Add section
-                </Button>
                 <div className="relative" ref={exportMenuRef}>
                   <Button
                     aria-expanded={exportMenuOpen}
