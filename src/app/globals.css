@@ -17,6 +17,7 @@
   --beat-label-line-height: 1.2;
   --editorial-copy-size: 1.125rem;
   --editorial-copy-line-height: 2;
+  --control-gutter-width: 3.25rem;
 }
 
 @theme inline {
@@ -99,22 +100,33 @@ textarea {
   background: transparent;
 }
 
+.section-label-row::before,
+.point-label-row::before,
+.beat-label-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--control-gutter-width) * -1);
+  width: var(--control-gutter-width);
+}
+
 .section-label-row:hover .section-controls,
 .section-label-row:focus-within .section-controls,
 .point-label-row:hover .point-controls,
 .point-label-row:focus-within .point-controls,
-.beat-block:hover .beat-controls,
-.beat-block:focus-within .beat-controls {
+.beat-label-row:hover .beat-controls,
+.beat-label-row:focus-within .beat-controls {
   opacity: 1;
   pointer-events: auto;
 }
 
 .section-block:has(.point-label-row:hover) .section-controls,
 .section-block:has(.point-label-row:focus-within) .section-controls,
-.section-block:has(.beat-block:hover) .section-controls,
-.section-block:has(.beat-block:focus-within) .section-controls,
-.point-block:has(.beat-block:hover) .point-controls,
-.point-block:has(.beat-block:focus-within) .point-controls {
+.section-block:has(.beat-label-row:hover) .section-controls,
+.section-block:has(.beat-label-row:focus-within) .section-controls,
+.point-block:has(.beat-label-row:hover) .point-controls,
+.point-block:has(.beat-label-row:focus-within) .point-controls {
   opacity: 0;
   pointer-events: none;
 }

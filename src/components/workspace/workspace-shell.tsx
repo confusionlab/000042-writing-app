@@ -185,10 +185,11 @@ function BlockControls({
   return (
     <div
       className={cn(
-        "block-controls absolute left-[-2.5rem] top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 pointer-events-none transition",
+        "block-controls absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 pointer-events-none transition",
         scopeClass,
         className,
       )}
+      style={{ left: "calc(var(--control-gutter-width) * -1)" }}
     >
       <button
         aria-label={addLabel}
@@ -1016,7 +1017,7 @@ export function WorkspaceShell({
                                           >
                                             {({ attributes: beatAttributes, listeners: beatListeners }) => (
                                               <div className={mode === "write" ? "space-y-0" : "space-y-3"}>
-                                                <div className="relative">
+                                                <div className="beat-label-row relative">
                                                   <BlockControls
                                                     addLabel="Add beat"
                                                     dragHandleProps={{
