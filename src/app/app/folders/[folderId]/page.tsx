@@ -1,4 +1,4 @@
-import { WorkspaceShell } from "@/components/workspace/workspace-shell";
+import { OrganizationShell } from "@/components/workspace/organization-shell";
 import { getAppServiceStatus } from "@/lib/service-status";
 
 export default async function FolderPage({
@@ -8,5 +8,5 @@ export default async function FolderPage({
 }) {
   const { folderId } = await params;
 
-  return <WorkspaceShell activeFolderId={folderId} serviceStatus={getAppServiceStatus()} />;
+  return <OrganizationShell activeFolderId={folderId} serviceStatus={getAppServiceStatus()} />;
 }

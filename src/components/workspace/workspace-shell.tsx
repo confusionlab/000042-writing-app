@@ -4,7 +4,6 @@ import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "r
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { UserButton, useAuth } from "@clerk/nextjs";
 import {
   closestCenter,
   DndContext,
@@ -16,8 +15,6 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  FileText,
-  FolderOpen,
   GripVertical,
   Layers3,
   ListTree,
@@ -27,6 +24,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 
+import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { PolishPointEditor } from "@/components/workspace/polish-point-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -182,38 +180,6 @@ function emptyPointSnapshot(document: WritingDocument) {
   );
 }
 
-function WorkspaceAuthControls({ clerkEnabled }: { clerkEnabled: boolean }) {
-  const { isSignedIn } = useAuth();
-
-  if (!clerkEnabled) {
-    return null;
-  }
-
-  return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
-      {isSignedIn ? (
-        <div className="flex items-center gap-3 border border-line bg-paper px-3 py-2">
-          <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Account</div>
-          <UserButton />
-        </div>
-      ) : (
-        <>
-          <Link href="/sign-in">
-            <Button type="button" variant="ink">
-              Sign in
-            </Button>
-          </Link>
-          <Link href="/sign-up">
-            <Button type="button" variant="line">
-              Create account
-            </Button>
-          </Link>
-        </>
-      )}
-    </div>
-  );
-}
-
 function outlineToDocument(result: OutlineResult, existing: WritingDocument): WritingDocument {
   return {
     ...existing,
@@ -292,12 +258,10 @@ export function WorkspaceShell({
   const [isNavigating, startNavigation] = useTransition();
 
   const hydrated = useMockWorkspaceStore((state) => state.hydrated);
-  const folders = useMockWorkspaceStore((state) => state.folders);
   const documents = useMockWorkspaceStore((state) => state.documents);
   const comments = useMockWorkspaceStore((state) => state.comments);
   const suggestions = useMockWorkspaceStore((state) => state.suggestions);
   const settings = useMockWorkspaceStore((state) => state.settings);
-  const createFolder = useMockWorkspaceStore((state) => state.createFolder);
   const createDocumentAction = useMockWorkspaceStore((state) => state.createDocument);
   const deleteDocument = useMockWorkspaceStore((state) => state.deleteDocument);
   const updateDocumentMeta = useMockWorkspaceStore((state) => state.updateDocumentMeta);
@@ -317,18 +281,11 @@ export function WorkspaceShell({
   const acceptSuggestion = useMockWorkspaceStore((state) => state.acceptSuggestion);
   const updateRevisionSettings = useMockWorkspaceStore((state) => state.updateRevisionSettings);
 
-  const selectedFolder =
-    folders.find((folder) => folder.id === activeFolderId) ??
-    folders[0] ??
-    null;
-  const documentsInFolder = selectedFolder
-    ? documents.filter((document) => document.folderId === selectedFolder.id)
-    : documents;
   const selectedDocument =
     documents.find((document) => document.id === activeDocumentId) ??
-    documentsInFolder[0] ??
     documents[0] ??
     null;
+  const selectedFolderId = activeFolderId ?? selectedDocument?.folderId ?? null;
 
   const documentComments = useMemo(
     () => comments.filter((comment) => comment.documentId === selectedDocument?.id),
@@ -341,13 +298,13 @@ export function WorkspaceShell({
   );
 
   useEffect(() => {
-    if (!hydrated || !selectedDocument || !selectedFolder) {
+    if (!hydrated || !selectedDocument || !selectedFolderId) {
       return;
     }
 
-    if (selectedDocument.id !== activeDocumentId || selectedFolder.id !== activeFolderId) {
+    if (selectedDocument.id !== activeDocumentId || selectedFolderId !== activeFolderId) {
       startNavigation(() => {
-        router.replace(`/app/folders/${selectedFolder.id}/documents/${selectedDocument.id}`);
+        router.replace(`/app/folders/${selectedFolderId}/documents/${selectedDocument.id}`);
       });
     }
   }, [
@@ -356,7 +313,7 @@ export function WorkspaceShell({
     hydrated,
     router,
     selectedDocument,
-    selectedFolder,
+    selectedFolderId,
     startNavigation,
   ]);
 
@@ -365,7 +322,7 @@ export function WorkspaceShell({
     [selectedDocument],
   );
 
-  if (!hydrated || !selectedDocument || !selectedFolder) {
+  if (!hydrated || !selectedDocument || !selectedFolderId) {
     return (
       <main className="min-h-screen bg-paper p-6">
         <div className="border border-line bg-paper-2 p-8">
@@ -374,20 +331,6 @@ export function WorkspaceShell({
       </main>
     );
   }
-
-  const createDocument = () => {
-    const newDocumentId = createDocumentAction(selectedFolder.id, {
-      title: `Untitled draft ${documentsInFolder.length + 1}`,
-    });
-    captureClientEvent("document_created", { source: "workspace" });
-    router.push(`/app/folders/${selectedFolder.id}/documents/${newDocumentId}`);
-  };
-
-  const createNewFolder = () => {
-    const folderId = createFolder(`New folder ${folders.length + 1}`);
-    captureClientEvent("folder_created");
-    router.push(`/app/folders/${folderId}`);
-  };
 
   const exportDocument = (format: "json" | "markdown" | "plain" | "print") => {
     if (format === "print") {
@@ -643,10 +586,10 @@ export function WorkspaceShell({
     } else {
       const newDocument = outlineToDocument(
         outlinePreview,
-        createDocumentRecord(selectedFolder.id, { title: outlinePreview.title }),
+        createDocumentRecord(selectedFolderId, { title: outlinePreview.title }),
       );
-      const newId = createDocumentAction(selectedFolder.id, newDocument);
-      router.push(`/app/folders/${selectedFolder.id}/documents/${newId}`);
+      const newId = createDocumentAction(selectedFolderId, newDocument);
+      router.push(`/app/folders/${selectedFolderId}/documents/${newId}`);
     }
 
     setOutlinePreview(null);
@@ -1010,136 +953,67 @@ export function WorkspaceShell({
 
   return (
     <main className="min-h-screen bg-paper text-ink">
-      <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)_360px]">
-        <aside className="border-b border-line bg-paper-2 lg:border-b-0 lg:border-r">
-          <div className="space-y-6 p-5">
-            <div className="border border-line bg-paper p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Workspace</div>
-                  <div className="mt-2 font-serif text-3xl">Writing App</div>
-                </div>
-                <Link href="/">
-                  <Button variant="ghost">Home</Button>
-                </Link>
-              </div>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Pill tone={serviceStatus.clerk ? "sage" : serviceStatus.clerkMisconfigured ? "rose" : "muted"}>
-                  {serviceStatus.clerk
-                    ? "Auth live"
-                    : serviceStatus.clerkMisconfigured
-                      ? "Auth misconfigured"
-                      : "Auth off"}
-                </Pill>
-                <Pill tone={serviceStatus.convex ? "sage" : "muted"}>
-                  {serviceStatus.convex ? "Convex live" : "Demo data"}
-                </Pill>
-                <Pill tone={serviceStatus.ai ? "rose" : "muted"}>
-                  {serviceStatus.ai ? "OpenRouter live" : "Local AI"}
-                </Pill>
-              </div>
-
-              <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
-            </div>
-
-            <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Folders</div>
-                <Button onClick={createNewFolder} type="button">
-                  New folder
-                </Button>
-              </div>
-              <div className="space-y-2">
-                {folders.map((folder) => (
-                  <button
-                    key={folder.id}
-                    className={cn(
-                      "block w-full border px-3 py-3 text-left",
-                      folder.id === selectedFolder.id
-                        ? "border-ink bg-paper text-ink"
-                        : "border-line bg-paper-2 text-muted",
-                    )}
-                    onClick={() => router.push(`/app/folders/${folder.id}`)}
-                    type="button"
-                  >
-                    <div className="flex items-center gap-3">
-                      <FolderOpen className="size-4" />
-                      <div className="font-medium">{folder.name}</div>
-                    </div>
-                    {folder.description ? (
-                      <div className="mt-2 text-sm leading-6">{folder.description}</div>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Documents</div>
-                <Button onClick={createDocument} type="button" variant="ink">
-                  New draft
-                </Button>
-              </div>
-              <div className="space-y-2">
-                {documentsInFolder.map((document) => (
-                  <button
-                    key={document.id}
-                    className={cn(
-                      "block w-full border px-3 py-3 text-left",
-                      document.id === selectedDocument.id
-                        ? "border-ink bg-paper text-ink"
-                        : "border-line bg-paper-2 text-muted",
-                    )}
-                    onClick={() =>
-                      router.push(`/app/folders/${document.folderId}/documents/${document.id}`)
-                    }
-                    type="button"
-                  >
-                    <div className="flex items-center gap-3">
-                      <FileText className="size-4" />
-                      <div className="font-medium">{document.title}</div>
-                    </div>
-                    <div className="mt-2 text-xs uppercase tracking-[0.16em]">
-                      Updated {formatTimestamp(document.updatedAt)}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
-          </div>
-        </aside>
-
+      <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="border-b border-line lg:border-b-0">
-          <div className="flex items-center justify-between gap-4 border-b border-line bg-paper/90 px-5 py-4 backdrop-blur">
-            <div className="space-y-2">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                {selectedFolder.name} / {selectedDocument.title}
+          <div className="border-b border-line bg-paper/90 px-5 py-4 backdrop-blur">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-2">
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Focus mode</div>
+                <div className="font-serif text-4xl tracking-[-0.04em]">{selectedDocument.title}</div>
+                <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
+                  <Link href={`/app/folders/${selectedFolderId}`} className="hover:text-ink">
+                    Back to organization
+                  </Link>
+                  <span>/</span>
+                  <span>Updated {formatTimestamp(selectedDocument.updatedAt)}</span>
+                </div>
               </div>
-              <ModeToggle mode={mode} onChange={setMode} />
+
+              <div className="flex flex-col items-start gap-3 lg:items-end">
+                <div className="flex flex-wrap gap-2">
+                  <Pill tone={serviceStatus.clerk ? "sage" : serviceStatus.clerkMisconfigured ? "rose" : "muted"}>
+                    {serviceStatus.clerk
+                      ? "Auth live"
+                      : serviceStatus.clerkMisconfigured
+                        ? "Auth misconfigured"
+                        : "Auth off"}
+                  </Pill>
+                  <Pill tone={serviceStatus.convex ? "sage" : "muted"}>
+                    {serviceStatus.convex ? "Convex live" : "Demo data"}
+                  </Pill>
+                  <Pill tone={serviceStatus.ai ? "rose" : "muted"}>
+                    {serviceStatus.ai ? "OpenRouter live" : "AI off"}
+                  </Pill>
+                </div>
+
+                <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => addSection(selectedDocument.id)} type="button" variant="soft">
-                Add section
-              </Button>
-              <Button onClick={() => exportDocument("markdown")} type="button">
-                Export MD
-              </Button>
-              <Button onClick={() => exportDocument("plain")} type="button">
-                Export TXT
-              </Button>
-              <Button onClick={() => exportDocument("json")} type="button">
-                Export JSON
-              </Button>
-              <Button onClick={() => exportDocument("print")} type="button">
-                Print / PDF
-              </Button>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+              <ModeToggle mode={mode} onChange={setMode} />
+
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => addSection(selectedDocument.id)} type="button" variant="soft">
+                  Add section
+                </Button>
+                <Button onClick={() => exportDocument("markdown")} type="button">
+                  Export MD
+                </Button>
+                <Button onClick={() => exportDocument("plain")} type="button">
+                  Export TXT
+                </Button>
+                <Button onClick={() => exportDocument("json")} type="button">
+                  Export JSON
+                </Button>
+                <Button onClick={() => exportDocument("print")} type="button">
+                  Print / PDF
+                </Button>
+              </div>
             </div>
           </div>
 
-          <div className="editorial-grid h-[calc(100vh-97px)] overflow-y-auto px-5 py-6 scrollbar-thin">
+          <div className="editorial-grid h-[calc(100vh-140px)] overflow-y-auto px-5 py-6 scrollbar-thin">
             {renderEditorCanvas()}
           </div>
         </section>
@@ -1225,7 +1099,7 @@ export function WorkspaceShell({
                     <Button
                       onClick={() => {
                         deleteDocument(selectedDocument.id);
-                        router.push(`/app/folders/${selectedFolder.id}`);
+                        router.push(`/app/folders/${selectedFolderId}`);
                       }}
                       type="button"
                       variant="ghost"

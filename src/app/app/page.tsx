@@ -1,6 +1,6 @@
-import { WorkspaceShell } from "@/components/workspace/workspace-shell";
+import { OrganizationShell } from "@/components/workspace/organization-shell";
 import { getAppServiceStatus } from "@/lib/service-status";
 
 export default function WorkspaceRootPage() {
-  return <WorkspaceShell serviceStatus={getAppServiceStatus()} />;
+  return <OrganizationShell serviceStatus={getAppServiceStatus()} />;
 }
