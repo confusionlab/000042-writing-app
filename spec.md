@@ -210,6 +210,16 @@ Beat
   content
 ```
 
+Authoring rules:
+
+- A point may exist with zero beats
+- A beat may exist with empty content
+- Empty points and empty beats should remain visible in the UI as blank editable blocks so the user can type directly into them
+- Beat and point labels are optional
+- If a point label is missing, the UI should show a placeholder such as `Point #1`
+- If a beat label is missing, the UI should show a placeholder such as `Beat #1`
+- Placeholder numbering should reflect the current visible order within its parent container
+
 ### 4.3 Output Semantics
 
 Only section titles appear as headings in exported/final writing.
@@ -563,15 +573,7 @@ An MVP could include:
 
 These points are implied but not yet fully specified.
 
-### 13.1 Point and Beat Content Rules
-
-Need to decide:
-
-- Whether a point can exist with zero beats
-- Whether a beat can exist with empty content
-- Whether beat labels are required at all times
-
-### 13.2 Polish Mode Editing Semantics
+### 13.1 Polish Mode Editing Semantics
 
 Need to define:
 
@@ -579,7 +581,7 @@ Need to define:
 - Whether users can freely edit condensed prose directly
 - How edits in polish mode split or merge beats under the hood
 
-### 13.3 AI Suggestion Persistence
+### 13.2 AI Suggestion Persistence
 
 Need to define:
 
@@ -587,7 +589,7 @@ Need to define:
 - Whether suggestion history is versioned
 - Whether accepted suggestions remain auditable
 
-### 13.4 Export Formats
+### 13.3 Export Formats
 
 Need to define:
 
@@ -595,7 +597,7 @@ Need to define:
 - Markdown export
 - PDF or share link export
 
-### 13.5 Collaboration Scope
+### 13.4 Collaboration Scope
 
 Need to define later whether the app is:
 
@@ -622,4 +624,3 @@ AI is integrated directly into this workflow to:
 The product is opinionated by design. It prioritizes intentionality, focus, and clarity over open-ended formatting freedom.
 
 ---
-
