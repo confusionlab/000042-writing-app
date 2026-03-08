@@ -877,11 +877,11 @@ export function WorkspaceShell({
           items={selectedDocument.sections.map((section) => section.id)}
           strategy={verticalListSortingStrategy}
         >
-          <div className="space-y-5">
+          <div className="space-y-0">
             {selectedDocument.sections.map((section) => (
               <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
                 {({ attributes, listeners }) => (
-                  <section className="space-y-0 px-4 pt-4">
+                  <section className="space-y-0 px-4 pt-0">
                     <div className="section-label-row relative">
                       <BlockControls
                         addLabel="Add section"
@@ -928,18 +928,18 @@ export function WorkspaceShell({
                         items={section.points.map((point) => point.id)}
                         strategy={verticalListSortingStrategy}
                       >
-                        <div className="space-y-4">
+                        <div className="space-y-0">
                           {section.points.map((point, pointIndex) => (
                             <SortableBlock
                               key={point.id}
                               className={cn(
                                 "point-block bg-paper",
-                                mode === "write" ? "py-4" : "p-4",
+                                mode === "write" ? "py-0" : "px-4 py-0",
                               )}
                               id={point.id}
                             >
                               {({ attributes: pointAttributes, listeners: pointListeners }) => (
-                                <div className="space-y-4">
+                                <div className="space-y-0">
                     <div className="point-label-row relative">
                       <BlockControls
                         addLabel="Add point"
@@ -1005,13 +1005,13 @@ export function WorkspaceShell({
                                       items={point.beats.map((beat) => beat.id)}
                                       strategy={verticalListSortingStrategy}
                                     >
-                                      <div className={mode === "write" ? "space-y-0" : "space-y-3"}>
+                                      <div className="space-y-0">
                                         {point.beats.map((beat, beatIndex) => (
                                           <SortableBlock
                                             key={beat.id}
                                             className={cn(
                                               "beat-block bg-paper",
-                                              mode === "write" ? "py-3" : "p-3",
+                                              mode === "write" ? "py-0" : "px-3 py-0",
                                             )}
                                             id={beat.id}
                                           >
