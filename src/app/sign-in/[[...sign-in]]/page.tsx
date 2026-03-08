@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { SignIn } from "@clerk/nextjs";
 
+import { RedirectIfSignedIn } from "@/components/workspace/redirect-if-signed-in";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { publicEnv, publicServiceState } from "@/lib/env";
@@ -35,8 +36,10 @@ export default function SignInPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-paper px-6 py-8">
-      <SignIn />
-    </main>
+    <RedirectIfSignedIn>
+      <main className="flex min-h-screen items-center justify-center bg-paper px-6 py-8">
+        <SignIn />
+      </main>
+    </RedirectIfSignedIn>
   );
 }
