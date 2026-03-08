@@ -185,7 +185,7 @@ function BlockControls({
   return (
     <div
       className={cn(
-        "block-controls absolute left-[-1.75rem] top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 pointer-events-none transition",
+        "block-controls absolute left-[-2.5rem] top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 pointer-events-none transition",
         scopeClass,
         className,
       )}
@@ -730,7 +730,7 @@ export function WorkspaceShell({
           {selectedDocument.sections.map((section) => (
             <section key={section.id} className="space-y-5">
               <div className="border-b border-line pb-3">
-                <h2 className="font-serif text-6xl font-semibold leading-none tracking-[-0.05em]">
+                <h2 className="font-serif text-6xl font-medium leading-none tracking-[-0.05em]">
                   {section.title}
                 </h2>
               </div>
@@ -883,8 +883,8 @@ export function WorkspaceShell({
             {selectedDocument.sections.map((section) => (
               <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
                 {({ attributes, listeners }) => (
-                  <section className="space-y-4 p-4">
-                    <div className="relative border-b border-line pb-4">
+                  <section className="space-y-0 px-4 pt-4">
+                    <div className="relative">
                       <BlockControls
                         addLabel="Add section"
                         dragHandleProps={{ attributes, listeners }}
@@ -893,11 +893,18 @@ export function WorkspaceShell({
                       />
                       <div className="min-w-0 flex-1">
                         <input
-                          className="w-full bg-transparent px-0 py-0 font-serif text-7xl font-semibold leading-[0.9] tracking-[-0.06em] text-ink outline-none placeholder:text-muted md:text-8xl"
+                          className="w-full bg-transparent px-0 py-0 text-ink outline-none placeholder:text-muted"
                           onChange={(event) =>
                             updateSectionTitle(selectedDocument.id, section.id, event.target.value)
                           }
                           placeholder="Untitled section"
+                          style={{
+                            fontFamily: "var(--font-serif)",
+                            fontSize: "clamp(3rem, 5vw, 3.75rem)",
+                            fontWeight: 500,
+                            letterSpacing: "-0.05em",
+                            lineHeight: 1,
+                          }}
                           value={section.title}
                         />
                       </div>
@@ -927,7 +934,10 @@ export function WorkspaceShell({
                           {section.points.map((point, pointIndex) => (
                             <SortableBlock
                               key={point.id}
-                              className="point-block bg-paper p-4"
+                              className={cn(
+                                "point-block bg-paper",
+                                mode === "write" ? "py-4" : "p-4",
+                              )}
                               id={point.id}
                             >
                               {({ attributes: pointAttributes, listeners: pointListeners }) => (
@@ -944,7 +954,7 @@ export function WorkspaceShell({
                                     />
                                     <div className="min-w-0 flex-1">
                                       <Input
-                                        className="h-10 w-auto min-w-[12rem] max-w-full bg-[#f2e39b]/55 px-2"
+                                        className="h-10 w-auto min-w-[12rem] max-w-full bg-[#f2e39b]/55 px-2 leading-[1.2]"
                                         onChange={(event) =>
                                           updatePointLabel(
                                             selectedDocument.id,
@@ -993,7 +1003,10 @@ export function WorkspaceShell({
                                         {point.beats.map((beat, beatIndex) => (
                                           <SortableBlock
                                             key={beat.id}
-                                            className="beat-block bg-paper p-3"
+                                            className={cn(
+                                              "beat-block bg-paper",
+                                              mode === "write" ? "py-3" : "p-3",
+                                            )}
                                             id={beat.id}
                                           >
                                             {({ attributes: beatAttributes, listeners: beatListeners }) => (
@@ -1010,8 +1023,9 @@ export function WorkspaceShell({
                                                     }
                                                     scopeClass="beat-controls"
                                                   />
-                                                  <div className="grid min-w-0 gap-3 md:grid-cols-[1fr_auto]">
+                                                  <div className="min-w-0">
                                                     <Input
+                                                      className={mode === "write" ? "px-0" : undefined}
                                                       onChange={(event) =>
                                                         updateBeat(
                                                           selectedDocument.id,
@@ -1027,32 +1041,13 @@ export function WorkspaceShell({
                                                       placeholder={defaultBeatLabel(beatIndex)}
                                                       value={beat.label ?? ""}
                                                     />
-                                                    <button
-                                                      className={cn(
-                                                        "h-10 border px-3 text-[11px] uppercase tracking-[0.16em]",
-                                                        beat.leadingBreak
-                                                          ? "border-ink bg-paper-3 text-ink"
-                                                          : "border-line bg-paper text-muted",
-                                                      )}
-                                                      onClick={() =>
-                                                        updateBeat(
-                                                          selectedDocument.id,
-                                                          section.id,
-                                                          point.id,
-                                                          beat.id,
-                                                          { leadingBreak: !beat.leadingBreak },
-                                                        )
-                                                      }
-                                                      type="button"
-                                                    >
-                                                      Break before
-                                                    </button>
                                                   </div>
                                                 </div>
 
                                                 {mode === "write" ? (
                                                   <Textarea
-                                                    className="min-h-24 bg-paper"
+                                                    autosize
+                                                    className="bg-paper px-0"
                                                     onChange={(event) =>
                                                       updateBeat(
                                                         selectedDocument.id,
@@ -1067,11 +1062,7 @@ export function WorkspaceShell({
                                                     placeholder="Draft the sentence or beat here."
                                                     value={beat.content}
                                                   />
-                                                ) : (
-                                                  <div className="border border-dashed border-line bg-paper-2 px-3 py-2 text-sm text-muted">
-                                                    {beat.label || defaultBeatLabel(beatIndex)}
-                                                  </div>
-                                                )}
+                                                ) : null}
                                               </div>
                                             )}
                                           </SortableBlock>
@@ -1148,7 +1139,7 @@ export function WorkspaceShell({
           </div>
 
           <div className="editorial-grid h-[calc(100vh-140px)] overflow-y-auto px-5 py-6 scrollbar-thin">
-            <div className="space-y-6">
+            <div className="mx-auto max-w-[720px] space-y-6">
               <div className="border border-line bg-paper p-5">
                 <div className="space-y-3">
                   <Input

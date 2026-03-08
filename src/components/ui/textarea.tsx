@@ -4,15 +4,49 @@ import { cn } from "@/lib/utils";
 
 export const Textarea = React.forwardRef<
   HTMLTextAreaElement,
-  React.TextareaHTMLAttributes<HTMLTextAreaElement>
->(({ className, ...props }, ref) => {
+  React.TextareaHTMLAttributes<HTMLTextAreaElement> & { autosize?: boolean }
+>(({ autosize = false, className, onInput, rows, value, ...props }, ref) => {
+  const innerRef = React.useRef<HTMLTextAreaElement | null>(null);
+
+  const syncHeight = React.useCallback(() => {
+    if (!autosize || !innerRef.current) {
+      return;
+    }
+
+    innerRef.current.style.height = "0px";
+    innerRef.current.style.height = `${innerRef.current.scrollHeight}px`;
+  }, [autosize]);
+
+  React.useEffect(() => {
+    syncHeight();
+  }, [syncHeight, value]);
+
   return (
     <textarea
-      ref={ref}
+      ref={(node) => {
+        innerRef.current = node;
+
+        if (typeof ref === "function") {
+          ref(node);
+          return;
+        }
+
+        if (ref) {
+          ref.current = node;
+        }
+      }}
       className={cn(
-        "min-h-28 w-full resize-y bg-transparent px-3 py-2 text-[15px] leading-7 text-ink outline-none transition placeholder:text-muted",
+        autosize
+          ? "min-h-0 w-full resize-none overflow-hidden bg-transparent px-3 py-2 text-[15px] leading-7 text-ink outline-none transition placeholder:text-muted"
+          : "min-h-28 w-full resize-y bg-transparent px-3 py-2 text-[15px] leading-7 text-ink outline-none transition placeholder:text-muted",
         className,
       )}
+      onInput={(event) => {
+        syncHeight();
+        onInput?.(event);
+      }}
+      rows={autosize ? (rows ?? 1) : rows}
+      value={value}
       {...props}
     />
   );
