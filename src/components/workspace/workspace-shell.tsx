@@ -1210,56 +1210,56 @@ export function WorkspaceShell({
   };
 
   return (
-    <main className="min-h-screen bg-paper text-ink">
-      <div className="min-h-screen">
-        <section>
-          <div className="border-b border-line bg-paper/90 px-5 py-4 backdrop-blur">
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-              <div className="justify-self-start">
-                <Link href="/" className="text-[11px] uppercase tracking-[0.18em] text-muted hover:text-ink">
-                  Home
-                </Link>
-              </div>
-
-              <div className="justify-self-center">
-                <ModeToggle mode={mode} onChange={setMode} />
-              </div>
-
-              <div className="justify-self-end">
-                <div className="relative" ref={exportMenuRef}>
-                  <Button
-                    aria-expanded={exportMenuOpen}
-                    aria-haspopup="menu"
-                    onClick={() => setExportMenuOpen((open) => !open)}
-                    type="button"
-                  >
-                    Export
-                  </Button>
-                  {exportMenuOpen ? (
-                    <div className="absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
-                      {[
-                        { label: "Markdown", value: "markdown" as const },
-                        { label: "Plain text", value: "plain" as const },
-                        { label: "JSON", value: "json" as const },
-                        { label: "Print / PDF", value: "print" as const },
-                      ].map((option) => (
-                        <button
-                          key={option.value}
-                          className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink last:border-b-0 hover:bg-paper-2"
-                          onClick={() => exportDocument(option.value)}
-                          type="button"
-                        >
-                          {option.label}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            </div>
+    <main className="flex h-screen flex-col overflow-hidden bg-paper text-ink">
+      <div className="fixed inset-x-0 top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
+        <div className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
+          <div className="justify-self-start">
+            <Link href="/" className="text-[11px] uppercase tracking-[0.18em] text-muted hover:text-ink">
+              Home
+            </Link>
           </div>
 
-          <div className="editorial-grid h-[calc(100vh-140px)] overflow-y-auto px-5 py-6 scrollbar-thin">
+          <div className="justify-self-center">
+            <ModeToggle mode={mode} onChange={setMode} />
+          </div>
+
+          <div className="justify-self-end">
+            <div className="relative" ref={exportMenuRef}>
+              <Button
+                aria-expanded={exportMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setExportMenuOpen((open) => !open)}
+                type="button"
+              >
+                Export
+              </Button>
+              {exportMenuOpen ? (
+                <div className="absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
+                  {[
+                    { label: "Markdown", value: "markdown" as const },
+                    { label: "Plain text", value: "plain" as const },
+                    { label: "JSON", value: "json" as const },
+                    { label: "Print / PDF", value: "print" as const },
+                  ].map((option) => (
+                    <button
+                      key={option.value}
+                      className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink last:border-b-0 hover:bg-paper-2"
+                      onClick={() => exportDocument(option.value)}
+                      type="button"
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col pt-[76px]">
+        <section className="flex flex-1 flex-col min-h-0">
+          <div className="editorial-grid min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin">
             <div className="mx-auto max-w-[720px] space-y-6">
               <div className="border border-line bg-paper p-5">
                 <div className="space-y-3">
