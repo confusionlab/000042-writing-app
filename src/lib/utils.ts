@@ -2,6 +2,13 @@ import { clsx, type ClassValue } from "clsx";
 import { nanoid } from "nanoid";
 import { twMerge } from "tailwind-merge";
 
+const timestampFormatter = new Intl.DateTimeFormat("en", {
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  month: "short",
+});
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
@@ -38,10 +45,5 @@ export function downloadTextFile(
 }
 
 export function formatTimestamp(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    month: "short",
-  }).format(new Date(value));
+  return timestampFormatter.format(new Date(value));
 }

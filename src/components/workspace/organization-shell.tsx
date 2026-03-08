@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
   DndContext,
+  DragOverlay,
   PointerSensor,
+  type DragStartEvent,
   type DragEndEvent,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { CSS } from "@dnd-kit/utilities";
 import { ChevronLeft, ChevronRight, Ellipsis, FileText, FolderOpen, Plus } from "lucide-react";
 
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
@@ -34,15 +35,17 @@ type ExplorerItem =
   | {
       description?: string;
       id: string;
+      key: string;
       kind: "folder";
       label: string;
-      updatedAt: string;
+      updatedLabel: string;
     }
   | {
       id: string;
+      key: string;
       kind: "document";
       label: string;
-      updatedAt: string;
+      updatedLabel: string;
     };
 
 async function runAiTask<T>(task: string, payload: unknown) {
@@ -62,20 +65,40 @@ async function runAiTask<T>(task: string, payload: unknown) {
   return (await response.json()) as T;
 }
 
-function FolderRow({
+function FolderRowPreview({
+  description,
+  label,
+}: {
+  description?: string;
+  label: string;
+}) {
+  return (
+    <>
+      <div className="min-w-0 flex items-center gap-3">
+        <FolderOpen className="size-4 shrink-0 text-muted" />
+        <div className="min-w-0">
+          <div className="truncate font-medium">{label}</div>
+          {description ? <div className="truncate text-sm text-muted">{description}</div> : null}
+        </div>
+      </div>
+    </>
+  );
+}
+
+const FolderRow = memo(function FolderRow({
   description,
   id,
   label,
-  onOpen,
-  updatedAt,
+  onOpenFolder,
+  updatedLabel,
 }: {
   description?: string;
   id: string;
   label: string;
-  onOpen: () => void;
-  updatedAt: string;
+  onOpenFolder: (folderId: string) => void;
+  updatedLabel: string;
 }) {
-  const { attributes, isDragging, listeners, setNodeRef: setDraggableNodeRef, transform } = useDraggable({
+  const { attributes, isDragging, listeners, setNodeRef: setDraggableNodeRef } = useDraggable({
     data: {
       folderId: id,
       type: "folder",
@@ -95,50 +118,60 @@ function FolderRow({
     setDroppableNodeRef(node);
   };
 
+  const handleOpen = useCallback(() => {
+    onOpenFolder(id);
+  }, [id, onOpenFolder]);
+
   return (
     <button
       ref={setNodeRef}
       className={cn(
         "flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2",
-        isDragging && "opacity-60",
+        isDragging && "opacity-35",
         isOver && "bg-sage-soft",
       )}
-      onClick={onOpen}
-      style={{ transform: CSS.Translate.toString(transform) }}
+      onClick={handleOpen}
       type="button"
       {...listeners}
       {...attributes}
     >
-      <div className="min-w-0 flex items-center gap-3">
-        <FolderOpen className="size-4 shrink-0 text-muted" />
-        <div className="min-w-0">
-          <div className="truncate font-medium">{label}</div>
-          {description ? <div className="truncate text-sm text-muted">{description}</div> : null}
-        </div>
-      </div>
+      <FolderRowPreview description={description} label={label} />
       <div className="shrink-0 text-[11px] uppercase tracking-[0.16em] text-muted">
-        Updated {formatTimestamp(updatedAt)}
+        Updated {updatedLabel}
       </div>
     </button>
   );
+});
+
+function DocumentRowPreview({
+  label,
+}: {
+  label: string;
+}) {
+  return (
+    <div className="min-w-0 flex items-center gap-3">
+      <FileText className="size-4 shrink-0 text-muted" />
+      <div className="truncate font-medium">{label}</div>
+    </div>
+  );
 }
 
-function DraggableDocumentRow({
-  deleteDocument,
+const DraggableDocumentRow = memo(function DraggableDocumentRow({
+  deleteDocumentById,
   id,
   label,
-  onOpen,
-  updatedAt,
+  onOpenDocument,
+  updatedLabel,
 }: {
-  deleteDocument: () => void;
+  deleteDocumentById: (documentId: string) => void;
   id: string;
   label: string;
-  onOpen: () => void;
-  updatedAt: string;
+  onOpenDocument: (documentId: string) => void;
+  updatedLabel: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const { attributes, isDragging, listeners, setNodeRef, transform } = useDraggable({
+  const { attributes, isDragging, listeners, setNodeRef } = useDraggable({
     data: {
       documentId: id,
       type: "document",
@@ -164,14 +197,22 @@ function DraggableDocumentRow({
     };
   }, [menuOpen]);
 
+  const handleOpen = useCallback(() => {
+    onOpenDocument(id);
+  }, [id, onOpenDocument]);
+
+  const handleDelete = useCallback(() => {
+    deleteDocumentById(id);
+  }, [deleteDocumentById, id]);
+
   return (
     <div
       ref={setNodeRef}
       className={cn(
         "flex w-full cursor-grab items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2 active:cursor-grabbing",
-        isDragging && "opacity-60",
+        isDragging && "opacity-35",
       )}
-      onClick={onOpen}
+      onClick={handleOpen}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) {
           return;
@@ -179,20 +220,16 @@ function DraggableDocumentRow({
 
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          onOpen();
+          handleOpen();
         }
       }}
-      style={{ transform: CSS.Translate.toString(transform) }}
       {...listeners}
       {...attributes}
     >
-      <div className="min-w-0 flex items-center gap-3">
-        <FileText className="size-4 shrink-0 text-muted" />
-        <div className="truncate font-medium">{label}</div>
-      </div>
+      <DocumentRowPreview label={label} />
       <div className="flex shrink-0 items-center gap-3">
         <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
-          Updated {formatTimestamp(updatedAt)}
+          Updated {updatedLabel}
         </div>
         <div className="relative" ref={menuRef}>
           <button
@@ -214,7 +251,7 @@ function DraggableDocumentRow({
                   event.preventDefault();
                   event.stopPropagation();
                   setMenuOpen(false);
-                  deleteDocument();
+                  handleDelete();
                 }}
                 type="button"
               >
@@ -223,6 +260,21 @@ function DraggableDocumentRow({
             </div>
           ) : null}
         </div>
+      </div>
+    </div>
+  );
+});
+
+function DragPreview({ item }: { item: ExplorerItem }) {
+  return (
+    <div className="flex min-w-[320px] items-center justify-between gap-4 border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
+      {item.kind === "folder" ? (
+        <FolderRowPreview description={item.description} label={item.label} />
+      ) : (
+        <DocumentRowPreview label={item.label} />
+      )}
+      <div className="shrink-0 text-[11px] uppercase tracking-[0.16em] text-muted">
+        Updated {item.updatedLabel}
       </div>
     </div>
   );
@@ -255,6 +307,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [importText, setImportText] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<"fromText" | null>(null);
+  const [activeDragKey, setActiveDragKey] = useState<string | null>(null);
   const createMenuRef = useRef<HTMLDivElement | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
@@ -326,35 +379,41 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       ...childFolders.map((folder) => ({
         description: folder.description,
         id: folder.id,
+        key: `folder:${folder.id}`,
         kind: "folder" as const,
         label: folder.name,
-        updatedAt: folder.updatedAt,
+        updatedLabel: formatTimestamp(folder.updatedAt),
       })),
       ...currentDocuments.map((document) => ({
         id: document.id,
+        key: `document:${document.id}`,
         kind: "document" as const,
         label: document.title,
-        updatedAt: document.updatedAt,
+        updatedLabel: formatTimestamp(document.updatedAt),
       })),
     ],
     [childFolders, currentDocuments],
   );
-
-  if (!hydrated || !rootFolder || !currentFolder) {
-    return (
-      <main className="min-h-screen bg-paper p-6">
-        <div className="border border-line bg-paper-2 p-8 text-sm uppercase tracking-[0.18em] text-muted">
-          Loading workspace
-        </div>
-      </main>
-    );
-  }
+  const explorerItemsByKey = useMemo(
+    () => new Map(explorerItems.map((item) => [item.key, item])),
+    [explorerItems],
+  );
+  const activeDragItem =
+    activeDragKey && explorerItemsByKey.has(activeDragKey) ? explorerItemsByKey.get(activeDragKey) ?? null : null;
 
   const createNewFolder = () => {
+    if (!currentFolder) {
+      return;
+    }
+
     createFolder(`New folder ${childFolders.length + 1}`, { parentId: currentFolder.id });
   };
 
   const createNewDraft = () => {
+    if (!currentFolder) {
+      return;
+    }
+
     const newDocumentId = createDocument(currentFolder.id, {
       title: `Untitled draft ${currentDocuments.length + 1}`,
     });
@@ -362,7 +421,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   };
 
   const createDraftFromText = async () => {
-    if (!importText.trim()) {
+    if (!currentFolder || !importText.trim()) {
       return;
     }
 
@@ -407,7 +466,35 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     }
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
+  const openFolder = useCallback((folderId: string) => {
+    setCurrentFolderId(folderId);
+  }, []);
+
+  const openDocument = useCallback(
+    (documentId: string) => {
+      router.push(`/${documentId}`);
+    },
+    [router],
+  );
+
+  const removeDocument = useCallback(
+    (documentId: string) => {
+      deleteDocument(documentId);
+    },
+    [deleteDocument],
+  );
+
+  const handleDragStart = useCallback((event: DragStartEvent) => {
+    setActiveDragKey(String(event.active.id));
+  }, []);
+
+  const clearActiveDrag = useCallback(() => {
+    setActiveDragKey(null);
+  }, []);
+
+  const handleDragEnd = useCallback((event: DragEndEvent) => {
+    clearActiveDrag();
+
     const activeType = event.active.data.current?.type;
     const targetType = event.over?.data.current?.type;
     const documentId = event.active.data.current?.documentId;
@@ -426,7 +513,17 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     if (activeType === "folder" && typeof activeFolderId === "string") {
       moveFolder(activeFolderId, folderId);
     }
-  };
+  }, [clearActiveDrag, moveDocument, moveFolder]);
+
+  if (!hydrated || !rootFolder || !currentFolder) {
+    return (
+      <main className="min-h-screen bg-paper p-6">
+        <div className="border border-line bg-paper-2 p-8 text-sm uppercase tracking-[0.18em] text-muted">
+          Loading workspace
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-paper text-ink">
@@ -572,7 +669,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           </div>
         </div>
 
-        <DndContext onDragEnd={handleDragEnd} sensors={sensors}>
+        <DndContext onDragCancel={clearActiveDrag} onDragEnd={handleDragEnd} onDragStart={handleDragStart} sensors={sensors}>
           <div className="border border-line bg-paper">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
               <nav className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
@@ -607,17 +704,17 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     description={item.description}
                     id={item.id}
                     label={item.label}
-                    onOpen={() => setCurrentFolderId(item.id)}
-                    updatedAt={item.updatedAt}
+                    onOpenFolder={openFolder}
+                    updatedLabel={item.updatedLabel}
                   />
                 ) : (
                   <DraggableDocumentRow
-                    deleteDocument={() => deleteDocument(item.id)}
+                    deleteDocumentById={removeDocument}
                     key={item.id}
                     id={item.id}
                     label={item.label}
-                    onOpen={() => router.push(`/${item.id}`)}
-                    updatedAt={item.updatedAt}
+                    onOpenDocument={openDocument}
+                    updatedLabel={item.updatedLabel}
                   />
                 ),
               )}
@@ -629,6 +726,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               ) : null}
             </div>
           </div>
+          <DragOverlay dropAnimation={null}>
+            {activeDragItem ? <DragPreview item={activeDragItem} /> : null}
+          </DragOverlay>
         </DndContext>
       </section>
     </main>
