@@ -88,6 +88,12 @@ textarea {
   pointer-events: none;
 }
 
+.editable-singleline-field:empty::before {
+  color: var(--muted);
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+
 .scrollbar-thin::-webkit-scrollbar {
   width: 10px;
 }

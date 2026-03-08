@@ -1,6 +1,5 @@
 import * as React from "react";
 
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -11,15 +10,88 @@ type EditableFieldBaseProps = {
   style?: React.CSSProperties;
 };
 
-type SingleLineEditableFieldProps = EditableFieldBaseProps &
-  React.ComponentProps<typeof Input> & {
-    multiline?: false;
+type EditableFieldChangeEvent = {
+  target: {
+    value: string;
   };
+};
+
+type SingleLineEditableFieldProps = EditableFieldBaseProps & {
+  autoFocus?: boolean;
+  multiline?: false;
+  onBlur?: React.FocusEventHandler<HTMLDivElement>;
+  onChange?: (event: EditableFieldChangeEvent) => void;
+  onFocus?: React.FocusEventHandler<HTMLDivElement>;
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  placeholder?: string;
+  spellCheck?: boolean;
+  value?: string;
+};
 
 type MultiLineEditableFieldProps = EditableFieldBaseProps &
   React.ComponentProps<typeof Textarea> & {
     multiline: true;
   };
+
+function SingleLineEditableField({
+  autoFocus,
+  baseClassName,
+  baseStyle,
+  className,
+  onBlur,
+  onChange,
+  onFocus,
+  onKeyDown,
+  placeholder,
+  spellCheck = true,
+  style,
+  value = "",
+}: SingleLineEditableFieldProps) {
+  const mergedClassName = cn(baseClassName, className);
+  const mergedStyle = { ...baseStyle, ...style };
+  const singleLineRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!singleLineRef.current) {
+      return;
+    }
+
+    if (singleLineRef.current.textContent !== value) {
+      singleLineRef.current.textContent = value;
+    }
+  }, [value]);
+
+  React.useEffect(() => {
+    if (!autoFocus || !singleLineRef.current) {
+      return;
+    }
+
+    singleLineRef.current.focus();
+  }, [autoFocus]);
+
+  return (
+    <div
+      ref={singleLineRef}
+      className={cn("editable-singleline-field w-full outline-none", mergedClassName)}
+      contentEditable
+      data-placeholder={placeholder}
+      onBlur={onBlur}
+      onFocus={onFocus}
+      onInput={(event) =>
+        onChange?.({
+          target: {
+            value: event.currentTarget.textContent?.replace(/\n/g, " ") ?? "",
+          },
+        })
+      }
+      onKeyDown={onKeyDown}
+      role="textbox"
+      spellCheck={spellCheck}
+      style={mergedStyle}
+      suppressContentEditableWarning
+    />
+  );
+}
 
 export function EditableField(props: SingleLineEditableFieldProps | MultiLineEditableFieldProps) {
   const { baseClassName, baseStyle, className, style } = props;
@@ -45,19 +117,5 @@ export function EditableField(props: SingleLineEditableFieldProps | MultiLineEdi
     );
   }
 
-  const inputProps = {
-    ...props,
-  } as Partial<SingleLineEditableFieldProps>;
-  delete inputProps.baseClassName;
-  delete inputProps.baseStyle;
-  delete inputProps.className;
-  delete inputProps.style;
-
-  return (
-    <Input
-      {...(inputProps as React.ComponentProps<typeof Input>)}
-      className={mergedClassName}
-      style={mergedStyle}
-    />
-  );
+  return <SingleLineEditableField {...props} />;
 }

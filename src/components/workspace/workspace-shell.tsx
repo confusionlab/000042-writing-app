@@ -234,25 +234,34 @@ function BlockFieldWrapper({
 function BlockLabelField({
   mode,
   className,
+  onKeyDown,
   style,
   wrapperClassName,
   ...props
-}: { mode: EditorMode; wrapperClassName?: string } & ComponentProps<typeof Input>) {
+}: { mode: EditorMode; wrapperClassName?: string } & ComponentProps<typeof Textarea>) {
   return (
     <BlockFieldWrapper className={wrapperClassName}>
       <EditableField
+        autosize
         baseClassName={cn(
-          "h-auto overflow-visible py-0 font-semibold placeholder:font-semibold",
+          "min-h-0 font-semibold placeholder:font-semibold",
           mode === "write" ? "px-0" : undefined,
         )}
         baseStyle={{
-          height: "1.4rem",
           fontSize: "var(--beat-label-size)",
           fontWeight: 600,
           lineHeight: "var(--beat-label-line-height)",
-          minHeight: "1.4rem",
         }}
         className={className}
+        multiline
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+          }
+
+          onKeyDown?.(event);
+        }}
+        rows={1}
         style={style}
         {...props}
       />
@@ -265,17 +274,15 @@ function PointLabelField({
   className,
   style,
   ...props
-}: { mode: EditorMode } & ComponentProps<typeof Input>) {
+}: { mode: EditorMode } & ComponentProps<typeof Textarea>) {
   return (
     <BlockLabelField
       mode={mode}
       className={className}
       wrapperClassName="pb-4"
       style={{
-        height: "2.4rem",
         fontSize: "2.25rem",
         lineHeight: 1.05,
-        minHeight: "2.4rem",
         ...style,
       }}
       {...props}
@@ -288,17 +295,15 @@ function SectionLabelField({
   className,
   style,
   ...props
-}: { mode: EditorMode } & ComponentProps<typeof Input>) {
+}: { mode: EditorMode } & ComponentProps<typeof Textarea>) {
   return (
     <BlockLabelField
       mode={mode}
       className={className}
       wrapperClassName="pb-6"
       style={{
-        height: "clamp(2.75rem, 5vw, 4rem)",
         fontSize: "clamp(2.75rem, 5vw, 4rem)",
         lineHeight: 1,
-        minHeight: "clamp(2.75rem, 5vw, 4rem)",
         ...style,
       }}
       {...props}
@@ -1071,7 +1076,7 @@ export function WorkspaceShell({
                                   scopeClass="point-controls"
                                 />
                                 <PointLabelField
-                                  className="h-auto py-0"
+                                  className="h-auto"
                                   mode={mode}
                                   onChange={(event) =>
                                     updatePointLabel(

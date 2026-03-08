@@ -3,17 +3,21 @@
 import { useAuth } from "@clerk/nextjs";
 
 import { LandingPage } from "@/components/marketing/landing-page";
-import { type AppServiceStatus } from "@/lib/service-status";
 import { Pill } from "@/components/ui/pill";
+import { type AppServiceStatus } from "@/lib/service-status";
 
 import { OrganizationShell } from "./organization-shell";
 
 export function HomeGate({ serviceStatus }: { serviceStatus: AppServiceStatus }) {
-  const { isLoaded, isSignedIn } = useAuth();
-
   if (!serviceStatus.clerk) {
     return <LandingPage clerkEnabled={false} />;
   }
+
+  return <HomeGateWithClerk serviceStatus={serviceStatus} />;
+}
+
+function HomeGateWithClerk({ serviceStatus }: { serviceStatus: AppServiceStatus }) {
+  const { isLoaded, isSignedIn } = useAuth();
 
   if (!isLoaded) {
     return (
