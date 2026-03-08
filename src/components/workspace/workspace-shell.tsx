@@ -230,9 +230,11 @@ function BlockLabelField({
         mode === "write" ? "px-0" : undefined,
       )}
       baseStyle={{
+        height: "1.4rem",
         fontSize: "var(--beat-label-size)",
         fontWeight: 600,
         lineHeight: "var(--beat-label-line-height)",
+        minHeight: "1.4rem",
       }}
       className={className}
       style={style}
@@ -252,8 +254,10 @@ function PointLabelField({
       mode={mode}
       className={className}
       style={{
+        height: "2.4rem",
         fontSize: "2.25rem",
         lineHeight: 1.05,
+        minHeight: "2.4rem",
         ...style,
       }}
       {...props}
