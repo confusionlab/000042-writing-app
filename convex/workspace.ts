@@ -33,7 +33,7 @@ export const get = query({
         preferredModel: "openai/gpt-4.1-mini",
       },
       suggestions: suggestions.map(stripSystemFields),
-      version: 1,
+      version: 2,
     };
   },
 });

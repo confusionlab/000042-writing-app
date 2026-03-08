@@ -27,6 +27,7 @@ export const folderValidator = v.object({
   description: v.optional(v.string()),
   id: v.string(),
   name: v.string(),
+  parentId: v.optional(v.string()),
   updatedAt: v.string(),
 });
 
@@ -90,5 +91,5 @@ export const workspaceSnapshotValidator = v.object({
   folders: v.array(folderValidator),
   settings: revisionSettingsValidator,
   suggestions: v.array(suggestionValidator),
-  version: v.literal(1),
+  version: v.literal(2),
 });

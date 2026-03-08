@@ -16,27 +16,47 @@ import {
   createEmptyBeat,
   createEmptyPoint,
   createEmptySection,
+  normalizeWorkspaceSnapshot,
   stampNow,
   type WorkspaceSnapshot,
+  WORKSPACE_SNAPSHOT_VERSION,
   workspaceSnapshotSchema,
 } from "@/lib/domain/schema";
-import { createId } from "@/lib/utils";
 
 type DocumentMetaPatch = Partial<Pick<WritingDocument, "thesis" | "title" | "tone">>;
 
 function createInitialWorkspace(): WorkspaceSnapshot {
-  return workspaceSnapshotSchema.parse({
-    comments: [],
-    documents: [],
-    folders: [createFolderRecord("Workspace", "sage")],
-    settings: {
-      autoGenerateSuggestions: true,
-      optionsPerComment: 4,
-      preferredModel: "openai/gpt-4.1-mini",
-    },
-    suggestions: [],
-    version: 1,
-  });
+  return normalizeWorkspaceSnapshot(
+    workspaceSnapshotSchema.parse({
+      comments: [],
+      documents: [],
+      folders: [createFolderRecord("Workspace", "sage")],
+      settings: {
+        autoGenerateSuggestions: true,
+        optionsPerComment: 4,
+        preferredModel: "openai/gpt-4.1-mini",
+      },
+      suggestions: [],
+      version: WORKSPACE_SNAPSHOT_VERSION,
+    }),
+  );
+}
+
+function parseWorkspaceSnapshot(value: Partial<WorkspaceSnapshot> | undefined): WorkspaceSnapshot {
+  return normalizeWorkspaceSnapshot(
+    workspaceSnapshotSchema.parse({
+      comments: value?.comments ?? [],
+      documents: value?.documents ?? [],
+      folders: value?.folders ?? [],
+      settings: value?.settings ?? {
+        autoGenerateSuggestions: true,
+        optionsPerComment: 4,
+        preferredModel: "openai/gpt-4.1-mini",
+      },
+      suggestions: value?.suggestions ?? [],
+      version: WORKSPACE_SNAPSHOT_VERSION,
+    }),
+  );
 }
 
 function touchDocument(document: WritingDocument) {
@@ -61,7 +81,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   addPoint: (documentId: string, sectionId: string) => void;
   addSection: (documentId: string) => void;
   createDocument: (folderId: string, preset?: Partial<WritingDocument>) => string;
-  createFolder: (name: string, description?: string) => string;
+  createFolder: (name: string, options?: { description?: string; parentId?: string }) => string;
   deleteDocument: (documentId: string) => void;
   hydrated: boolean;
   markHydrated: () => void;
@@ -203,15 +223,8 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
         return document.id;
       },
-      createFolder: (name, description) => {
-        const folder = {
-          color: "sage",
-          createdAt: stampNow(),
-          description,
-          id: createId("folder"),
-          name,
-          updatedAt: stampNow(),
-        } satisfies Folder;
+      createFolder: (name, options) => {
+        const folder = createFolderRecord(name, "sage", options) satisfies Folder;
 
         set(
           produce((state: WorkspaceStore) => {
@@ -235,7 +248,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
       markHydrated: () => set({ hydrated: true }),
       replaceWorkspace: (snapshot) =>
         set({
-          ...snapshot,
+          ...normalizeWorkspaceSnapshot(snapshot),
           hydrated: true,
         }),
       renameFolder: (folderId, name) =>
@@ -428,10 +441,18 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
     }),
     {
       name: "writing-app-workspace-v2",
+      migrate: (persistedState) => {
+        const state = persistedState as Partial<WorkspaceStore> | undefined;
+        return {
+          ...state,
+          ...parseWorkspaceSnapshot(state),
+        };
+      },
       onRehydrateStorage: () => (state) => {
         state?.markHydrated();
       },
       storage: createJSONStorage(() => localStorage),
+      version: 3,
     },
   ),
 );

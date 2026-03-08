@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import { createId, slugify } from "@/lib/utils";
 
+export const WORKSPACE_ROOT_NAME = "Workspace";
+export const WORKSPACE_SNAPSHOT_VERSION = 2 as const;
+
 export const editorModeSchema = z.enum(["outline", "write", "polish"]);
 export type EditorMode = z.infer<typeof editorModeSchema>;
 
@@ -50,6 +53,7 @@ export const folderSchema = z.object({
   description: z.string().max(160).optional(),
   id: z.string(),
   name: z.string().trim().min(1).max(80),
+  parentId: z.string().optional(),
   updatedAt: z.string(),
 });
 export type Folder = z.infer<typeof folderSchema>;
@@ -111,7 +115,7 @@ export const workspaceSnapshotSchema = z.object({
     preferredModel: "openai/gpt-4.1-mini",
   }),
   suggestions: z.array(suggestionSchema).default([]),
-  version: z.literal(1).default(1),
+  version: z.literal(WORKSPACE_SNAPSHOT_VERSION).default(WORKSPACE_SNAPSHOT_VERSION),
 });
 export type WorkspaceSnapshot = z.infer<typeof workspaceSnapshotSchema>;
 
@@ -147,15 +151,20 @@ export function createEmptySection(partial?: Partial<Section>): Section {
   });
 }
 
-export function createFolder(name: string, color = "sage", description?: string): Folder {
+export function createFolder(
+  name: string,
+  color = "sage",
+  options?: { description?: string; parentId?: string },
+): Folder {
   const timestamp = stampNow();
 
   return folderSchema.parse({
     color,
     createdAt: timestamp,
-    description,
+    description: options?.description,
     id: createId("folder"),
     name,
+    parentId: options?.parentId,
     updatedAt: timestamp,
   });
 }
@@ -182,4 +191,47 @@ export function createDocument(
 
 export function createDocumentSlug(document: Pick<WritingDocument, "title">) {
   return slugify(document.title) || "untitled-draft";
+}
+
+export function normalizeWorkspaceSnapshot(snapshot: WorkspaceSnapshot): WorkspaceSnapshot {
+  const folders = snapshot.folders.map((folder) => folderSchema.parse(folder));
+  let rootFolder =
+    folders.find((folder) => !folder.parentId && folder.name === WORKSPACE_ROOT_NAME) ??
+    folders.find((folder) => !folder.parentId);
+
+  if (!rootFolder) {
+    rootFolder = createFolder(WORKSPACE_ROOT_NAME);
+    folders.unshift(rootFolder);
+  }
+
+  const normalizedFolders = folders.map((folder) => {
+    if (folder.id === rootFolder.id) {
+      return folder.parentId ? { ...folder, parentId: undefined } : folder;
+    }
+
+    if (!folder.parentId) {
+      return {
+        ...folder,
+        parentId: rootFolder.id,
+      };
+    }
+
+    return folder;
+  });
+
+  const folderIds = new Set(normalizedFolders.map((folder) => folder.id));
+
+  return workspaceSnapshotSchema.parse({
+    ...snapshot,
+    documents: snapshot.documents.map((document) =>
+      folderIds.has(document.folderId)
+        ? document
+        : {
+            ...document,
+            folderId: rootFolder.id,
+          },
+    ),
+    folders: normalizedFolders,
+    version: WORKSPACE_SNAPSHOT_VERSION,
+  });
 }

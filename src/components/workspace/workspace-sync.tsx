@@ -7,7 +7,11 @@ import { useMutation, useQuery } from "convex/react";
 import { useShallow } from "zustand/react/shallow";
 
 import { api } from "../../../convex/_generated/api";
-import { type WorkspaceSnapshot } from "@/lib/domain/schema";
+import {
+  normalizeWorkspaceSnapshot,
+  type WorkspaceSnapshot,
+  WORKSPACE_SNAPSHOT_VERSION,
+} from "@/lib/domain/schema";
 import { useWorkspaceStore } from "@/lib/workspace-store";
 
 function isWorkspaceEmpty(snapshot: WorkspaceSnapshot) {
@@ -30,7 +34,7 @@ export function WorkspaceSync({ convexEnabled }: { convexEnabled: boolean }) {
       folders: state.folders,
       settings: state.settings,
       suggestions: state.suggestions,
-      version: 1 as const,
+      version: WORKSPACE_SNAPSHOT_VERSION,
     })),
   );
 
@@ -43,20 +47,16 @@ export function WorkspaceSync({ convexEnabled }: { convexEnabled: boolean }) {
   const normalizedRemoteSnapshot = useMemo(
     () =>
       remoteSnapshot
-        ? ({
+        ? normalizeWorkspaceSnapshot({
             ...remoteSnapshot,
-            version: 1 as const,
+            version: WORKSPACE_SNAPSHOT_VERSION,
           } satisfies WorkspaceSnapshot)
         : undefined,
     [remoteSnapshot],
   );
 
   const localSnapshot = useMemo(
-    () =>
-      ({
-        ...snapshot,
-        version: 1 as const,
-      } satisfies WorkspaceSnapshot),
+    () => normalizeWorkspaceSnapshot(snapshot as WorkspaceSnapshot),
     [snapshot],
   );
 
