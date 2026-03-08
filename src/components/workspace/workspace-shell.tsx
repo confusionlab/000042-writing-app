@@ -949,12 +949,12 @@ export function WorkspaceShell({
                                 <div className="relative inline-block max-w-full bg-[#f2e39b]/55 align-top">
                                   <span
                                     aria-hidden="true"
-                                    className="invisible inline-flex h-10 items-center whitespace-pre px-2 leading-[1.2]"
+                                    className="invisible inline-flex items-center whitespace-pre px-2 py-1 font-serif text-[2rem] font-normal leading-[1.05] tracking-[-0.03em]"
                                   >
                                     {point.label || " "}
                                   </span>
-                                  <Input
-                                    className="absolute inset-0 h-10 min-w-0 bg-transparent px-2 leading-[1.2]"
+                                  <input
+                                    className="absolute inset-0 min-w-0 bg-transparent px-2 py-1 text-ink outline-none placeholder:text-muted"
                                     onChange={(event) =>
                                       updatePointLabel(
                                         selectedDocument.id,
@@ -964,6 +964,13 @@ export function WorkspaceShell({
                                       )
                                     }
                                     placeholder={defaultPointLabel(pointIndex)}
+                                    style={{
+                                      fontFamily: "var(--font-serif)",
+                                      fontSize: "2rem",
+                                      fontWeight: 400,
+                                      letterSpacing: "-0.03em",
+                                      lineHeight: 1.05,
+                                    }}
                                     value={point.label ?? ""}
                                   />
                                 </div>
@@ -1011,7 +1018,7 @@ export function WorkspaceShell({
                                       {({ attributes: beatAttributes, listeners: beatListeners }) => (
                                         <div
                                           className={cn(
-                                            "beat-shell py-3",
+                                            "beat-shell relative py-3",
                                             mode === "write" ? "space-y-0" : "space-y-3",
                                           )}
                                         >

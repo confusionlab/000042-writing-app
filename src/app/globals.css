@@ -101,8 +101,16 @@ textarea {
 }
 
 .section-label-row::before,
-.point-label-row::before,
-.beat-label-row::before {
+.point-label-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--control-gutter-width) * -1);
+  width: var(--control-gutter-width);
+}
+
+.beat-shell::before {
   content: "";
   position: absolute;
   top: 0;
