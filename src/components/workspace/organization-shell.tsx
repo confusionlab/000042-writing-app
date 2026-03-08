@@ -165,15 +165,24 @@ function DraggableDocumentRow({
   }, [menuOpen]);
 
   return (
-    <button
+    <div
       ref={setNodeRef}
       className={cn(
         "flex w-full cursor-grab items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2 active:cursor-grabbing",
         isDragging && "opacity-60",
       )}
       onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
       style={{ transform: CSS.Translate.toString(transform) }}
-      type="button"
       {...listeners}
       {...attributes}
     >
@@ -215,7 +224,7 @@ function DraggableDocumentRow({
           ) : null}
         </div>
       </div>
-    </button>
+    </div>
   );
 }
 

@@ -1016,7 +1016,12 @@ export function WorkspaceShell({
                                             id={beat.id}
                                           >
                                             {({ attributes: beatAttributes, listeners: beatListeners }) => (
-                                              <div className={mode === "write" ? "space-y-0" : "space-y-3"}>
+                                              <div
+                                                className={cn(
+                                                  "py-3",
+                                                  mode === "write" ? "space-y-0" : "space-y-3",
+                                                )}
+                                              >
                                                 <div className="beat-label-row relative">
                                                   <BlockControls
                                                     addLabel="Add beat"
@@ -1031,7 +1036,10 @@ export function WorkspaceShell({
                                                   />
                                                   <div className="min-w-0">
                                                     <Input
-                                                      className={mode === "write" ? "px-0" : undefined}
+                                                      className={cn(
+                                                        "font-semibold placeholder:font-semibold",
+                                                        mode === "write" ? "px-0" : undefined,
+                                                      )}
                                                       onChange={(event) =>
                                                         updateBeat(
                                                           selectedDocument.id,
@@ -1046,6 +1054,7 @@ export function WorkspaceShell({
                                                       }
                                                       placeholder={defaultBeatLabel(beatIndex)}
                                                       style={{
+                                                        fontWeight: 600,
                                                         fontSize: "var(--beat-label-size)",
                                                         lineHeight: "var(--beat-label-line-height)",
                                                       }}
