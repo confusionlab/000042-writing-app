@@ -99,6 +99,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   createDocument: (folderId: string, preset?: Partial<WritingDocument>) => string;
   createFolder: (name: string, options?: { description?: string; parentId?: string }) => string;
   deleteDocument: (documentId: string) => void;
+  deleteFolder: (folderId: string) => void;
   hydrated: boolean;
   markHydrated: () => void;
   moveDocument: (documentId: string, folderId: string) => void;
@@ -260,6 +261,25 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             state.suggestions = state.suggestions.filter(
               (suggestion) => suggestion.documentId !== documentId,
             );
+          }),
+        ),
+      deleteFolder: (folderId) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const folder = state.folders.find((item) => item.id === folderId);
+
+            if (!folder || !folder.parentId) {
+              return;
+            }
+
+            const hasChildFolders = state.folders.some((item) => item.parentId === folderId);
+            const hasDocuments = state.documents.some((document) => document.folderId === folderId);
+
+            if (hasChildFolders || hasDocuments) {
+              return;
+            }
+
+            state.folders = state.folders.filter((item) => item.id !== folderId);
           }),
         ),
       hydrated: false,

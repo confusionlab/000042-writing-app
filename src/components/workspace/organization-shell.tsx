@@ -1,8 +1,10 @@
 "use client";
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { UserProfile, useAuth } from "@clerk/nextjs";
 import {
   DndContext,
   DragOverlay,
@@ -14,7 +16,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { ChevronLeft, ChevronRight, Ellipsis, FileText, FolderOpen, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cog, Ellipsis, FileText, FolderOpen, Plus, X } from "lucide-react";
 
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { Button } from "@/components/ui/button";
@@ -33,6 +35,7 @@ type OrganizationShellProps = {
 
 type ExplorerItem =
   | {
+      canDelete: boolean;
       description?: string;
       id: string;
       key: string;
@@ -47,6 +50,8 @@ type ExplorerItem =
       label: string;
       updatedLabel: string;
     };
+
+type SettingsTab = "account" | "ai";
 
 async function runAiTask<T>(task: string, payload: unknown) {
   const response = await fetch("/api/ai", {
@@ -86,18 +91,24 @@ function FolderRowPreview({
 }
 
 const FolderRow = memo(function FolderRow({
+  canDelete,
   description,
+  deleteFolderById,
   id,
   label,
   onOpenFolder,
   updatedLabel,
 }: {
+  canDelete: boolean;
   description?: string;
+  deleteFolderById: (folderId: string) => void;
   id: string;
   label: string;
   onOpenFolder: (folderId: string) => void;
   updatedLabel: string;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const { attributes, isDragging, listeners, setNodeRef: setDraggableNodeRef } = useDraggable({
     data: {
       folderId: id,
@@ -118,9 +129,31 @@ const FolderRow = memo(function FolderRow({
     setDroppableNodeRef(node);
   };
 
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [menuOpen]);
+
   const handleOpen = useCallback(() => {
     onOpenFolder(id);
   }, [id, onOpenFolder]);
+
+  const handleDelete = useCallback(() => {
+    deleteFolderById(id);
+  }, [deleteFolderById, id]);
 
   return (
     <button
@@ -136,8 +169,49 @@ const FolderRow = memo(function FolderRow({
       {...attributes}
     >
       <FolderRowPreview description={description} label={label} />
-      <div className="shrink-0 text-[11px] uppercase tracking-[0.16em] text-muted">
-        Updated {updatedLabel}
+      <div className="flex shrink-0 items-center gap-3">
+        <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
+          Updated {updatedLabel}
+        </div>
+        <div className="relative" ref={menuRef}>
+          <button
+            className="inline-flex size-9 items-center justify-center border border-transparent bg-transparent text-muted transition hover:border-line hover:bg-paper"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setMenuOpen((open) => !open);
+            }}
+            type="button"
+          >
+            <Ellipsis className="size-4" />
+          </button>
+          {menuOpen ? (
+            <div className="absolute right-0 top-full z-20 mt-2 min-w-40 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
+              <button
+                className={cn(
+                  "flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em]",
+                  canDelete ? "text-ink hover:bg-paper-2" : "cursor-not-allowed text-muted",
+                )}
+                disabled={!canDelete}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+
+                  if (!canDelete) {
+                    return;
+                  }
+
+                  setMenuOpen(false);
+                  handleDelete();
+                }}
+                title={canDelete ? "Delete folder" : "Only empty folders can be deleted."}
+                type="button"
+              >
+                {canDelete ? "Delete folder" : "Empty folder only"}
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
     </button>
   );
@@ -288,6 +362,147 @@ function findRootFolder(folders: Folder[]) {
   );
 }
 
+function SettingsTabButton({
+  active,
+  children,
+  onClick,
+}: {
+  active: boolean;
+  children: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={cn(
+        "border px-3 py-2 text-[11px] uppercase tracking-[0.18em] transition",
+        active
+          ? "border-ink bg-ink text-paper"
+          : "border-line bg-paper text-muted hover:border-ink hover:text-ink",
+      )}
+      onClick={onClick}
+      type="button"
+    >
+      {children}
+    </button>
+  );
+}
+
+function AiSettingsPanel({
+  autoGenerateSuggestions,
+  onModeChange,
+  onOptionsPerCommentChange,
+  optionsPerComment,
+}: {
+  autoGenerateSuggestions: boolean;
+  onModeChange: (value: boolean) => void;
+  onOptionsPerCommentChange: (value: number) => void;
+  optionsPerComment: number;
+}) {
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_240px]">
+        <div className="space-y-3">
+          <div className="text-[11px] uppercase tracking-[0.18em] text-muted">AI suggestion mode</div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <button
+              className={cn(
+                "border px-4 py-4 text-left transition",
+                autoGenerateSuggestions
+                  ? "border-sage-line bg-sage-soft"
+                  : "border-line bg-paper hover:bg-paper-2",
+              )}
+              onClick={() => onModeChange(true)}
+              type="button"
+            >
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Instant</div>
+              <div className="mt-2 text-sm font-medium text-ink">Generate suggestions as soon as a comment is added.</div>
+            </button>
+            <button
+              className={cn(
+                "border px-4 py-4 text-left transition",
+                !autoGenerateSuggestions
+                  ? "border-sky-line bg-sky-soft"
+                  : "border-line bg-paper hover:bg-paper-2",
+              )}
+              onClick={() => onModeChange(false)}
+              type="button"
+            >
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Batch</div>
+              <div className="mt-2 text-sm font-medium text-ink">Create comments first, then generate suggestions only when requested.</div>
+            </button>
+          </div>
+        </div>
+
+        <div className="border border-line bg-paper-2 p-4">
+          <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Number of suggestions</div>
+          <div className="mt-2 text-sm text-muted">How many rewrite options AI should return for each comment.</div>
+          <Input
+            className="mt-4"
+            max={5}
+            min={3}
+            onChange={(event) => onOptionsPerCommentChange(Number(event.target.value))}
+            type="number"
+            value={String(optionsPerComment)}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AccountSettingsPanel({ clerkEnabled }: { clerkEnabled: boolean }) {
+  const { isSignedIn } = useAuth();
+
+  if (!clerkEnabled) {
+    return (
+      <div className="border border-line bg-paper-2 px-4 py-5 text-sm text-muted">
+        Clerk is not configured for this environment yet.
+      </div>
+    );
+  }
+
+  if (!isSignedIn) {
+    return (
+      <div className="border border-line bg-paper-2 px-4 py-5">
+        <div className="text-sm text-muted">Sign in to manage your ConFusion Lab account.</div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href="/sign-in">
+            <Button type="button" variant="ink">
+              Sign in
+            </Button>
+          </Link>
+          <Link href="/sign-up">
+            <Button type="button" variant="line">
+              Create account
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-hidden border border-line bg-paper">
+      <UserProfile
+        appearance={{
+          elements: {
+            card: "shadow-none",
+            navbar: "border-r border-line bg-paper-2",
+            pageScrollBox: "bg-paper",
+            rootBox: "w-full",
+          },
+          variables: {
+            colorBackground: "#f5efe7",
+            colorPrimary: "#241f1b",
+            colorText: "#241f1b",
+          },
+        }}
+        routing="hash"
+      />
+    </div>
+  );
+}
+
 export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const router = useRouter();
   const hydrated = useWorkspaceStore((state) => state.hydrated);
@@ -296,6 +511,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const createFolder = useWorkspaceStore((state) => state.createFolder);
   const createDocument = useWorkspaceStore((state) => state.createDocument);
   const deleteDocument = useWorkspaceStore((state) => state.deleteDocument);
+  const deleteFolder = useWorkspaceStore((state) => state.deleteFolder);
   const moveDocument = useWorkspaceStore((state) => state.moveDocument);
   const moveFolder = useWorkspaceStore((state) => state.moveFolder);
   const settings = useWorkspaceStore((state) => state.settings);
@@ -308,8 +524,39 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [createError, setCreateError] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<"fromText" | null>(null);
   const [activeDragKey, setActiveDragKey] = useState<string | null>(null);
+  const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTab>("ai");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const createMenuRef = useRef<HTMLDivElement | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
+
+  const settingsTabs = useMemo<SettingsTab[]>(
+    () => (serviceStatus.clerk ? ["ai", "account"] : ["ai"]),
+    [serviceStatus.clerk],
+  );
+
+  useEffect(() => {
+    if (!settingsTabs.includes(activeSettingsTab)) {
+      setActiveSettingsTab(settingsTabs[0] ?? "ai");
+    }
+  }, [activeSettingsTab, settingsTabs]);
+
+  useEffect(() => {
+    if (!settingsOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSettingsOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [settingsOpen]);
 
   useEffect(() => {
     if (!createMenuOpen) {
@@ -377,6 +624,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const explorerItems = useMemo<ExplorerItem[]>(
     () => [
       ...childFolders.map((folder) => ({
+        canDelete:
+          !folders.some((item) => item.parentId === folder.id) &&
+          !documents.some((document) => document.folderId === folder.id),
         description: folder.description,
         id: folder.id,
         key: `folder:${folder.id}`,
@@ -392,7 +642,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         updatedLabel: formatTimestamp(document.updatedAt),
       })),
     ],
-    [childFolders, currentDocuments],
+    [childFolders, currentDocuments, documents, folders],
   );
   const explorerItemsByKey = useMemo(
     () => new Map(explorerItems.map((item) => [item.key, item])),
@@ -484,6 +734,13 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     [deleteDocument],
   );
 
+  const removeFolder = useCallback(
+    (folderId: string) => {
+      deleteFolder(folderId);
+    },
+    [deleteFolder],
+  );
+
   const handleDragStart = useCallback((event: DragStartEvent) => {
     setActiveDragKey(String(event.active.id));
   }, []);
@@ -529,59 +786,13 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     <main className="min-h-screen bg-paper text-ink">
       <section className="border-b border-line bg-paper-2">
         <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-center justify-between gap-4 px-6 py-6 lg:px-10">
-          <div className="flex flex-wrap gap-3">
-            {parentFolder ? (
-              <Button
-                className="gap-2"
-                onClick={() => setCurrentFolderId(parentFolder.id)}
-                type="button"
-                variant="soft"
-              >
-                <ChevronLeft className="size-4" />
-                Up
-              </Button>
-            ) : null}
-            <div className="relative" ref={createMenuRef}>
-              <Button
-                className="gap-2"
-                onClick={() => setCreateMenuOpen((open) => !open)}
-                type="button"
-                variant="ink"
-              >
-                <Plus className="size-4" />
-                New draft
-              </Button>
-              {createMenuOpen ? (
-                <div className="absolute left-0 top-full z-20 mt-2 min-w-48 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
-                  <button
-                    className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
-                    onClick={() => {
-                      setCreateMenuOpen(false);
-                      setCreateFromTextOpen(false);
-                      createNewDraft();
-                    }}
-                    type="button"
-                  >
-                    From scratch
-                  </button>
-                  <button
-                    className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
-                    onClick={() => {
-                      setCreateFromTextOpen(true);
-                      setCreateMenuOpen(false);
-                    }}
-                    type="button"
-                  >
-                    From a text
-                  </button>
-                </div>
-              ) : null}
-            </div>
-            <Button className="gap-2" onClick={createNewFolder} type="button">
-              <FolderOpen className="size-4" />
-              New folder
-            </Button>
-          </div>
+          <button
+            className="inline-flex size-10 items-center justify-center border border-line bg-paper text-muted transition hover:border-ink hover:text-ink"
+            onClick={() => setSettingsOpen(true)}
+            type="button"
+          >
+            <Cog className="size-4" />
+          </button>
 
           <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
         </div>
@@ -632,64 +843,84 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           </div>
         ) : null}
 
-        <div className="mb-6 border border-line bg-paper p-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">User settings</div>
-              <div className="mt-1 text-sm text-muted">Default revision behavior for every document.</div>
-            </div>
-            <Button
-              onClick={() =>
-                updateRevisionSettings({
-                  autoGenerateSuggestions: !settings.autoGenerateSuggestions,
-                })
-              }
-              type="button"
-              variant={settings.autoGenerateSuggestions ? "ink" : "soft"}
-            >
-              {settings.autoGenerateSuggestions ? "Instant suggestions on" : "Instant suggestions off"}
-            </Button>
-          </div>
-
-          <div className="mt-4 grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
-            <div className="space-y-2">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Options per comment</div>
-              <Input
-                max={5}
-                min={3}
-                onChange={(event) =>
-                  updateRevisionSettings({
-                    optionsPerComment: Number(event.target.value),
-                  })
-                }
-                type="number"
-                value={String(settings.optionsPerComment)}
-              />
-            </div>
-          </div>
-        </div>
-
         <DndContext onDragCancel={clearActiveDrag} onDragEnd={handleDragEnd} onDragStart={handleDragStart} sensors={sensors}>
           <div className="border border-line bg-paper">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
-              <nav className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
-                {breadcrumb.length ? (
-                  breadcrumb.map((folder, index) => (
-                    <div key={folder.id} className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-3">
+                {parentFolder ? (
+                  <Button
+                    className="gap-2"
+                    onClick={() => setCurrentFolderId(parentFolder.id)}
+                    type="button"
+                    variant="soft"
+                  >
+                    <ChevronLeft className="size-4" />
+                    Up
+                  </Button>
+                ) : null}
+                <div className="relative" ref={createMenuRef}>
+                  <button
+                    className="inline-flex size-10 items-center justify-center border border-line bg-paper text-ink transition hover:bg-paper-2"
+                    onClick={() => setCreateMenuOpen((open) => !open)}
+                    type="button"
+                  >
+                    <Plus className="size-4" />
+                  </button>
+                  {createMenuOpen ? (
+                    <div className="absolute left-0 top-full z-20 mt-2 min-w-56 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
                       <button
-                        className="hover:text-ink"
-                        onClick={() => setCurrentFolderId(folder.id)}
+                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                        onClick={() => {
+                          setCreateMenuOpen(false);
+                          setCreateFromTextOpen(false);
+                          createNewDraft();
+                        }}
                         type="button"
                       >
-                        {folder.name}
+                        New draft
                       </button>
-                      {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
+                      <button
+                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                        onClick={() => {
+                          setCreateFromTextOpen(true);
+                          setCreateMenuOpen(false);
+                        }}
+                        type="button"
+                      >
+                        Draft from text
+                      </button>
+                      <button
+                        className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                        onClick={() => {
+                          setCreateMenuOpen(false);
+                          createNewFolder();
+                        }}
+                        type="button"
+                      >
+                        New folder
+                      </button>
                     </div>
-                  ))
-                ) : (
-                  <span>All files</span>
-                )}
-              </nav>
+                  ) : null}
+                </div>
+                <nav className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
+                  {breadcrumb.length ? (
+                    breadcrumb.map((folder, index) => (
+                      <div key={folder.id} className="flex items-center gap-2">
+                        <button
+                          className="hover:text-ink"
+                          onClick={() => setCurrentFolderId(folder.id)}
+                          type="button"
+                        >
+                          {folder.name}
+                        </button>
+                        {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
+                      </div>
+                    ))
+                  ) : (
+                    <span>All files</span>
+                  )}
+                </nav>
+              </div>
 
               <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
                 {explorerItems.length} {explorerItems.length === 1 ? "item" : "items"}
@@ -700,8 +931,10 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               {explorerItems.map((item) =>
                 item.kind === "folder" ? (
                   <FolderRow
+                    canDelete={item.canDelete}
                     key={item.id}
                     description={item.description}
+                    deleteFolderById={removeFolder}
                     id={item.id}
                     label={item.label}
                     onOpenFolder={openFolder}
@@ -731,6 +964,67 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           </DragOverlay>
         </DndContext>
       </section>
+
+      {settingsOpen ? (
+        <div className="fixed inset-0 z-50 bg-paper">
+          <div className="flex h-full min-h-0 flex-col">
+            <div className="flex items-center justify-between border-b border-line bg-paper-2 px-6 py-5 lg:px-10">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Settings</div>
+                <div className="mt-1 text-sm text-muted">
+                  Manage your account and default AI revision behavior.
+                </div>
+              </div>
+              <button
+                className="inline-flex size-10 items-center justify-center border border-line bg-paper text-muted transition hover:border-ink hover:text-ink"
+                onClick={() => setSettingsOpen(false)}
+                type="button"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="grid min-h-0 flex-1 lg:grid-cols-[280px_minmax(0,1fr)]">
+              <aside className="border-b border-line bg-paper-2 p-6 lg:border-b-0 lg:border-r lg:p-8">
+                <div className="flex flex-wrap gap-2 lg:flex-col">
+                  <SettingsTabButton active={activeSettingsTab === "ai"} onClick={() => setActiveSettingsTab("ai")}>
+                    AI
+                  </SettingsTabButton>
+                  {serviceStatus.clerk ? (
+                    <SettingsTabButton
+                      active={activeSettingsTab === "account"}
+                      onClick={() => setActiveSettingsTab("account")}
+                    >
+                      ConFusion Lab Account
+                    </SettingsTabButton>
+                  ) : null}
+                </div>
+              </aside>
+
+              <div className="min-h-0 overflow-y-auto px-6 py-6 lg:px-10 lg:py-8">
+                {activeSettingsTab === "ai" ? (
+                  <AiSettingsPanel
+                    autoGenerateSuggestions={settings.autoGenerateSuggestions}
+                    onModeChange={(autoGenerateSuggestions) =>
+                      updateRevisionSettings({
+                        autoGenerateSuggestions,
+                      })
+                    }
+                    onOptionsPerCommentChange={(optionsPerComment) =>
+                      updateRevisionSettings({
+                        optionsPerComment,
+                      })
+                    }
+                    optionsPerComment={settings.optionsPerComment}
+                  />
+                ) : (
+                  <AccountSettingsPanel clerkEnabled={serviceStatus.clerk} />
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }
