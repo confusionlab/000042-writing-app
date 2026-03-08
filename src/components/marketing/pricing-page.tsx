@@ -34,7 +34,7 @@ export function PricingPage({ clerkEnabled }: { clerkEnabled: boolean }) {
               renders a concrete fallback so the surrounding product surface is complete.
             </p>
           </div>
-          <Link href="/app">
+          <Link href="/">
             <Button variant="ink">Open workspace</Button>
           </Link>
         </div>

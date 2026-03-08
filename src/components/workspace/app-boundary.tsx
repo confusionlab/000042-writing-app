@@ -2,19 +2,37 @@
 
 import type { PropsWithChildren } from "react";
 
+import { useAuth } from "@clerk/nextjs";
+
 import { type AppServiceStatus } from "@/lib/service-status";
 
-import { RequireSignIn } from "./require-sign-in";
 import { WorkspaceSync } from "./workspace-sync";
 
 export function WorkspaceAppBoundary({
   children,
   serviceStatus,
 }: PropsWithChildren<{ serviceStatus: AppServiceStatus }>) {
+  if (!serviceStatus.clerk) {
+    return children;
+  }
+
   return (
-    <RequireSignIn clerkEnabled={serviceStatus.clerk}>
-      <WorkspaceSync convexEnabled={serviceStatus.convex} />
+    <WorkspaceAppBoundaryInner convexEnabled={serviceStatus.convex}>
       {children}
-    </RequireSignIn>
+    </WorkspaceAppBoundaryInner>
+  );
+}
+
+function WorkspaceAppBoundaryInner({
+  children,
+  convexEnabled,
+}: PropsWithChildren<{ convexEnabled: boolean }>) {
+  useAuth();
+
+  return (
+    <>
+      <WorkspaceSync convexEnabled={convexEnabled} />
+      {children}
+    </>
   );
 }

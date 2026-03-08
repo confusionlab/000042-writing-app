@@ -61,7 +61,6 @@ import { downloadTextFile, formatTimestamp, createId, cn } from "@/lib/utils";
 
 type WorkspaceShellProps = {
   activeDocumentId?: string;
-  activeFolderId?: string;
   serviceStatus: AppServiceStatus;
 };
 
@@ -241,7 +240,6 @@ async function runAiTask<T>(task: string, payload: unknown) {
 
 export function WorkspaceShell({
   activeDocumentId,
-  activeFolderId,
   serviceStatus,
 }: WorkspaceShellProps) {
   const router = useRouter();
@@ -285,7 +283,7 @@ export function WorkspaceShell({
     documents.find((document) => document.id === activeDocumentId) ??
     documents[0] ??
     null;
-  const selectedFolderId = activeFolderId ?? selectedDocument?.folderId ?? null;
+  const selectedFolderId = selectedDocument?.folderId ?? null;
 
   const documentComments = useMemo(
     () => comments.filter((comment) => comment.documentId === selectedDocument?.id),
@@ -302,14 +300,13 @@ export function WorkspaceShell({
       return;
     }
 
-    if (selectedDocument.id !== activeDocumentId || selectedFolderId !== activeFolderId) {
+    if (selectedDocument.id !== activeDocumentId) {
       startNavigation(() => {
-        router.replace(`/app/folders/${selectedFolderId}/documents/${selectedDocument.id}`);
+        router.replace(`/${selectedDocument.id}`);
       });
     }
   }, [
     activeDocumentId,
-    activeFolderId,
     hydrated,
     router,
     selectedDocument,
@@ -589,7 +586,7 @@ export function WorkspaceShell({
         createDocumentRecord(selectedFolderId, { title: outlinePreview.title }),
       );
       const newId = createDocumentAction(selectedFolderId, newDocument);
-      router.push(`/app/folders/${selectedFolderId}/documents/${newId}`);
+      router.push(`/${newId}`);
     }
 
     setOutlinePreview(null);
@@ -961,7 +958,7 @@ export function WorkspaceShell({
                 <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Focus mode</div>
                 <div className="font-serif text-4xl tracking-[-0.04em]">{selectedDocument.title}</div>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
-                  <Link href={`/app/folders/${selectedFolderId}`} className="hover:text-ink">
+                  <Link href="/" className="hover:text-ink">
                     Back to organization
                   </Link>
                   <span>/</span>
@@ -1095,7 +1092,7 @@ export function WorkspaceShell({
                     <Button
                       onClick={() => {
                         deleteDocument(selectedDocument.id);
-                        router.push(`/app/folders/${selectedFolderId}`);
+                        router.push("/");
                       }}
                       type="button"
                       variant="ghost"

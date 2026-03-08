@@ -1,6 +1,5 @@
-import { OrganizationShell } from "@/components/workspace/organization-shell";
-import { getAppServiceStatus } from "@/lib/service-status";
+import { redirect } from "next/navigation";
 
 export default function WorkspaceRootPage() {
-  return <OrganizationShell serviceStatus={getAppServiceStatus()} />;
+  redirect("/");
 }

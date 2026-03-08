@@ -1,18 +1,11 @@
-import { WorkspaceShell } from "@/components/workspace/workspace-shell";
-import { getAppServiceStatus } from "@/lib/service-status";
+import { redirect } from "next/navigation";
 
 export default async function DocumentPage({
   params,
 }: {
   params: Promise<{ documentId: string; folderId: string }>;
 }) {
-  const { documentId, folderId } = await params;
+  const { documentId } = await params;
 
-  return (
-    <WorkspaceShell
-      activeDocumentId={documentId}
-      activeFolderId={folderId}
-      serviceStatus={getAppServiceStatus()}
-    />
-  );
+  redirect(`/${documentId}`);
 }

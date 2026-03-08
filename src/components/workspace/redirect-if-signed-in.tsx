@@ -13,7 +13,7 @@ export function RedirectIfSignedIn({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      router.replace("/app");
+      router.replace("/");
     }
   }, [isLoaded, isSignedIn, router]);
 

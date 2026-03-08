@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -14,14 +14,10 @@ import { useWorkspaceStore } from "@/lib/workspace-store";
 import { cn, formatTimestamp } from "@/lib/utils";
 
 type OrganizationShellProps = {
-  activeFolderId?: string;
   serviceStatus: AppServiceStatus;
 };
 
-export function OrganizationShell({
-  activeFolderId,
-  serviceStatus,
-}: OrganizationShellProps) {
+export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const router = useRouter();
   const hydrated = useWorkspaceStore((state) => state.hydrated);
   const folders = useWorkspaceStore((state) => state.folders);
@@ -29,9 +25,11 @@ export function OrganizationShell({
   const createFolder = useWorkspaceStore((state) => state.createFolder);
   const createDocument = useWorkspaceStore((state) => state.createDocument);
 
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+
   const selectedFolder = useMemo(
-    () => folders.find((folder) => folder.id === activeFolderId) ?? folders[0] ?? null,
-    [activeFolderId, folders],
+    () => folders.find((folder) => folder.id === selectedFolderId) ?? folders[0] ?? null,
+    [folders, selectedFolderId],
   );
   const documentsInFolder = useMemo(
     () =>
@@ -40,16 +38,6 @@ export function OrganizationShell({
         : documents,
     [documents, selectedFolder],
   );
-
-  useEffect(() => {
-    if (!hydrated || !selectedFolder) {
-      return;
-    }
-
-    if (selectedFolder.id !== activeFolderId) {
-      router.replace(`/app/folders/${selectedFolder.id}`);
-    }
-  }, [activeFolderId, hydrated, router, selectedFolder]);
 
   if (!hydrated || !selectedFolder) {
     return (
@@ -63,14 +51,14 @@ export function OrganizationShell({
 
   const createNewFolder = () => {
     const folderId = createFolder(`New folder ${folders.length + 1}`);
-    router.push(`/app/folders/${folderId}`);
+    setSelectedFolderId(folderId);
   };
 
   const createNewDraft = () => {
     const newDocumentId = createDocument(selectedFolder.id, {
       title: `Untitled draft ${documentsInFolder.length + 1}`,
     });
-    router.push(`/app/folders/${selectedFolder.id}/documents/${newDocumentId}`);
+    router.push(`/${newDocumentId}`);
   };
 
   return (
@@ -138,7 +126,7 @@ export function OrganizationShell({
                     ? "border-ink bg-paper text-ink"
                     : "border-line bg-paper-2 text-muted hover:bg-paper",
                 )}
-                onClick={() => router.push(`/app/folders/${folder.id}`)}
+                onClick={() => setSelectedFolderId(folder.id)}
                 type="button"
               >
                 <div className="flex items-center justify-between gap-3">
@@ -180,7 +168,7 @@ export function OrganizationShell({
               <button
                 key={document.id}
                 className="group flex h-full flex-col justify-between border border-line bg-paper p-5 text-left transition hover:-translate-y-0.5 hover:border-ink"
-                onClick={() => router.push(`/app/folders/${document.folderId}/documents/${document.id}`)}
+                onClick={() => router.push(`/${document.id}`)}
                 type="button"
               >
                 <div className="space-y-4">
