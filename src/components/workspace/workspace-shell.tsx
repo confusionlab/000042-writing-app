@@ -169,11 +169,13 @@ function DragHandle({
 function BlockControls({
   addLabel,
   className,
+  visibilityClass,
   onAdd,
   dragHandleProps,
 }: {
   addLabel: string;
   className?: string;
+  visibilityClass: string;
   onAdd: () => void;
   dragHandleProps: {
     attributes: Record<string, unknown>;
@@ -183,7 +185,8 @@ function BlockControls({
   return (
     <div
       className={cn(
-        "flex gap-2 opacity-0 pointer-events-none transition group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto",
+        "flex gap-2 opacity-0 pointer-events-none transition",
+        visibilityClass,
         className,
       )}
     >
@@ -877,7 +880,7 @@ export function WorkspaceShell({
         >
           <div className="space-y-5">
             {selectedDocument.sections.map((section) => (
-              <SortableBlock key={section.id} className="group bg-paper" id={section.id}>
+              <SortableBlock key={section.id} className="group/section bg-paper" id={section.id}>
                 {({ attributes, listeners }) => (
                   <section className="space-y-4 p-4">
                     <div className="flex items-start gap-3 border-b border-line pb-4">
@@ -885,6 +888,7 @@ export function WorkspaceShell({
                         addLabel="Add section"
                         dragHandleProps={{ attributes, listeners }}
                         onAdd={() => addSection(selectedDocument.id)}
+                        visibilityClass="group-hover/section:opacity-100 group-hover/section:pointer-events-auto group-focus-within/section:opacity-100 group-focus-within/section:pointer-events-auto"
                       />
                       <div className="min-w-0 flex-1">
                         <Input
@@ -921,7 +925,7 @@ export function WorkspaceShell({
                           {section.points.map((point, pointIndex) => (
                             <SortableBlock
                               key={point.id}
-                              className="group bg-paper p-4"
+                              className="group/point bg-paper p-4"
                               id={point.id}
                             >
                               {({ attributes: pointAttributes, listeners: pointListeners }) => (
@@ -934,6 +938,7 @@ export function WorkspaceShell({
                                         listeners: pointListeners,
                                       }}
                                       onAdd={() => addPoint(selectedDocument.id, section.id)}
+                                      visibilityClass="group-hover/point:opacity-100 group-hover/point:pointer-events-auto group-focus-within/point:opacity-100 group-focus-within/point:pointer-events-auto"
                                     />
                                     <div className="min-w-0 flex-1">
                                       <Input
@@ -986,7 +991,7 @@ export function WorkspaceShell({
                                         {point.beats.map((beat, beatIndex) => (
                                           <SortableBlock
                                             key={beat.id}
-                                            className="group bg-paper p-3"
+                                            className="group/beat bg-paper p-3"
                                             id={beat.id}
                                           >
                                             {({ attributes: beatAttributes, listeners: beatListeners }) => (
@@ -1001,6 +1006,7 @@ export function WorkspaceShell({
                                                     onAdd={() =>
                                                       addBeat(selectedDocument.id, section.id, point.id)
                                                     }
+                                                    visibilityClass="group-hover/beat:opacity-100 group-hover/beat:pointer-events-auto group-focus-within/beat:opacity-100 group-focus-within/beat:pointer-events-auto"
                                                   />
                                                   <div className="grid min-w-0 flex-1 gap-3 md:grid-cols-[1fr_auto]">
                                                     <Input
