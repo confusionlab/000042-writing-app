@@ -54,6 +54,7 @@ import {
 } from "@/lib/domain/editor";
 import { documentToJson, documentToMarkdown, documentToPlainText } from "@/lib/domain/export";
 import {
+  DEFAULT_DOCUMENT_TITLE,
   type CommentThread,
   type EditorMode,
   type WritingDocument,
@@ -1288,6 +1289,16 @@ export function WorkspaceShell({
                     onChange={(event) =>
                       updateDocumentMeta(selectedDocument.id, { title: event.target.value })
                     }
+                    onFocus={(event) => {
+                      const currentValue = event.currentTarget.value.trim();
+
+                      if (
+                        currentValue === DEFAULT_DOCUMENT_TITLE ||
+                        currentValue === "Untitled document"
+                      ) {
+                        event.currentTarget.select();
+                      }
+                    }}
                     placeholder="Untitled document"
                     rows={1}
                     style={{
