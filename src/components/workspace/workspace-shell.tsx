@@ -34,6 +34,7 @@ import {
 
 import { PolishPointEditor } from "@/components/workspace/polish-point-editor";
 import { Button } from "@/components/ui/button";
+import { EditableField } from "@/components/ui/editable-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -223,18 +224,18 @@ function BlockLabelField({
   ...props
 }: { mode: EditorMode } & ComponentProps<typeof Input>) {
   return (
-    <Input
-      className={cn(
+    <EditableField
+      baseClassName={cn(
         "font-semibold placeholder:font-semibold",
         mode === "write" ? "px-0" : undefined,
-        className,
       )}
-      style={{
+      baseStyle={{
         fontSize: "var(--beat-label-size)",
         fontWeight: 600,
         lineHeight: "var(--beat-label-line-height)",
-        ...style,
       }}
+      className={className}
+      style={style}
       {...props}
     />
   );
@@ -247,18 +248,19 @@ function BeatBodyField({
   ...props
 }: { mode: EditorMode } & ComponentProps<typeof Textarea>) {
   return (
-    <Textarea
-      className={cn(
+    <EditableField
+      multiline
+      baseClassName={cn(
         "min-h-0 font-semibold placeholder:font-semibold",
         mode === "write" ? "px-0" : undefined,
-        className,
       )}
-      style={{
+      baseStyle={{
         fontSize: "var(--beat-label-size)",
         fontWeight: 600,
         lineHeight: "var(--beat-label-line-height)",
-        ...style,
       }}
+      className={className}
+      style={style}
       {...props}
     />
   );
