@@ -1,0 +1,111 @@
+import { v } from "convex/values";
+
+import { mutation } from "./_generated/server";
+import { requireUserId } from "./auth";
+import { commentAnchorValidator, revisionSettingsValidator } from "./model";
+
+export const save = mutation({
+  args: {
+    anchor: commentAnchorValidator,
+    diagnosis: v.string(),
+    documentId: v.id("documents"),
+    instruction: v.string(),
+    optionCount: v.number(),
+    origin: v.union(v.literal("ai"), v.literal("user")),
+    pointId: v.string(),
+    sectionId: v.string(),
+    status: v.union(v.literal("accepted"), v.literal("open"), v.literal("resolved")),
+    suggestionStatus: v.union(v.literal("failed"), v.literal("pending"), v.literal("ready")),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const timestamp = new Date().toISOString();
+
+    return ctx.db.insert("comments", {
+      ...args,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      userId,
+    });
+  },
+});
+
+export const replaceSuggestions = mutation({
+  args: {
+    commentId: v.id("comments"),
+    suggestions: v.array(
+      v.object({
+        content: v.string(),
+        label: v.string(),
+        pointId: v.string(),
+        rationale: v.string(),
+        sectionId: v.string(),
+        status: v.union(v.literal("accepted"), v.literal("ready"), v.literal("rejected")),
+      }),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const comment = await ctx.db.get(args.commentId);
+
+    if (!comment || comment.userId !== userId) {
+      throw new Error("Comment not found.");
+    }
+
+    const existing = await ctx.db
+      .query("suggestions")
+      .withIndex("by_comment", (query) => query.eq("commentId", args.commentId))
+      .collect();
+
+    await Promise.all(existing.map((suggestion) => ctx.db.delete(suggestion._id)));
+
+    const timestamp = new Date().toISOString();
+
+    await Promise.all(
+      args.suggestions.map((suggestion, index) =>
+        ctx.db.insert("suggestions", {
+          commentId: args.commentId,
+          content: suggestion.content,
+          createdAt: timestamp,
+          documentId: comment.documentId,
+          index,
+          label: suggestion.label,
+          pointId: suggestion.pointId,
+          rationale: suggestion.rationale,
+          sectionId: suggestion.sectionId,
+          status: suggestion.status,
+          userId,
+        }),
+      ),
+    );
+
+    await ctx.db.patch(args.commentId, {
+      suggestionStatus: args.suggestions.length ? "ready" : "failed",
+      updatedAt: timestamp,
+    });
+  },
+});
+
+export const updateSettings = mutation({
+  args: {
+    settings: revisionSettingsValidator,
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const existing = await ctx.db.query("settings").withIndex("by_user", (query) => query.eq("userId", userId)).first();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        settings: args.settings,
+        updatedAt: new Date().toISOString(),
+      });
+      return existing._id;
+    }
+
+    return ctx.db.insert("settings", {
+      settings: args.settings,
+      updatedAt: new Date().toISOString(),
+      userId,
+    });
+  },
+});

@@ -1,0 +1,429 @@
+"use client";
+
+import { produce } from "immer";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+
+import { pointToParagraph, replaceParagraphRange, reorderList } from "@/lib/domain/editor";
+import {
+  type CommentThread,
+  type Folder,
+  type RevisionSettings,
+  type Suggestion,
+  type WritingDocument,
+  createDocument,
+  createEmptyBeat,
+  createEmptyPoint,
+  createEmptySection,
+  stampNow,
+} from "@/lib/domain/schema";
+import { createSeedWorkspace } from "@/lib/mock/seed";
+import { createId } from "@/lib/utils";
+
+type DocumentMetaPatch = Partial<Pick<WritingDocument, "thesis" | "title" | "tone">>;
+
+function cloneSeed() {
+  return createSeedWorkspace();
+}
+
+function touchDocument(document: WritingDocument) {
+  document.updatedAt = stampNow();
+}
+
+function findDocument(state: WorkspaceStore, documentId: string) {
+  return state.documents.find((document) => document.id === documentId);
+}
+
+function findSection(document: WritingDocument, sectionId: string) {
+  return document.sections.find((section) => section.id === sectionId);
+}
+
+function findPoint(document: WritingDocument, sectionId: string, pointId: string) {
+  return findSection(document, sectionId)?.points.find((point) => point.id === pointId);
+}
+
+type WorkspaceStore = ReturnType<typeof cloneSeed> & {
+  acceptSuggestion: (suggestionId: string) => void;
+  addBeat: (documentId: string, sectionId: string, pointId: string) => void;
+  addPoint: (documentId: string, sectionId: string) => void;
+  addSection: (documentId: string) => void;
+  createDocument: (folderId: string, preset?: Partial<WritingDocument>) => string;
+  createFolder: (name: string, description?: string) => string;
+  deleteDocument: (documentId: string) => void;
+  hydrated: boolean;
+  markHydrated: () => void;
+  renameFolder: (folderId: string, name: string) => void;
+  replaceDocument: (documentId: string, nextDocument: WritingDocument) => void;
+  replacePoint: (
+    documentId: string,
+    sectionId: string,
+    pointId: string,
+    recipe: (point: WritingDocument["sections"][number]["points"][number]) => WritingDocument["sections"][number]["points"][number],
+  ) => void;
+  reorderBeats: (
+    documentId: string,
+    sectionId: string,
+    pointId: string,
+    activeIndex: number,
+    overIndex: number,
+  ) => void;
+  reorderPoints: (documentId: string, sectionId: string, activeIndex: number, overIndex: number) => void;
+  reorderSections: (documentId: string, activeIndex: number, overIndex: number) => void;
+  resetWorkspace: () => void;
+  saveComment: (comment: CommentThread) => void;
+  saveSuggestions: (commentId: string, suggestions: Suggestion[]) => void;
+  updateBeat: (
+    documentId: string,
+    sectionId: string,
+    pointId: string,
+    beatId: string,
+    patch: Partial<WritingDocument["sections"][number]["points"][number]["beats"][number]>,
+  ) => void;
+  updateDocumentMeta: (documentId: string, patch: DocumentMetaPatch) => void;
+  updatePointLabel: (documentId: string, sectionId: string, pointId: string, label: string) => void;
+  updateRevisionSettings: (patch: Partial<RevisionSettings>) => void;
+  updateSectionTitle: (documentId: string, sectionId: string, title: string) => void;
+};
+
+export const useMockWorkspaceStore = create<WorkspaceStore>()(
+  persist(
+    (set) => ({
+      ...cloneSeed(),
+      acceptSuggestion: (suggestionId) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const suggestion = state.suggestions.find((item) => item.id === suggestionId);
+
+            if (!suggestion) {
+              return;
+            }
+
+            const comment = state.comments.find((item) => item.id === suggestion.commentId);
+            const document = findDocument(state, suggestion.documentId);
+
+            if (!comment || !document) {
+              return;
+            }
+
+            const point = findPoint(document, suggestion.sectionId, suggestion.pointId);
+
+            if (!point) {
+              return;
+            }
+
+            const nextPoint = replaceParagraphRange(
+              point,
+              comment.anchor.start,
+              comment.anchor.end,
+              suggestion.content,
+            );
+            const section = findSection(document, suggestion.sectionId);
+
+            if (!section) {
+              return;
+            }
+
+            section.points = section.points.map((item) => (item.id === point.id ? nextPoint : item));
+            touchDocument(document);
+            comment.status = "accepted";
+            comment.updatedAt = stampNow();
+            state.suggestions = state.suggestions.map((item) =>
+              item.commentId === suggestion.commentId
+                ? {
+                    ...item,
+                    status: item.id === suggestion.id ? "accepted" : "rejected",
+                  }
+                : item,
+            );
+          }),
+        ),
+      addBeat: (documentId, sectionId, pointId) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const point = document ? findPoint(document, sectionId, pointId) : undefined;
+
+            if (!document || !point) {
+              return;
+            }
+
+            point.beats.push(createEmptyBeat());
+            touchDocument(document);
+          }),
+        ),
+      addPoint: (documentId, sectionId) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const section = document ? findSection(document, sectionId) : undefined;
+
+            if (!document || !section) {
+              return;
+            }
+
+            section.points.push(createEmptyPoint());
+            touchDocument(document);
+          }),
+        ),
+      addSection: (documentId) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document) {
+              return;
+            }
+
+            document.sections.push(createEmptySection());
+            touchDocument(document);
+          }),
+        ),
+      createDocument: (folderId, preset) => {
+        const document = createDocument(folderId, preset);
+
+        set(
+          produce((state: WorkspaceStore) => {
+            state.documents.unshift(document);
+          }),
+        );
+
+        return document.id;
+      },
+      createFolder: (name, description) => {
+        const folder = {
+          color: "sage",
+          createdAt: stampNow(),
+          description,
+          id: createId("folder"),
+          name,
+          updatedAt: stampNow(),
+        } satisfies Folder;
+
+        set(
+          produce((state: WorkspaceStore) => {
+            state.folders.unshift(folder);
+          }),
+        );
+
+        return folder.id;
+      },
+      deleteDocument: (documentId) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            state.documents = state.documents.filter((document) => document.id !== documentId);
+            state.comments = state.comments.filter((comment) => comment.documentId !== documentId);
+            state.suggestions = state.suggestions.filter(
+              (suggestion) => suggestion.documentId !== documentId,
+            );
+          }),
+        ),
+      hydrated: false,
+      markHydrated: () => set({ hydrated: true }),
+      renameFolder: (folderId, name) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const folder = state.folders.find((item) => item.id === folderId);
+
+            if (!folder) {
+              return;
+            }
+
+            folder.name = name;
+            folder.updatedAt = stampNow();
+          }),
+        ),
+      replaceDocument: (documentId, nextDocument) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            state.documents = state.documents.map((document) =>
+              document.id === documentId
+                ? {
+                    ...nextDocument,
+                    id: documentId,
+                    updatedAt: stampNow(),
+                  }
+                : document,
+            );
+            state.comments = state.comments.filter((comment) => comment.documentId !== documentId);
+            state.suggestions = state.suggestions.filter(
+              (suggestion) => suggestion.documentId !== documentId,
+            );
+          }),
+        ),
+      replacePoint: (documentId, sectionId, pointId, recipe) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const section = document ? findSection(document, sectionId) : undefined;
+
+            if (!document || !section) {
+              return;
+            }
+
+            section.points = section.points.map((point) => (point.id === pointId ? recipe(point) : point));
+            touchDocument(document);
+          }),
+        ),
+      reorderBeats: (documentId, sectionId, pointId, activeIndex, overIndex) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const point = document ? findPoint(document, sectionId, pointId) : undefined;
+
+            if (!document || !point) {
+              return;
+            }
+
+            point.beats = reorderList(point.beats, activeIndex, overIndex);
+            touchDocument(document);
+          }),
+        ),
+      reorderPoints: (documentId, sectionId, activeIndex, overIndex) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const section = document ? findSection(document, sectionId) : undefined;
+
+            if (!document || !section) {
+              return;
+            }
+
+            section.points = reorderList(section.points, activeIndex, overIndex);
+            touchDocument(document);
+          }),
+        ),
+      reorderSections: (documentId, activeIndex, overIndex) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document) {
+              return;
+            }
+
+            document.sections = reorderList(document.sections, activeIndex, overIndex);
+            touchDocument(document);
+          }),
+        ),
+      resetWorkspace: () => set({ ...cloneSeed(), hydrated: true }),
+      saveComment: (comment) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const existing = state.comments.find((item) => item.id === comment.id);
+
+            if (existing) {
+              Object.assign(existing, { ...comment, updatedAt: stampNow() });
+              return;
+            }
+
+            state.comments.unshift(comment);
+          }),
+        ),
+      saveSuggestions: (commentId, suggestions) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const comment = state.comments.find((item) => item.id === commentId);
+
+            if (comment) {
+              comment.suggestionStatus = suggestions.length ? "ready" : "failed";
+              comment.updatedAt = stampNow();
+            }
+
+            state.suggestions = [
+              ...state.suggestions.filter((suggestion) => suggestion.commentId !== commentId),
+              ...suggestions,
+            ];
+          }),
+        ),
+      updateBeat: (documentId, sectionId, pointId, beatId, patch) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const point = document ? findPoint(document, sectionId, pointId) : undefined;
+            const beat = point?.beats.find((item) => item.id === beatId);
+
+            if (!document || !point || !beat) {
+              return;
+            }
+
+            Object.assign(beat, patch);
+
+            if (patch.content && beat.label) {
+              beat.labelStatus = "stale";
+            }
+
+            touchDocument(document);
+          }),
+        ),
+      updateDocumentMeta: (documentId, patch) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document) {
+              return;
+            }
+
+            Object.assign(document, patch);
+            touchDocument(document);
+          }),
+        ),
+      updatePointLabel: (documentId, sectionId, pointId, label) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const point = document ? findPoint(document, sectionId, pointId) : undefined;
+
+            if (!document || !point) {
+              return;
+            }
+
+            point.label = label;
+            point.labelStatus = "fresh";
+            touchDocument(document);
+          }),
+        ),
+      updateRevisionSettings: (patch) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            state.settings = {
+              ...state.settings,
+              ...patch,
+            };
+          }),
+        ),
+      updateSectionTitle: (documentId, sectionId, title) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const section = document ? findSection(document, sectionId) : undefined;
+
+            if (!document || !section) {
+              return;
+            }
+
+            section.title = title;
+            touchDocument(document);
+          }),
+        ),
+    }),
+    {
+      name: "writing-app-workspace-v1",
+      onRehydrateStorage: () => (state) => {
+        state?.markHydrated();
+      },
+      storage: createJSONStorage(() => localStorage),
+    },
+  ),
+);
+
+export function useDocumentParagraph(documentId: string, sectionId: string, pointId: string) {
+  return useMockWorkspaceStore((state) => {
+    const document = state.documents.find((item) => item.id === documentId);
+    const point = document?.sections
+      .find((section) => section.id === sectionId)
+      ?.points.find((candidate) => candidate.id === pointId);
+
+    return point ? pointToParagraph(point) : { ranges: [], text: "" };
+  });
+}

@@ -1,0 +1,137 @@
+import { z } from "zod";
+
+export const aiTaskSchema = z.enum([
+  "outline",
+  "refreshLabels",
+  "reviewDocument",
+  "rewriteSelection",
+  "structureDocument",
+]);
+export type AiTask = z.infer<typeof aiTaskSchema>;
+
+export const outlineInputSchema = z.object({
+  freeform: z.string().trim().min(20),
+  preferredTone: z.array(z.string()).default([]),
+});
+
+export const outlineResultSchema = z.object({
+  sections: z.array(
+    z.object({
+      points: z.array(
+        z.object({
+          beats: z.array(
+            z.object({
+              content: z.string().min(1),
+              label: z.string().trim().min(1).max(80).optional(),
+              leadingBreak: z.boolean().default(false),
+            }),
+          ),
+          label: z.string().trim().min(1).max(80).optional(),
+        }),
+      ),
+      title: z.string().trim().min(1).max(120),
+    }),
+  ),
+  thesis: z.string().trim().min(1).max(280),
+  title: z.string().trim().min(1).max(140),
+  tone: z.array(z.string().trim().min(1).max(48)).min(1).max(6),
+});
+
+export const pointSnapshotSchema = z.object({
+  id: z.string(),
+  label: z.string().optional(),
+  sectionId: z.string(),
+  sectionTitle: z.string(),
+  text: z.string().min(1),
+});
+
+export const rewriteInputSchema = z.object({
+  documentTitle: z.string().trim().min(1),
+  instruction: z.string().trim().min(1).max(320),
+  optionCount: z.number().int().min(3).max(5),
+  point: pointSnapshotSchema,
+  selectedText: z.string().trim().min(1),
+  thesis: z.string().trim().min(1),
+  tone: z.array(z.string().trim().min(1).max(48)).default([]),
+});
+
+export const rewriteResultSchema = z.object({
+  options: z.array(
+    z.object({
+      content: z.string().min(1),
+      label: z.string().trim().min(1).max(80),
+      rationale: z.string().trim().min(1).max(240),
+    }),
+  ),
+});
+
+export const reviewInputSchema = z.object({
+  documentTitle: z.string().trim().min(1),
+  optionCount: z.number().int().min(3).max(5),
+  points: z.array(pointSnapshotSchema).min(1),
+  thesis: z.string().trim().min(1),
+  tone: z.array(z.string().trim().min(1).max(48)).default([]),
+});
+
+export const reviewResultSchema = z.object({
+  comments: z.array(
+    z.object({
+      diagnosis: z.string().trim().min(1).max(240),
+      instruction: z.string().trim().min(1).max(320),
+      pointId: z.string(),
+      sectionId: z.string(),
+      selectedText: z.string().trim().min(1),
+      suggestions: z.array(
+        z.object({
+          content: z.string().min(1),
+          label: z.string().trim().min(1).max(80),
+          rationale: z.string().trim().min(1).max(240),
+        }),
+      ),
+    }),
+  ),
+});
+
+export const structureInputSchema = z.object({
+  documentTitle: z.string().trim().min(1),
+  points: z.array(pointSnapshotSchema).min(1),
+  thesis: z.string().trim().min(1),
+  tone: z.array(z.string().trim().min(1).max(48)).default([]),
+});
+
+export const structureResultSchema = z.object({
+  highlights: z.array(z.string().trim().min(1).max(160)).min(1).max(6),
+  proposal: outlineResultSchema,
+  summary: z.string().trim().min(1).max(280),
+});
+
+export const refreshLabelsInputSchema = z.object({
+  points: z.array(pointSnapshotSchema).min(1),
+});
+
+export const refreshLabelsResultSchema = z.object({
+  points: z.array(
+    z.object({
+      beats: z.array(
+        z.object({
+          label: z.string().trim().min(1).max(80),
+          pointId: z.string(),
+          text: z.string().trim().min(1),
+        }),
+      ),
+      label: z.string().trim().min(1).max(80),
+      pointId: z.string(),
+    }),
+  ),
+});
+
+export type OutlineInput = z.infer<typeof outlineInputSchema>;
+export type OutlineResult = z.infer<typeof outlineResultSchema>;
+export type RefreshLabelsInput = z.infer<typeof refreshLabelsInputSchema>;
+export type RefreshLabelsResult = z.infer<typeof refreshLabelsResultSchema>;
+export type ReviewInput = z.infer<typeof reviewInputSchema>;
+export type ReviewResult = z.infer<typeof reviewResultSchema>;
+export type RewriteInput = z.infer<typeof rewriteInputSchema>;
+export type RewriteResult = z.infer<typeof rewriteResultSchema>;
+export type StructureInput = z.infer<typeof structureInputSchema>;
+export type StructureResult = z.infer<typeof structureResultSchema>;

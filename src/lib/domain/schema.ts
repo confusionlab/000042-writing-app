@@ -1,0 +1,185 @@
+import { z } from "zod";
+
+import { createId, slugify } from "@/lib/utils";
+
+export const editorModeSchema = z.enum(["outline", "write", "polish"]);
+export type EditorMode = z.infer<typeof editorModeSchema>;
+
+export const labelStatusSchema = z.enum(["fresh", "stale"]);
+export type LabelStatus = z.infer<typeof labelStatusSchema>;
+
+export const beatSchema = z.object({
+  content: z.string(),
+  id: z.string(),
+  label: z.string().trim().max(80).optional(),
+  labelStatus: labelStatusSchema.default("fresh"),
+  leadingBreak: z.boolean().default(false),
+});
+export type Beat = z.infer<typeof beatSchema>;
+
+export const pointSchema = z.object({
+  beats: z.array(beatSchema).default([]),
+  id: z.string(),
+  label: z.string().trim().max(80).optional(),
+  labelStatus: labelStatusSchema.default("fresh"),
+});
+export type Point = z.infer<typeof pointSchema>;
+
+export const sectionSchema = z.object({
+  id: z.string(),
+  points: z.array(pointSchema).default([]),
+  title: z.string().trim().min(1).max(120),
+});
+export type Section = z.infer<typeof sectionSchema>;
+
+export const documentSchema = z.object({
+  createdAt: z.string(),
+  folderId: z.string(),
+  id: z.string(),
+  sections: z.array(sectionSchema).default([]),
+  thesis: z.string().max(280).default(""),
+  title: z.string().trim().min(1).max(140),
+  tone: z.array(z.string().trim().min(1).max(48)).default([]),
+  updatedAt: z.string(),
+});
+export type WritingDocument = z.infer<typeof documentSchema>;
+
+export const folderSchema = z.object({
+  color: z.string().default("sage"),
+  createdAt: z.string(),
+  description: z.string().max(160).optional(),
+  id: z.string(),
+  name: z.string().trim().min(1).max(80),
+  updatedAt: z.string(),
+});
+export type Folder = z.infer<typeof folderSchema>;
+
+export const commentAnchorSchema = z.object({
+  beatIds: z.array(z.string()).default([]),
+  end: z.number().int().min(0),
+  selectedText: z.string().default(""),
+  start: z.number().int().min(0),
+});
+export type CommentAnchor = z.infer<typeof commentAnchorSchema>;
+
+export const commentThreadSchema = z.object({
+  anchor: commentAnchorSchema,
+  createdAt: z.string(),
+  diagnosis: z.string().max(240).default(""),
+  documentId: z.string(),
+  id: z.string(),
+  instruction: z.string().trim().min(1).max(320),
+  optionCount: z.number().int().min(3).max(5).default(3),
+  origin: z.enum(["ai", "user"]).default("user"),
+  pointId: z.string(),
+  sectionId: z.string(),
+  status: z.enum(["accepted", "open", "resolved"]).default("open"),
+  suggestionStatus: z.enum(["failed", "pending", "ready"]).default("pending"),
+  updatedAt: z.string(),
+});
+export type CommentThread = z.infer<typeof commentThreadSchema>;
+
+export const suggestionSchema = z.object({
+  commentId: z.string(),
+  content: z.string().min(1),
+  createdAt: z.string(),
+  documentId: z.string(),
+  id: z.string(),
+  index: z.number().int().min(0),
+  label: z.string().trim().min(1).max(80),
+  pointId: z.string(),
+  rationale: z.string().trim().min(1).max(240),
+  sectionId: z.string(),
+  status: z.enum(["accepted", "ready", "rejected"]).default("ready"),
+});
+export type Suggestion = z.infer<typeof suggestionSchema>;
+
+export const revisionSettingsSchema = z.object({
+  autoGenerateSuggestions: z.boolean().default(true),
+  optionsPerComment: z.number().int().min(3).max(5).default(3),
+  preferredModel: z.string().default("openai/gpt-4.1-mini"),
+});
+export type RevisionSettings = z.infer<typeof revisionSettingsSchema>;
+
+export const workspaceSnapshotSchema = z.object({
+  comments: z.array(commentThreadSchema).default([]),
+  documents: z.array(documentSchema).default([]),
+  folders: z.array(folderSchema).default([]),
+  settings: revisionSettingsSchema.default({
+    autoGenerateSuggestions: true,
+    optionsPerComment: 4,
+    preferredModel: "openai/gpt-4.1-mini",
+  }),
+  suggestions: z.array(suggestionSchema).default([]),
+  version: z.literal(1).default(1),
+});
+export type WorkspaceSnapshot = z.infer<typeof workspaceSnapshotSchema>;
+
+export function stampNow() {
+  return new Date().toISOString();
+}
+
+export function createEmptyBeat(partial?: Partial<Beat>): Beat {
+  return beatSchema.parse({
+    content: "",
+    id: createId("beat"),
+    labelStatus: "fresh",
+    leadingBreak: false,
+    ...partial,
+  });
+}
+
+export function createEmptyPoint(partial?: Partial<Point>): Point {
+  return pointSchema.parse({
+    beats: [createEmptyBeat()],
+    id: createId("point"),
+    labelStatus: "fresh",
+    ...partial,
+  });
+}
+
+export function createEmptySection(partial?: Partial<Section>): Section {
+  return sectionSchema.parse({
+    id: createId("section"),
+    points: [createEmptyPoint()],
+    title: "Untitled section",
+    ...partial,
+  });
+}
+
+export function createFolder(name: string, color = "sage", description?: string): Folder {
+  const timestamp = stampNow();
+
+  return folderSchema.parse({
+    color,
+    createdAt: timestamp,
+    description,
+    id: createId("folder"),
+    name,
+    updatedAt: timestamp,
+  });
+}
+
+export function createDocument(
+  folderId: string,
+  partial?: Partial<WritingDocument>,
+): WritingDocument {
+  const timestamp = stampNow();
+  const title = partial?.title?.trim() || "Untitled draft";
+
+  return documentSchema.parse({
+    createdAt: timestamp,
+    folderId,
+    id: createId("document"),
+    sections: [createEmptySection()],
+    thesis: "",
+    title,
+    tone: ["Precise", "Reflective", "Calm"],
+    updatedAt: timestamp,
+    ...partial,
+  });
+}
+
+export function createDocumentSlug(document: Pick<WritingDocument, "title">) {
+  return slugify(document.title) || "untitled-draft";
+}

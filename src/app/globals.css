@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f5efe7;
+  --paper-2: #efe6db;
+  --paper-3: #e5d9ca;
+  --ink: #241f1b;
+  --muted: #6f645b;
+  --line: #cdbfae;
+  --rose-soft: #f0dfda;
+  --rose-line: #d7b8af;
+  --sage-soft: #e0eadb;
+  --sage-line: #b7c6af;
+  --sky-soft: #dde9f0;
+  --sky-line: #b2c7d7;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-line: var(--line);
+  --color-muted: var(--muted);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
+  --color-rose-line: var(--rose-line);
+  --color-rose-soft: var(--rose-soft);
+  --color-sage-line: var(--sage-line);
+  --color-sage-soft: var(--sage-soft);
+  --color-sky-line: var(--sky-line);
+  --color-sky-soft: var(--sky-soft);
+  --font-mono: var(--font-mono);
+  --font-sans: var(--font-ui);
+  --font-serif: var(--font-serif);
+  --font-ui: var(--font-ui);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+}
+
+body {
+  background:
+    radial-gradient(circle at top left, rgba(255, 255, 255, 0.75), transparent 32%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), transparent 26%),
+    var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui), sans-serif;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+::selection {
+  background: rgba(201, 180, 164, 0.45);
+}
+
+.editorial-grid {
+  background-image:
+    linear-gradient(to right, rgba(205, 191, 174, 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(205, 191, 174, 0.18) 1px, transparent 1px);
+  background-position: center;
+  background-size: 22px 22px;
+}
+
+.tiptap {
+  outline: none;
+}
+
+.tiptap p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.tiptap p.is-editor-empty:first-child::before {
+  color: var(--muted);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 10px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: rgba(141, 125, 110, 0.32);
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}

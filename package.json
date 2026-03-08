@@ -1,0 +1,51 @@
+{
+  "name": "writing-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "convex:dev": "convex dev --once --typecheck disable",
+    "dev": "next dev",
+    "lint": "eslint .",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@clerk/nextjs": "7.0.1",
+    "@clerk/themes": "2.4.57",
+    "@dnd-kit/core": "6.3.1",
+    "@dnd-kit/sortable": "10.0.0",
+    "@dnd-kit/utilities": "3.2.2",
+    "@tiptap/extension-placeholder": "3.20.1",
+    "@tiptap/pm": "3.20.1",
+    "@tiptap/react": "3.20.1",
+    "@tiptap/starter-kit": "3.20.1",
+    "clsx": "2.1.1",
+    "convex": "1.32.0",
+    "date-fns": "4.1.0",
+    "immer": "11.1.4",
+    "lucide-react": "0.577.0",
+    "nanoid": "5.1.6",
+    "next": "16.1.6",
+    "openai": "6.27.0",
+    "posthog-js": "1.359.1",
+    "posthog-node": "5.28.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "tailwind-merge": "3.5.0",
+    "zod": "4.3.6",
+    "zustand": "5.0.11"
+  },
+  "devDependencies": {
+    "@sentry/nextjs": "10.42.0",
+    "@tailwindcss/postcss": "4.2.1",
+    "@types/node": "20.19.37",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.1.6",
+    "postcss": "8.5.8",
+    "tailwindcss": "4.2.1",
+    "typescript": "5.9.3"
+  }
+}
