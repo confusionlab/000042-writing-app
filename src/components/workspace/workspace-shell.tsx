@@ -226,7 +226,7 @@ function BlockLabelField({
   return (
     <EditableField
       baseClassName={cn(
-        "font-semibold placeholder:font-semibold",
+        "h-auto overflow-visible py-0 font-semibold placeholder:font-semibold",
         mode === "write" ? "px-0" : undefined,
       )}
       baseStyle={{
@@ -236,6 +236,46 @@ function BlockLabelField({
       }}
       className={className}
       style={style}
+      {...props}
+    />
+  );
+}
+
+function PointLabelField({
+  mode,
+  className,
+  style,
+  ...props
+}: { mode: EditorMode } & ComponentProps<typeof Input>) {
+  return (
+    <BlockLabelField
+      mode={mode}
+      className={className}
+      style={{
+        fontSize: "2.25rem",
+        lineHeight: 1.05,
+        ...style,
+      }}
+      {...props}
+    />
+  );
+}
+
+function SectionLabelField({
+  mode,
+  className,
+  style,
+  ...props
+}: { mode: EditorMode } & ComponentProps<typeof Input>) {
+  return (
+    <BlockLabelField
+      mode={mode}
+      className={className}
+      style={{
+        fontSize: "clamp(2.75rem, 5vw, 4rem)",
+        lineHeight: 1,
+        ...style,
+      }}
       {...props}
     />
   );
@@ -251,12 +291,12 @@ function BeatBodyField({
     <EditableField
       multiline
       baseClassName={cn(
-        "min-h-0 font-semibold placeholder:font-semibold",
+        "min-h-0 font-normal placeholder:font-normal",
         mode === "write" ? "px-0" : undefined,
       )}
       baseStyle={{
         fontSize: "var(--beat-label-size)",
-        fontWeight: 600,
+        fontWeight: 400,
         lineHeight: "var(--beat-label-line-height)",
       }}
       className={className}
@@ -789,9 +829,14 @@ export function WorkspaceShell({
           {selectedDocument.sections.map((section) => (
             <section key={section.id} className="space-y-5">
               <div>
-                <h2 className="font-serif text-6xl font-medium leading-none tracking-[-0.05em]">
-                  {section.title}
-                </h2>
+                <SectionLabelField
+                  mode={mode}
+                  onChange={(event) =>
+                    updateSectionTitle(selectedDocument.id, section.id, event.target.value)
+                  }
+                  placeholder="Untitled section"
+                  value={section.title}
+                />
               </div>
               <div className="space-y-4">
                 {section.points.map((point) => {
@@ -946,7 +991,7 @@ export function WorkspaceShell({
                       onAdd={() => addSection(selectedDocument.id)}
                       scopeClass="section-controls"
                     />
-                    <BlockLabelField
+                    <SectionLabelField
                       mode={mode}
                       onChange={(event) =>
                         updateSectionTitle(selectedDocument.id, section.id, event.target.value)
@@ -997,7 +1042,7 @@ export function WorkspaceShell({
                                   onAdd={() => addPoint(selectedDocument.id, section.id)}
                                   scopeClass="point-controls"
                                 />
-                                <BlockLabelField
+                                <PointLabelField
                                   className="h-auto py-0"
                                   mode={mode}
                                   onChange={(event) =>
