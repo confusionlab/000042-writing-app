@@ -56,7 +56,7 @@ export function PolishPointEditor({
       attributes: {
         class: "min-h-28 font-serif text-ink",
         style:
-          "font-size: var(--editorial-copy-size); line-height: var(--editorial-copy-line-height);",
+          "font-size: var(--beat-label-size); line-height: var(--editorial-copy-line-height);",
       },
     },
     extensions: [

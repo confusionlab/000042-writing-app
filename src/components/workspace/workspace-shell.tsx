@@ -266,6 +266,7 @@ function PointLabelField({
     <BlockLabelField
       mode={mode}
       className={className}
+      wrapperClassName="pb-4"
       style={{
         height: "2.4rem",
         fontSize: "2.25rem",
