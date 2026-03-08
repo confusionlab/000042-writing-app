@@ -276,8 +276,10 @@ function SectionLabelField({
       mode={mode}
       className={className}
       style={{
+        height: "clamp(2.75rem, 5vw, 4rem)",
         fontSize: "clamp(2.75rem, 5vw, 4rem)",
         lineHeight: 1,
+        minHeight: "clamp(2.75rem, 5vw, 4rem)",
         ...style,
       }}
       {...props}
