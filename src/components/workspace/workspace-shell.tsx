@@ -28,7 +28,6 @@ import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { PolishPointEditor } from "@/components/workspace/polish-point-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Pill } from "@/components/ui/pill";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type OutlineResult,
@@ -44,7 +43,6 @@ import {
   pointToParagraph,
   resegmentPoint,
   resolveSelectionAnchor,
-  sectionWordCount,
 } from "@/lib/domain/editor";
 import { documentToJson, documentToMarkdown, documentToPlainText } from "@/lib/domain/export";
 import {
@@ -322,8 +320,8 @@ export function WorkspaceShell({
   if (!hydrated || !selectedDocument || !selectedFolderId) {
     return (
       <main className="min-h-screen bg-paper p-6">
-        <div className="border border-line bg-paper-2 p-8">
-          <Pill tone="sage">Loading workspace</Pill>
+        <div className="border border-line bg-paper-2 p-8 text-sm uppercase tracking-[0.18em] text-muted">
+          Loading workspace
         </div>
       </main>
     );
@@ -943,11 +941,6 @@ export function WorkspaceShell({
     );
   };
 
-  const totalWords = selectedDocument.sections.reduce(
-    (total, section) => total + sectionWordCount(section),
-    0,
-  );
-
   return (
     <main className="min-h-screen bg-paper text-ink">
       <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -955,32 +948,16 @@ export function WorkspaceShell({
           <div className="border-b border-line bg-paper/90 px-5 py-4 backdrop-blur">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-2">
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Focus mode</div>
+                <Link href="/" className="text-[11px] uppercase tracking-[0.18em] text-muted hover:text-ink">
+                  Back to workspace
+                </Link>
                 <div className="font-serif text-4xl tracking-[-0.04em]">{selectedDocument.title}</div>
-                <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
-                  <Link href="/" className="hover:text-ink">
-                    Back to organization
-                  </Link>
-                  <span>/</span>
-                  <span>Updated {formatTimestamp(selectedDocument.updatedAt)}</span>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                  Updated {formatTimestamp(selectedDocument.updatedAt)}
                 </div>
               </div>
 
-              <div className="flex flex-col items-start gap-3 lg:items-end">
-                <div className="flex flex-wrap gap-2">
-                  <Pill tone={serviceStatus.clerk ? "sage" : "muted"}>
-                    {serviceStatus.clerk ? "Auth ready" : "Auth off"}
-                  </Pill>
-                  <Pill tone={serviceStatus.convex ? "sage" : "muted"}>
-                    {serviceStatus.convex ? "Convex live" : "Local workspace"}
-                  </Pill>
-                  <Pill tone={serviceStatus.ai ? "rose" : "muted"}>
-                    {serviceStatus.ai ? "OpenRouter live" : "AI off"}
-                  </Pill>
-                </div>
-
-                <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
-              </div>
+              <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
@@ -1038,8 +1015,7 @@ export function WorkspaceShell({
             {inspectorTab === "metadata" ? (
               <div className="space-y-4">
                 <div className="border border-line bg-paper p-4">
-                  <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Document metadata</div>
-                  <div className="mt-4 space-y-3">
+                  <div className="space-y-3">
                     <Input
                       onChange={(event) =>
                         updateDocumentMeta(selectedDocument.id, { title: event.target.value })
@@ -1069,23 +1045,6 @@ export function WorkspaceShell({
                   </div>
                 </div>
 
-                <div className="grid gap-3 md:grid-cols-3">
-                  <div className="border border-line bg-paper p-4">
-                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Words</div>
-                    <div className="mt-3 font-serif text-4xl">{totalWords}</div>
-                  </div>
-                  <div className="border border-line bg-paper p-4">
-                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Sections</div>
-                    <div className="mt-3 font-serif text-4xl">{selectedDocument.sections.length}</div>
-                  </div>
-                  <div className="border border-line bg-paper p-4">
-                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Open comments</div>
-                    <div className="mt-3 font-serif text-4xl">
-                      {deferredComments.filter((comment) => comment.status === "open").length}
-                    </div>
-                  </div>
-                </div>
-
                 <div className="border border-line bg-paper p-4">
                   <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Danger zone</div>
                   <div className="mt-4 space-y-3">
@@ -1107,15 +1066,7 @@ export function WorkspaceShell({
             {inspectorTab === "revision" ? (
               <div className="space-y-4">
                 <div className="border border-line bg-paper p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                      Selection comment
-                    </div>
-                    <Pill tone={settings.autoGenerateSuggestions ? "sage" : "muted"}>
-                      {settings.autoGenerateSuggestions ? "Instant revision" : "Batch revision"}
-                    </Pill>
-                  </div>
-                  <div className="mt-4 space-y-3">
+                  <div className="space-y-3">
                     <div className="border border-dashed border-line bg-paper-2 px-3 py-3 text-sm leading-7 text-muted">
                       {selection ? selection.text : "Select a passage in polish mode to attach a targeted comment."}
                     </div>
@@ -1148,13 +1099,10 @@ export function WorkspaceShell({
                       }
                       type="button"
                     >
-                      Toggle mode
+                      {settings.autoGenerateSuggestions ? "Instant suggestions on" : "Instant suggestions off"}
                     </Button>
                   </div>
                   <div className="mt-4 space-y-3">
-                    <div className="text-sm text-muted">
-                      Auto-generate suggestions on comment submit: {settings.autoGenerateSuggestions ? "On" : "Off"}
-                    </div>
                     <Input
                       max={5}
                       min={3}
@@ -1177,16 +1125,13 @@ export function WorkspaceShell({
 
                     return (
                       <article key={comment.id} className="border border-line bg-paper p-4">
-                        <div className="flex items-start justify-between gap-3">
+                        <div>
                           <div>
                             <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
                               {comment.origin === "ai" ? "AI review" : "User comment"}
                             </div>
                             <div className="mt-2 text-sm leading-7 text-muted">{comment.diagnosis}</div>
                           </div>
-                          <Pill tone={comment.origin === "ai" ? "rose" : "sky"}>
-                            {comment.status}
-                          </Pill>
                         </div>
                         <div className="mt-4 border border-dashed border-line bg-paper-2 px-3 py-3 text-sm leading-7">
                           {comment.anchor.selectedText}
@@ -1259,11 +1204,6 @@ export function WorkspaceShell({
                       <div className="font-serif text-2xl">{outlinePreview.title}</div>
                       <div className="text-sm leading-7 text-muted">{outlinePreview.thesis}</div>
                       <div className="flex flex-wrap gap-2">
-                        {outlinePreview.tone.map((tone) => (
-                          <Pill key={tone}>{tone}</Pill>
-                        ))}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
                         <Button onClick={() => applyOutlinePreview("current")} type="button" variant="ink">
                           Apply to current draft
                         </Button>
@@ -1319,9 +1259,6 @@ export function WorkspaceShell({
                     <RefreshCw className="size-4" />
                     Editorial review
                   </div>
-                  <p className="mt-4 text-sm leading-7 text-muted">
-                    Ask AI to review the current document and attach targeted comments with rewrite options.
-                  </p>
                   <div className="mt-4">
                     <Button
                       disabled={busyTask === "review"}
