@@ -113,17 +113,14 @@ textarea {
 
 .section-label-row:hover .section-controls,
 .point-label-row:hover .point-controls,
-.beat-block:has(.beat-label-row:hover) .beat-controls,
-.beat-block:has(.beat-body-row:hover) .beat-controls {
+.beat-block:has(.beat-shell:hover) .beat-controls {
   opacity: 1;
   pointer-events: auto;
 }
 
 .section-block:has(.point-label-row:hover) .section-controls,
-.section-block:has(.beat-label-row:hover) .section-controls,
-.section-block:has(.beat-body-row:hover) .section-controls,
-.point-block:has(.beat-label-row:hover) .point-controls,
-.point-block:has(.beat-body-row:hover) .point-controls {
+.section-block:has(.beat-shell:hover) .section-controls,
+.point-block:has(.beat-shell:hover) .point-controls {
   opacity: 0;
   pointer-events: none;
 }
