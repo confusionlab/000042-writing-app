@@ -2,6 +2,7 @@
 
 import {
   type ComponentProps,
+  type FocusEvent,
   useDeferredValue,
   useEffect,
   useMemo,
@@ -401,6 +402,115 @@ function findSelectionBounds(text: string, selectedText: string) {
     end: Math.min(text.length, Math.max(0, selectedText.length)),
     start: 0,
   };
+}
+
+function DocumentMetaPanel({
+  documentId,
+  thesis,
+  title,
+  titleDraft,
+  toneEditorRows,
+  onThesisChange,
+  onTitleBlur,
+  onTitleChange,
+  onTitleFocus,
+  onToneChange,
+}: {
+  documentId: string;
+  thesis: string;
+  title: string;
+  titleDraft: string | null;
+  toneEditorRows: string[];
+  onThesisChange: (value: string) => void;
+  onTitleBlur: (value: string) => void;
+  onTitleChange: (value: string) => void;
+  onTitleFocus: (event: FocusEvent<HTMLTextAreaElement>) => void;
+  onToneChange: (index: number, value: string) => void;
+}) {
+  return (
+    <section className="px-2 py-8 sm:px-4 sm:py-12">
+      <div className="space-y-16">
+        <Textarea
+          autosize
+          className="min-h-0 resize-none px-0 py-2 text-center font-serif tracking-[-0.04em] placeholder:text-muted"
+          onBlur={(event) => {
+            onTitleBlur(event.currentTarget.value);
+          }}
+          onChange={(event) => {
+            onTitleChange(event.target.value);
+          }}
+          onFocus={onTitleFocus}
+          rows={1}
+          style={{
+            fontSize: "clamp(2.75rem, 5vw, 4rem)",
+            lineHeight: 1.08,
+            minHeight: "calc(clamp(2.75rem, 5vw, 4rem) * 1.08 + 1rem)",
+          }}
+          value={titleDraft ?? title}
+        />
+
+        <div className="space-y-4">
+          <div
+            className="font-serif italic leading-none tracking-[-0.04em]"
+            style={{ fontSize: "clamp(1.8rem, 2.8vw, 2.25rem)" }}
+          >
+            Thesis
+          </div>
+          <div className="relative pl-3 sm:pl-4">
+            <div className="absolute bottom-0 left-0 top-0 w-[2px] bg-ink" />
+            <Textarea
+              autosize
+              className="min-h-0 resize-none px-0 py-0 font-serif placeholder:text-muted"
+              onChange={(event) => onThesisChange(event.target.value)}
+              placeholder="State the document's thesis in one or two sentences."
+              rows={1}
+              style={{
+                fontSize: "1.5rem",
+                lineHeight: 1.2,
+                minHeight: "1.8rem",
+              }}
+              value={thesis}
+            />
+          </div>
+        </div>
+
+        <div className="max-w-[30rem] space-y-6">
+          <div
+            className="font-serif italic leading-none tracking-[-0.04em]"
+            style={{ fontSize: "clamp(1.8rem, 2.8vw, 2.25rem)" }}
+          >
+            Tone
+          </div>
+          <div className="space-y-3">
+            {toneEditorRows.map((tone, index) => (
+              <label key={`${documentId}-tone-${index}`} className="flex items-start gap-4">
+                <span
+                  aria-hidden="true"
+                  className="pt-[0.1em] font-serif leading-none"
+                  style={{ fontSize: "1.1rem" }}
+                >
+                  •
+                </span>
+                <Textarea
+                  autosize
+                  className="min-h-0 resize-none border-0 px-0 py-0 font-serif placeholder:text-muted"
+                  onChange={(event) => onToneChange(index, event.target.value)}
+                  placeholder={index === toneEditorRows.length - 1 ? "Add a tone" : "Tone"}
+                  rows={1}
+                  style={{
+                    fontSize: "1.5rem",
+                    lineHeight: 1.2,
+                    minHeight: "1.8rem",
+                  }}
+                  value={tone}
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function WorkspaceShell({
@@ -1380,102 +1490,32 @@ export function WorkspaceShell({
       <div className="flex min-h-0 flex-1 flex-col pt-[76px]">
         <section className="flex flex-1 flex-col min-h-0">
           <div className="editorial-grid min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin">
-            <div className="mx-auto max-w-[720px] space-y-8">
-              <div className="px-2 py-8 sm:px-4 sm:py-12">
-                <div className="space-y-16">
-                  <Textarea
-                    autosize
-                    className="min-h-0 resize-none px-0 py-2 text-center font-serif tracking-[-0.04em] placeholder:text-muted"
-                    onBlur={(event) => {
-                      const nextTitle = event.currentTarget.value.trim() || DEFAULT_DOCUMENT_TITLE;
-                      setTitleDraft(null);
-                      updateDocumentMeta(selectedDocument.id, { title: nextTitle });
-                    }}
-                    onChange={(event) => {
-                      setTitleDraft(event.target.value);
-                    }}
-                    onFocus={(event) => {
-                      const currentValue = event.currentTarget.value.trim();
+            <div className="mx-auto max-w-[720px] space-y-8 pb-32">
+              <DocumentMetaPanel
+                documentId={selectedDocument.id}
+                onThesisChange={(value) => updateDocumentMeta(selectedDocument.id, { thesis: value })}
+                onTitleBlur={(value) => {
+                  const nextTitle = value.trim() || DEFAULT_DOCUMENT_TITLE;
+                  setTitleDraft(null);
+                  updateDocumentMeta(selectedDocument.id, { title: nextTitle });
+                }}
+                onTitleChange={setTitleDraft}
+                onTitleFocus={(event) => {
+                  const currentValue = event.currentTarget.value.trim();
 
-                      if (
-                        currentValue === DEFAULT_DOCUMENT_TITLE ||
-                        currentValue === "Untitled document"
-                      ) {
-                        event.currentTarget.select();
-                      }
-                    }}
-                    rows={1}
-                    style={{
-                      fontSize: "clamp(2.75rem, 5vw, 4rem)",
-                      lineHeight: 1.08,
-                      minHeight: "calc(clamp(2.75rem, 5vw, 4rem) * 1.08 + 1rem)",
-                    }}
-                    value={titleDraft ?? selectedDocument.title}
-                  />
-
-                  <div className="space-y-4">
-                    <div
-                      className="font-serif italic leading-none tracking-[-0.04em]"
-                      style={{ fontSize: "clamp(1.8rem, 2.8vw, 2.25rem)" }}
-                    >
-                      Thesis
-                    </div>
-                    <div className="relative pl-3 sm:pl-4">
-                      <div className="absolute bottom-0 left-0 top-0 w-[2px] bg-ink" />
-                      <Textarea
-                        autosize
-                        className="min-h-0 resize-none px-0 py-0 font-serif placeholder:text-muted"
-                        onChange={(event) =>
-                          updateDocumentMeta(selectedDocument.id, { thesis: event.target.value })
-                        }
-                        placeholder="State the document's thesis in one or two sentences."
-                        rows={1}
-                        style={{
-                          fontSize: "1.5rem",
-                          lineHeight: 1.2,
-                          minHeight: "1.8rem",
-                        }}
-                        value={selectedDocument.thesis}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="max-w-[30rem] space-y-6">
-                    <div
-                      className="font-serif italic leading-none tracking-[-0.04em]"
-                      style={{ fontSize: "clamp(1.8rem, 2.8vw, 2.25rem)" }}
-                    >
-                      Tone
-                    </div>
-                    <div className="space-y-3">
-                      {toneEditorRows.map((tone, index) => (
-                        <label key={`${selectedDocument.id}-tone-${index}`} className="flex items-start gap-4">
-                          <span
-                            aria-hidden="true"
-                            className="pt-[0.1em] font-serif leading-none"
-                            style={{ fontSize: "1.1rem" }}
-                          >
-                            •
-                          </span>
-                          <Textarea
-                            autosize
-                            className="min-h-0 resize-none border-0 px-0 py-0 font-serif placeholder:text-muted"
-                            onChange={(event) => updateToneAtIndex(index, event.target.value)}
-                            placeholder={index === toneEditorRows.length - 1 ? "Add a tone" : "Tone"}
-                            rows={1}
-                            style={{
-                              fontSize: "1.5rem",
-                              lineHeight: 1.2,
-                              minHeight: "1.8rem",
-                            }}
-                            value={tone}
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
+                  if (
+                    currentValue === DEFAULT_DOCUMENT_TITLE ||
+                    currentValue === "Untitled document"
+                  ) {
+                    event.currentTarget.select();
+                  }
+                }}
+                onToneChange={updateToneAtIndex}
+                thesis={selectedDocument.thesis}
+                title={selectedDocument.title}
+                titleDraft={titleDraft}
+                toneEditorRows={toneEditorRows}
+              />
 
               {aiMessage ? (
                 <div className="border border-line bg-paper px-4 py-3 text-sm leading-7 text-muted">
