@@ -397,6 +397,7 @@ function BlockLabelField({
   navigationId,
   navigationRole,
   onKeyDown,
+  omitBaseFontSize,
   style,
   wrapperClassName,
   ...props
@@ -404,6 +405,7 @@ function BlockLabelField({
   mode: EditorMode;
   navigationId: string;
   navigationRole: string;
+  omitBaseFontSize?: boolean;
   wrapperClassName?: string;
 } & ComponentProps<typeof Textarea>) {
   return (
@@ -415,7 +417,7 @@ function BlockLabelField({
           mode === "write" ? "px-0" : undefined,
         )}
         baseStyle={{
-          fontSize: "var(--beat-label-size)",
+          ...(omitBaseFontSize ? {} : { fontSize: "var(--beat-label-size)" }),
           fontWeight: 600,
           lineHeight: "var(--beat-label-line-height)",
         }}
@@ -476,12 +478,10 @@ function SectionLabelField({
       mode={mode}
       navigationId={navigationId}
       navigationRole="section"
-      className={cn("text-3xl sm:text-4xl lg:text-5xl", className)}
+      className={cn("section-label-field", className)}
+      omitBaseFontSize
       onKeyDown={onKeyDown}
-      style={{
-        lineHeight: 1,
-        ...style,
-      }}
+      style={style}
       {...props}
     />
   );
