@@ -414,6 +414,7 @@ export function WorkspaceShell({
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [isNavigating, startNavigation] = useTransition();
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const selectionComposerRef = useRef<HTMLDivElement | null>(null);
 
   const hydrated = useWorkspaceStore((state) => state.hydrated);
   const documents = useWorkspaceStore((state) => state.documents);
@@ -537,6 +538,27 @@ export function WorkspaceShell({
   useEffect(() => {
     setTitleDraft(null);
   }, [selectedDocument?.id, selectedDocument?.title]);
+
+  useEffect(() => {
+    if (!selection) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (selectionComposerRef.current?.contains(event.target as Node)) {
+        return;
+      }
+
+      setSelection(null);
+      setSelectionInstruction("");
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [selection]);
 
   const currentPointSnapshots = useMemo(
     () => (selectedDocument ? emptyPointSnapshot(selectedDocument) : []),
@@ -916,6 +938,7 @@ export function WorkspaceShell({
                         />
                         {selection?.pointId === point.id ? (
                           <div
+                            ref={selectionComposerRef}
                             className="absolute z-10 w-[min(320px,calc(100%-2rem))] border border-line bg-paper p-3 shadow-[0_14px_32px_rgba(15,23,42,0.08)]"
                             style={{
                               left: `${selection.overlayLeft}px`,
@@ -923,36 +946,28 @@ export function WorkspaceShell({
                             }}
                           >
                             <div className="space-y-3">
-                              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                                Selected text
-                              </div>
-                              <div className="text-sm leading-6 text-muted">{selection.text}</div>
                               <Textarea
                                 className="min-h-24"
                                 onChange={(event) => setSelectionInstruction(event.target.value)}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter" && !event.shiftKey) {
+                                    event.preventDefault();
+                                    void createCommentFromSelection();
+                                  }
+                                }}
                                 placeholder="Make this sharper. Less abstract. Tie it back to the thesis."
                                 value={selectionInstruction}
                               />
-                              <Button
-                                className="w-full"
-                                disabled={!selectionInstruction.trim() || busyTask !== null}
-                                onClick={createCommentFromSelection}
-                                type="button"
-                                variant="ink"
-                              >
-                                {busyTask ? "Generating..." : "Create comment"}
-                              </Button>
-                              <Button
-                                className="w-full"
-                                onClick={() => {
-                                  setSelection(null);
-                                  setSelectionInstruction("");
-                                }}
-                                type="button"
-                                variant="ghost"
-                              >
-                                Cancel
-                              </Button>
+                              <div className="flex justify-end">
+                                <Button
+                                  disabled={!selectionInstruction.trim() || busyTask !== null}
+                                  onClick={() => void createCommentFromSelection()}
+                                  type="button"
+                                  variant="ink"
+                                >
+                                  {busyTask ? "Generating..." : "Enter"}
+                                </Button>
+                              </div>
                             </div>
                           </div>
                         ) : null}
