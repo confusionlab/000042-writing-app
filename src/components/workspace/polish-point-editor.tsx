@@ -311,6 +311,7 @@ export function PolishPointEditor({
 }: PolishPointEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const beatRangesRef = useRef(beatRanges);
+  const onSelectionChangeRef = useRef(onSelectionChange);
   const previousTextRef = useRef(text);
   const activeBeatIdRef = useRef<string | null>(beatRanges[0]?.beatId ?? null);
   const [hoveredBeat, setHoveredBeat] = useState<BeatRange | null>(null);
@@ -329,6 +330,10 @@ export function PolishPointEditor({
   useEffect(() => {
     beatRangesRef.current = beatRanges;
   }, [beatRanges]);
+
+  useEffect(() => {
+    onSelectionChangeRef.current = onSelectionChange;
+  }, [onSelectionChange]);
 
   useEffect(() => {
     previousTextRef.current = text;
@@ -523,9 +528,9 @@ export function PolishPointEditor({
 
   useEffect(() => {
     return () => {
-      onSelectionChange(null);
+      onSelectionChangeRef.current(null);
     };
-  }, [onSelectionChange]);
+  }, []);
 
   useEffect(() => {
     if (!editor) {
@@ -852,7 +857,26 @@ export function PolishPointEditor({
             to: getDocPosForTextOffset(editor, hoveredBeat.contentEnd),
           });
           activeBeatIdRef.current = hoveredBeat.beatId;
-          editor.commands.focus();
+          const rects =
+            hoverRects.length > 0
+              ? hoverRects
+              : getRangeClientRects(
+                  editor,
+                  containerRef.current,
+                  getDocPosForTextOffset(editor, hoveredBeat.contentStart),
+                  getDocPosForTextOffset(editor, hoveredBeat.contentEnd),
+                );
+          const { overlayLeft, overlayTop } = getOverlayPosition(rects, containerRef.current);
+
+          onSelectionChange({
+            end: hoveredBeat.contentEnd,
+            overlayLeft,
+            overlayTop,
+            pointId,
+            sectionId,
+            start: hoveredBeat.contentStart,
+            text: text.slice(hoveredBeat.contentStart, hoveredBeat.contentEnd).trim(),
+          });
         }}
       >
         <EditorContent editor={editor} />
