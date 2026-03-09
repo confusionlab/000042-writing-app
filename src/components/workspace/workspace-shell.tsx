@@ -1077,21 +1077,22 @@ export function WorkspaceShell({
                                 <div className="mt-4 space-y-3">
                                   {commentSuggestions.length ? (
                                     commentSuggestions.map((suggestion) => (
-                                      <div key={suggestion.id} className="border border-line bg-paper p-3">
+                                      <div
+                                        key={suggestion.id}
+                                        className="group relative border border-line bg-paper p-3 pr-14"
+                                      >
                                         <div className="font-serif text-[18px] leading-8">
                                           {suggestion.content}
                                         </div>
-                                        <div className="mt-4 flex justify-end">
-                                          <Button
-                                            aria-label="Accept suggestion"
-                                            className="h-9 w-9 px-0"
-                                            onClick={() => acceptSuggestion(suggestion.id)}
-                                            type="button"
-                                            variant="ink"
-                                          >
-                                            <Check className="size-4" />
-                                          </Button>
-                                        </div>
+                                        <Button
+                                          aria-label="Accept suggestion"
+                                          className="absolute right-3 bottom-3 h-9 w-9 px-0 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100"
+                                          onClick={() => acceptSuggestion(suggestion.id)}
+                                          type="button"
+                                          variant="ink"
+                                        >
+                                          <Check className="size-4" />
+                                        </Button>
                                       </div>
                                     ))
                                   ) : (
