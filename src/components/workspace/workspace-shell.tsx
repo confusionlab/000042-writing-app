@@ -1577,6 +1577,7 @@ export function WorkspaceShell({
                               : null
                           }
                           activeCommentId={activeCommentOverlay?.commentId ?? null}
+                          beatRanges={paragraph.ranges}
                           comments={pointComments.map((comment) => ({
                             end: comment.anchor.end,
                             id: comment.id,

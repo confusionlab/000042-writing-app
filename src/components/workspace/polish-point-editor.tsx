@@ -6,7 +6,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
 import { EditorContent, useEditor } from "@tiptap/react";
 
-import { findSentenceSpans, type SentenceSpan } from "@/lib/domain/editor";
+import { findSentenceSpans, type BeatRange, type SentenceSpan } from "@/lib/domain/editor";
 import { cn } from "@/lib/utils";
 
 type SelectionPayload = {
@@ -24,6 +24,7 @@ type PolishPointEditorProps = {
     end: number;
     start: number;
   } | null;
+  beatRanges: BeatRange[];
   className?: string;
   comments?: Array<{
     end: number;
@@ -99,6 +100,34 @@ function getDocPosForTextOffset(editor: NonNullable<ReturnType<typeof useEditor>
   }
 
   return low;
+}
+
+function clampSelectionToBeat(
+  beatRanges: BeatRange[],
+  anchorOffset: number,
+  start: number,
+  end: number,
+) {
+  const anchorBeat =
+    beatRanges.find((range) => anchorOffset >= range.contentStart && anchorOffset <= range.contentEnd) ??
+    beatRanges.find((range) => anchorOffset >= range.separatorStart && anchorOffset <= range.contentEnd) ??
+    null;
+
+  if (!anchorBeat) {
+    return null;
+  }
+
+  const nextStart = Math.max(start, anchorBeat.contentStart);
+  const nextEnd = Math.min(end, anchorBeat.contentEnd);
+
+  if (nextStart >= nextEnd) {
+    return null;
+  }
+
+  return {
+    end: nextEnd,
+    start: nextStart,
+  };
 }
 
 function getRangeClientRects(
@@ -218,6 +247,7 @@ function getOverlayPosition(
 export function PolishPointEditor({
   activeDraftSelection,
   activeCommentId,
+  beatRanges,
   className,
   comments = [],
   onChange,
@@ -230,6 +260,7 @@ export function PolishPointEditor({
   text,
 }: PolishPointEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const beatRangesRef = useRef(beatRanges);
   const [hoveredSentence, setHoveredSentence] = useState<SentenceSpan | null>(null);
   const [hoverRects, setHoverRects] = useState<HighlightRect[]>([]);
   const [hoveredCommentId, setHoveredCommentId] = useState<string | null>(null);
@@ -242,6 +273,11 @@ export function PolishPointEditor({
       onActiveCommentPositionChange?.(position);
     },
   );
+
+  useEffect(() => {
+    beatRangesRef.current = beatRanges;
+  }, [beatRanges]);
+
   const editor = useEditor({
     content: textToEditorHtml(text),
     editorProps: {
@@ -277,6 +313,28 @@ export function PolishPointEditor({
       setHoveredSentence(null);
       setHoverRects([]);
 
+      const start = getTextOffsetAtDocPos(activeEditor, selection.from);
+      const end = getTextOffsetAtDocPos(activeEditor, selection.to);
+      const anchorOffset = getTextOffsetAtDocPos(activeEditor, selection.anchor);
+      const clampedSelection = clampSelectionToBeat(beatRangesRef.current, anchorOffset, start, end);
+
+      if (!clampedSelection) {
+        activeEditor.commands.setTextSelection({
+          from: selection.anchor,
+          to: selection.anchor,
+        });
+        onSelectionChange(null);
+        return;
+      }
+
+      if (clampedSelection.start !== start || clampedSelection.end !== end) {
+        activeEditor.commands.setTextSelection({
+          from: getDocPosForTextOffset(activeEditor, clampedSelection.start),
+          to: getDocPosForTextOffset(activeEditor, clampedSelection.end),
+        });
+        return;
+      }
+
       const selectedText = activeEditor.state.doc
         .textBetween(selection.from, selection.to, "\n", "\n")
         .replace(/\s+/g, " ")
@@ -291,12 +349,12 @@ export function PolishPointEditor({
       const { overlayLeft, overlayTop } = getOverlayPosition(rects, containerRef.current);
 
       onSelectionChange({
-        end: getTextOffsetAtDocPos(activeEditor, selection.to),
+        end,
         overlayLeft,
         overlayTop,
         pointId,
         sectionId,
-        start: getTextOffsetAtDocPos(activeEditor, selection.from),
+        start,
         text: selectedText,
       });
     },
@@ -592,6 +650,21 @@ export function PolishPointEditor({
 
           const text = editor.state.doc.textBetween(0, editor.state.doc.content.size, "\n", "\n");
           const offset = getTextOffsetAtDocPos(editor, coordinates.pos);
+          const beatSelection = clampSelectionToBeat(beatRanges, offset, offset, offset + 1);
+          const activeBeat =
+            beatSelection &&
+            beatRanges.find(
+              (range) =>
+                beatSelection.start >= range.contentStart && beatSelection.end <= range.contentEnd,
+            );
+
+          if (!activeBeat) {
+            setHoveredCommentId(null);
+            setHoveredSentence(null);
+            setHoverRects([]);
+            return;
+          }
+
           const sentence = findSentenceSpans(text).find(
             (candidate) => offset >= candidate.start && offset <= candidate.end,
           );
@@ -603,9 +676,27 @@ export function PolishPointEditor({
             return;
           }
 
-          const from = getDocPosForTextOffset(editor, sentence.start);
-          const to = getDocPosForTextOffset(editor, sentence.end);
-          setHoveredSentence(sentence);
+          const clampedSentence = {
+            end: Math.min(sentence.end, activeBeat.contentEnd),
+            start: Math.max(sentence.start, activeBeat.contentStart),
+            text: text
+              .slice(
+                Math.max(sentence.start, activeBeat.contentStart),
+                Math.min(sentence.end, activeBeat.contentEnd),
+              )
+              .trim(),
+          };
+
+          if (clampedSentence.start >= clampedSentence.end || !clampedSentence.text) {
+            setHoveredCommentId(null);
+            setHoveredSentence(null);
+            setHoverRects([]);
+            return;
+          }
+
+          const from = getDocPosForTextOffset(editor, clampedSentence.start);
+          const to = getDocPosForTextOffset(editor, clampedSentence.end);
+          setHoveredSentence(clampedSentence);
           setHoverRects(getRangeClientRects(editor, containerRef.current, from, to));
         }}
         onMouseUp={(event) => {
