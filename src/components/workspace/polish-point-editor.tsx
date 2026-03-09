@@ -318,6 +318,7 @@ export function PolishPointEditor({
   const previousTextRef = useRef(text);
   const activeBeatIdRef = useRef<string | null>(beatRanges[0]?.beatId ?? null);
   const [isFocused, setIsFocused] = useState(false);
+  const [isCorrectingSelection, setIsCorrectingSelection] = useState(false);
   const [caretBeatRects, setCaretBeatRects] = useState<HighlightRect[]>([]);
   const [hoverRects, setHoverRects] = useState<HighlightRect[]>([]);
   const [hoveredCommentId, setHoveredCommentId] = useState<string | null>(null);
@@ -436,6 +437,7 @@ export function PolishPointEditor({
           activeBeatIdRef.current = activeBeat.beatId;
         }
 
+        setIsCorrectingSelection(false);
         updateCaretBeatRects(activeEditor, activeBeat);
         onSelectionChange(null);
         return;
@@ -457,6 +459,8 @@ export function PolishPointEditor({
       );
 
       if (!clampedSelection) {
+        setIsCorrectingSelection(true);
+        setDraftSelectionRects([]);
         activeEditor.commands.setTextSelection({
           from: selection.anchor,
           to: selection.anchor,
@@ -469,6 +473,8 @@ export function PolishPointEditor({
       updateCaretBeatRects(activeEditor, clampedSelection.beat);
 
       if (clampedSelection.start !== start || clampedSelection.end !== end) {
+        setIsCorrectingSelection(true);
+        setDraftSelectionRects([]);
         onSelectionChange(null);
         activeEditor.commands.setTextSelection({
           from: getDocPosForTextOffset(activeEditor, clampedSelection.start),
@@ -477,6 +483,7 @@ export function PolishPointEditor({
         return;
       }
 
+      setIsCorrectingSelection(false);
       const selectedText = activeEditor.state.doc
         .textBetween(selection.from, selection.to, "\n", "\n")
         .replace(/\s+/g, " ")
@@ -672,7 +679,7 @@ export function PolishPointEditor({
   }, [activeCommentId, commentOverlays]);
 
   useEffect(() => {
-    if (!editor || !activeDraftSelection) {
+    if (!editor || !activeDraftSelection || isCorrectingSelection) {
       return;
     }
 
@@ -706,7 +713,7 @@ export function PolishPointEditor({
       resizeObserver.disconnect();
       window.removeEventListener("resize", updateDraftSelectionRects);
     };
-  }, [activeDraftSelection, editor, text]);
+  }, [activeDraftSelection, editor, isCorrectingSelection, text]);
 
   const findCommentAtPointer = (clientX: number, clientY: number) => {
     const containerRect = containerRef.current?.getBoundingClientRect();
@@ -760,7 +767,7 @@ export function PolishPointEditor({
           ))}
         </div>
       ) : null}
-      {activeDraftSelection && draftSelectionRects.length > 0 ? (
+      {activeDraftSelection && !isCorrectingSelection && draftSelectionRects.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
           {draftSelectionRects.map((rect, index) => (
             <div
