@@ -214,6 +214,43 @@ function chooseBeatCount(originalCount: number, sentenceCount: number, textLengt
   return sentenceCount;
 }
 
+const TERMINAL_PUNCTUATION_BLOCK = /(?:\.\.\.|…|[.!?]+)(?:["'”’)\]]*)$/;
+const LEADING_TERMINAL_PUNCTUATION_BLOCK = /^(?:\.\.\.|…|[.!?]+)(?:["'”’)\]]*)/;
+
+function resolveReplacementOverlap(text: string, end: number, replacement: string) {
+  const tail = text.slice(end);
+  const trimmedReplacement = replacement.replace(/\s+$/g, "");
+  let overlap = 0;
+  const maxLength = Math.min(trimmedReplacement.length, tail.length);
+
+  for (let length = maxLength; length > 0; length -= 1) {
+    const replacementSuffix = trimmedReplacement.slice(-length);
+    const tailPrefix = tail.slice(0, length);
+
+    if (replacementSuffix !== tailPrefix) {
+      continue;
+    }
+
+    if (/^(?:\.\.\.|…|[.!?]+|["'”’)\]])+$/.test(replacementSuffix) && /(?:\.\.\.|…|[.!?]+)/.test(replacementSuffix)) {
+      overlap = length;
+      break;
+    }
+  }
+
+  if (overlap > 0) {
+    return overlap;
+  }
+
+  const replacementEnding = trimmedReplacement.match(TERMINAL_PUNCTUATION_BLOCK)?.[0];
+  const tailEnding = tail.match(LEADING_TERMINAL_PUNCTUATION_BLOCK)?.[0];
+
+  if (replacementEnding && tailEnding) {
+    return tailEnding.length;
+  }
+
+  return overlap;
+}
+
 export function resegmentPoint(point: Point, paragraphText: string): Point {
   const normalizedText = paragraphText.replace(/\r/g, "").trim();
   const originalCount = Math.max(point.beats.length, 1);
@@ -253,7 +290,8 @@ export function replaceParagraphRange(
   replacement: string,
 ) {
   const { text } = pointToParagraph(point);
-  const nextText = `${text.slice(0, start)}${replacement}${text.slice(end)}`;
+  const overlap = resolveReplacementOverlap(text, end, replacement);
+  const nextText = `${text.slice(0, start)}${replacement}${text.slice(end + overlap)}`;
   return resegmentPoint(point, nextText.trim());
 }
 
