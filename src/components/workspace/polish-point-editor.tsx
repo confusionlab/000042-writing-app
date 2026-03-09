@@ -788,7 +788,7 @@ export function PolishPointEditor({
           {hoverRects.map((rect, index) => (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-${index}`}
-              className="absolute rounded-[3px] bg-paper-3/35"
+              className="absolute rounded-[3px] bg-paper-3/50"
               style={{
                 height: `${rect.height}px`,
                 left: `${rect.left}px`,
