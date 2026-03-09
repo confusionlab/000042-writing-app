@@ -207,53 +207,25 @@ function blockMenuKey(menu: BlockMenuState) {
   return `beat:${menu.beatId}`;
 }
 
-function mergeCharacterRects(rects: HighlightRect[]) {
-  if (rects.length === 0) {
-    return rects;
-  }
-
-  const merged: HighlightRect[] = [];
-
-  for (const rect of rects) {
-    const previous = merged.at(-1);
-
-    if (!previous) {
-      merged.push({ ...rect });
-      continue;
-    }
-
-    const sameLine = Math.abs(previous.top - rect.top) <= 1 && Math.abs(previous.height - rect.height) <= 1;
-    const touching = rect.left <= previous.left + previous.width + 1;
-
-    if (sameLine && touching) {
-      previous.width = Math.max(previous.width, rect.left + rect.width - previous.left);
-      previous.height = Math.max(previous.height, rect.height);
-      previous.top = Math.min(previous.top, rect.top);
-      continue;
-    }
-
-    merged.push({ ...rect });
-  }
-
-  return merged;
-}
-
 function expandHighlightRect(
   rect: HighlightRect,
   verticalPaddingTop = 3,
   verticalPaddingBottom = 1,
+  horizontalPadding = 0,
 ): HighlightRect {
   return {
     ...rect,
     height: rect.height + verticalPaddingTop + verticalPaddingBottom,
+    left: Math.max(0, rect.left - horizontalPadding),
     top: Math.max(0, rect.top - verticalPaddingTop),
+    width: rect.width + horizontalPadding * 2,
   };
 }
 
 function getMirrorTextRects(container: HTMLElement, content: HTMLElement) {
   const containerRect = container.getBoundingClientRect();
   const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-  const charRects: HighlightRect[] = [];
+  const textRects: HighlightRect[] = [];
   const range = document.createRange();
 
   let node = walker.nextNode();
@@ -262,16 +234,16 @@ function getMirrorTextRects(container: HTMLElement, content: HTMLElement) {
     const textNode = node as Text;
     const text = textNode.textContent ?? "";
 
-    for (let index = 0; index < text.length; index += 1) {
-      range.setStart(textNode, index);
-      range.setEnd(textNode, index + 1);
+    if (text.length > 0) {
+      range.setStart(textNode, 0);
+      range.setEnd(textNode, text.length);
 
-      const rect = Array.from(range.getClientRects()).find(
-        (candidate) => candidate.width > 0 && candidate.height > 0,
-      );
+      for (const rect of Array.from(range.getClientRects())) {
+        if (rect.width <= 0 || rect.height <= 0) {
+          continue;
+        }
 
-      if (rect) {
-        charRects.push({
+        textRects.push({
           height: rect.height,
           left: rect.left - containerRect.left,
           top: rect.top - containerRect.top,
@@ -283,7 +255,7 @@ function getMirrorTextRects(container: HTMLElement, content: HTMLElement) {
     node = walker.nextNode();
   }
 
-  return mergeCharacterRects(charRects);
+  return textRects;
 }
 
 function SortableBlock({ children, className, id }: SortableBlockProps) {
@@ -571,7 +543,7 @@ function PointLabelField({
       {highlightRects.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
           {highlightRects.map((rect, index) => {
-            const expandedRect = expandHighlightRect(rect, 4, 2);
+            const expandedRect = expandHighlightRect(rect, 7, 7, 14);
 
             return (
               <div
@@ -580,8 +552,8 @@ function PointLabelField({
                 style={{
                   height: `${expandedRect.height}px`,
                   left: `${expandedRect.left}px`,
-                  top: `${Math.max(0, expandedRect.top - 2)}px`,
-                  width: `${Math.max(0, expandedRect.width - 3)}px`,
+                  top: `${expandedRect.top}px`,
+                  width: `${expandedRect.width}px`,
                 }}
               />
             );
