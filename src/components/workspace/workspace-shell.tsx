@@ -453,7 +453,7 @@ function PointLabelField({
       navigationRole="point"
       className={className}
       onKeyDown={onKeyDown}
-      wrapperClassName="mb-4"
+      wrapperClassName="pb-4"
       style={{
         fontSize: "2.25rem",
         lineHeight: "var(--beat-label-line-height)",
@@ -479,7 +479,7 @@ function SectionLabelField({
       navigationRole="section"
       className={className}
       onKeyDown={onKeyDown}
-      wrapperClassName="mb-6"
+      wrapperClassName="pt-4 pb-6"
       style={{
         fontSize: "clamp(2.75rem, 5vw, 4rem)",
         lineHeight: 1,

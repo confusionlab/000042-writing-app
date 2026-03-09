@@ -6,6 +6,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
 import { EditorContent, useEditor } from "@tiptap/react";
 
+import { findSentenceSpans, type SentenceSpan } from "@/lib/domain/editor";
 import { cn } from "@/lib/utils";
 
 type SelectionPayload = {
@@ -63,12 +64,6 @@ function textToEditorHtml(text: string) {
   return `<p>${escapeHtml(text).replaceAll("\n", "<br />")}</p>`;
 }
 
-type SentenceSpan = {
-  end: number;
-  start: number;
-  text: string;
-};
-
 type HighlightRect = {
   height: number;
   left: number;
@@ -83,123 +78,6 @@ type CommentOverlay = {
   rects: HighlightRect[];
   start: number;
 };
-
-function trimSentenceBounds(text: string, start: number, end: number) {
-  let nextStart = start;
-  let nextEnd = end;
-
-  while (nextStart < nextEnd && /\s/.test(text[nextStart] ?? "")) {
-    nextStart += 1;
-  }
-
-  while (nextEnd > nextStart && /\s/.test(text[nextEnd - 1] ?? "")) {
-    nextEnd -= 1;
-  }
-
-  return {
-    end: nextEnd,
-    start: nextStart,
-    text: text.slice(nextStart, nextEnd),
-  };
-}
-
-function findSentenceSpansWithFallback(text: string) {
-  const spans: SentenceSpan[] = [];
-  const terminalPattern = /(?:\.\.\.|…|[.!?]+)(?:["'”’)\]]*)/;
-  let cursor = 0;
-
-  while (cursor < text.length) {
-    while (cursor < text.length && /\s/.test(text[cursor] ?? "")) {
-      cursor += 1;
-    }
-
-    if (cursor >= text.length) {
-      break;
-    }
-
-    const start = cursor;
-
-    while (cursor < text.length) {
-      const remaining = text.slice(cursor);
-      const terminalMatch = remaining.match(terminalPattern);
-
-      if (terminalMatch?.index === 0) {
-        cursor += terminalMatch[0].length;
-        break;
-      }
-
-      if (text[cursor] === "\n") {
-        break;
-      }
-
-      cursor += 1;
-    }
-
-    let end = cursor;
-
-    while (end < text.length && /["'”’)\]]/.test(text[end] ?? "")) {
-      end += 1;
-    }
-
-    while (end < text.length && /\s/.test(text[end] ?? "") && text[end] !== "\n") {
-      end += 1;
-    }
-
-    const sentence = trimSentenceBounds(text, start, end);
-
-    if (sentence.text) {
-      spans.push(sentence);
-    }
-
-    cursor = Math.max(end, cursor + 1);
-
-    if (text[cursor - 1] === "\n") {
-      cursor = Math.max(cursor, start + 1);
-    }
-  }
-
-  return spans;
-}
-
-function findSentenceSpans(text: string) {
-  if (typeof Intl !== "undefined" && typeof Intl.Segmenter !== "undefined") {
-    const spans: SentenceSpan[] = [];
-    const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
-    let paragraphOffset = 0;
-
-    text.split("\n").forEach((paragraph, paragraphIndex, paragraphs) => {
-      if (paragraph.trim()) {
-        for (const segment of segmenter.segment(paragraph)) {
-          const sentence = trimSentenceBounds(
-            paragraph,
-            segment.index,
-            segment.index + segment.segment.length,
-          );
-
-          if (sentence.text) {
-            spans.push({
-              end: paragraphOffset + sentence.end,
-              start: paragraphOffset + sentence.start,
-              text: sentence.text,
-            });
-          }
-        }
-      }
-
-      paragraphOffset += paragraph.length;
-
-      if (paragraphIndex < paragraphs.length - 1) {
-        paragraphOffset += 1;
-      }
-    });
-
-    if (spans.length > 0) {
-      return spans;
-    }
-  }
-
-  return findSentenceSpansWithFallback(text);
-}
 
 function getTextOffsetAtDocPos(editor: NonNullable<ReturnType<typeof useEditor>>, pos: number) {
   return editor.state.doc.textBetween(0, pos, "\n", "\n").length;

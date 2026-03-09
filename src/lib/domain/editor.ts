@@ -1,7 +1,5 @@
 import { arrayMove } from "@dnd-kit/sortable";
 
-import { clamp } from "@/lib/utils";
-
 import {
   type Beat,
   type CommentAnchor,
@@ -22,6 +20,12 @@ export type BeatRange = {
 
 type SentenceGroup = {
   leadingBreak: boolean;
+  text: string;
+};
+
+export type SentenceSpan = {
+  end: number;
+  start: number;
   text: string;
 };
 
@@ -104,114 +108,249 @@ export function pointToParagraph(point: Point) {
   return { ranges, text };
 }
 
-function splitChunkIntoSentences(chunk: string) {
-  return chunk
-    .trim()
-    .split(/(?<=[.!?])\s+(?=(?:"|“|'|\(|\[)?[A-Z0-9])/)
-    .map((segment) => segment.trim())
-    .filter(Boolean);
-}
+function trimSentenceBounds(text: string, start: number, end: number) {
+  let nextStart = start;
+  let nextEnd = end;
 
-function splitAtClause(text: string) {
-  const clauseMatch = [...text.matchAll(/[,;:]\s+/g)].at(-1);
-
-  if (clauseMatch) {
-    const boundary = clauseMatch.index ?? 0;
-    return [text.slice(0, boundary + 1).trim(), text.slice(boundary + 1).trim()];
+  while (nextStart < nextEnd && /\s/.test(text[nextStart] ?? "")) {
+    nextStart += 1;
   }
 
-  const words = text.trim().split(/\s+/);
-
-  if (words.length < 8) {
-    return [text.trim()];
+  while (nextEnd > nextStart && /\s/.test(text[nextEnd - 1] ?? "")) {
+    nextEnd -= 1;
   }
 
-  const midpoint = clamp(Math.floor(words.length / 2), 1, words.length - 1);
-  return [words.slice(0, midpoint).join(" "), words.slice(midpoint).join(" ")];
+  return {
+    end: nextEnd,
+    start: nextStart,
+    text: text.slice(nextStart, nextEnd),
+  };
 }
 
-function rebalanceGroups(groups: SentenceGroup[], targetCount: number) {
-  const working = groups.map((group) => ({ ...group }));
+function findSentenceSpansWithFallback(text: string) {
+  const spans: SentenceSpan[] = [];
+  const terminalPattern = /(?:\.\.\.|…|[.!?]+)(?:["'”’)\]]*)/;
+  let cursor = 0;
 
-  while (working.length < targetCount) {
-    const longestIndex = working.reduce((bestIndex, candidate, index, list) => {
-      return candidate.text.length > list[bestIndex].text.length ? index : bestIndex;
-    }, 0);
-    const split = splitAtClause(working[longestIndex].text).filter(Boolean);
+  while (cursor < text.length) {
+    while (cursor < text.length && /\s/.test(text[cursor] ?? "")) {
+      cursor += 1;
+    }
 
-    if (split.length === 1) {
+    if (cursor >= text.length) {
       break;
     }
 
-    const [first, second] = split;
-    const original = working[longestIndex];
-    working.splice(
-      longestIndex,
-      1,
-      { leadingBreak: original.leadingBreak, text: first },
-      { leadingBreak: false, text: second },
-    );
-  }
+    const start = cursor;
 
-  while (working.length > targetCount && working.length > 1) {
-    const last = working.pop();
+    while (cursor < text.length) {
+      const remaining = text.slice(cursor);
+      const terminalMatch = remaining.match(terminalPattern);
 
-    if (!last) {
-      break;
+      if (terminalMatch?.index === 0) {
+        cursor += terminalMatch[0].length;
+        break;
+      }
+
+      if (text[cursor] === "\n") {
+        break;
+      }
+
+      cursor += 1;
     }
 
-    const previous = working[working.length - 1];
-    previous.text = `${previous.text}${last.leadingBreak ? "\n" : " "}${last.text}`.trim();
+    let end = cursor;
+
+    while (end < text.length && /["'”’)\]]/.test(text[end] ?? "")) {
+      end += 1;
+    }
+
+    while (end < text.length && /\s/.test(text[end] ?? "") && text[end] !== "\n") {
+      end += 1;
+    }
+
+    const sentence = trimSentenceBounds(text, start, end);
+
+    if (sentence.text) {
+      spans.push(sentence);
+    }
+
+    cursor = Math.max(end, cursor + 1);
+
+    if (text[cursor - 1] === "\n") {
+      cursor = Math.max(cursor, start + 1);
+    }
   }
 
-  return working;
+  return spans;
 }
 
-function paragraphToSentenceGroups(text: string) {
-  const chunks = text.replace(/\r/g, "").split("\n");
-  const groups: SentenceGroup[] = [];
+export function findSentenceSpans(text: string) {
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter !== "undefined") {
+    const spans: SentenceSpan[] = [];
+    const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+    let paragraphOffset = 0;
 
-  chunks.forEach((chunk, chunkIndex) => {
-    const sentences = splitChunkIntoSentences(chunk);
+    text.split("\n").forEach((paragraph, paragraphIndex, paragraphs) => {
+      if (paragraph.trim()) {
+        for (const segment of segmenter.segment(paragraph)) {
+          const sentence = trimSentenceBounds(
+            paragraph,
+            segment.index,
+            segment.index + segment.segment.length,
+          );
 
-    if (!sentences.length && chunkIndex === 0 && !groups.length) {
-      groups.push({ leadingBreak: false, text: chunk.trim() });
-      return;
-    }
+          if (sentence.text) {
+            spans.push({
+              end: paragraphOffset + sentence.end,
+              start: paragraphOffset + sentence.start,
+              text: sentence.text,
+            });
+          }
+        }
+      }
 
-    if (!sentences.length) {
-      return;
-    }
+      paragraphOffset += paragraph.length;
 
-    sentences.forEach((sentence, sentenceIndex) => {
-      groups.push({
-        leadingBreak: chunkIndex > 0 && sentenceIndex === 0,
-        text: sentence,
-      });
+      if (paragraphIndex < paragraphs.length - 1) {
+        paragraphOffset += 1;
+      }
     });
+
+    if (spans.length > 0) {
+      return spans;
+    }
+  }
+
+  return findSentenceSpansWithFallback(text);
+}
+
+function mapOffsetThroughEdit(oldText: string, nextText: string, oldOffset: number) {
+  const maxSharedPrefix = Math.min(oldText.length, nextText.length);
+  let prefixLength = 0;
+
+  while (prefixLength < maxSharedPrefix && oldText[prefixLength] === nextText[prefixLength]) {
+    prefixLength += 1;
+  }
+
+  let suffixLength = 0;
+  const maxSharedSuffix = Math.min(oldText.length - prefixLength, nextText.length - prefixLength);
+
+  while (
+    suffixLength < maxSharedSuffix &&
+    oldText[oldText.length - 1 - suffixLength] === nextText[nextText.length - 1 - suffixLength]
+  ) {
+    suffixLength += 1;
+  }
+
+  const oldEditEnd = oldText.length - suffixLength;
+  const nextEditEnd = nextText.length - suffixLength;
+
+  if (oldOffset <= prefixLength) {
+    return oldOffset;
+  }
+
+  if (oldOffset >= oldEditEnd) {
+    return nextEditEnd + (oldOffset - oldEditEnd);
+  }
+
+  const oldEditedLength = Math.max(oldEditEnd - prefixLength, 1);
+  const nextEditedLength = Math.max(nextEditEnd - prefixLength, 0);
+  const relativeProgress = (oldOffset - prefixLength) / oldEditedLength;
+  return prefixLength + Math.round(relativeProgress * nextEditedLength);
+}
+
+function snapTargetsToSentenceBoundaries(targets: number[], cutPoints: number[]) {
+  if (!targets.length || !cutPoints.length) {
+    return [];
+  }
+
+  const snapped: number[] = [];
+  const preserveBoundaryCount = cutPoints.length >= targets.length;
+  let minimumIndex = 0;
+
+  targets.forEach((target, targetIndex) => {
+    const maximumIndex = preserveBoundaryCount
+      ? cutPoints.length - (targets.length - targetIndex)
+      : cutPoints.length - 1;
+
+    if (minimumIndex > maximumIndex) {
+      return;
+    }
+
+    let bestIndex = minimumIndex;
+    let bestDistance = Number.POSITIVE_INFINITY;
+
+    for (let index = minimumIndex; index <= maximumIndex; index += 1) {
+      const distance = Math.abs(cutPoints[index] - target);
+
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    }
+
+    snapped.push(cutPoints[bestIndex]);
+    minimumIndex = bestIndex + 1;
   });
 
-  return groups.filter((group) => group.text.length > 0);
+  return snapped;
 }
 
-function chooseBeatCount(originalCount: number, sentenceCount: number, textLength: number) {
-  if (sentenceCount <= 1) {
-    return textLength > 160 && originalCount > 1 ? originalCount : 1;
+function trimSegment(text: string, start: number, end: number) {
+  let contentStart = start;
+  let contentEnd = end;
+
+  while (contentStart < contentEnd && /\s/.test(text[contentStart] ?? "")) {
+    contentStart += 1;
   }
 
-  if (originalCount <= 1) {
-    return sentenceCount;
+  while (contentEnd > contentStart && /\s/.test(text[contentEnd - 1] ?? "")) {
+    contentEnd -= 1;
   }
 
-  if (sentenceCount < originalCount && textLength > originalCount * 34) {
-    return originalCount;
+  return {
+    leadingBreak: /\n/.test(text.slice(start, contentStart)),
+    text: text.slice(contentStart, contentEnd),
+  };
+}
+
+function paragraphToSentenceGroups(text: string, point: Point) {
+  const normalizedText = text.replace(/\r/g, "").trim();
+
+  if (!normalizedText) {
+    return [{ leadingBreak: false, text: "" }];
   }
 
-  if (sentenceCount > originalCount && textLength < originalCount * 90) {
-    return originalCount;
+  const previousParagraph = pointToParagraph(point);
+  const previousText = previousParagraph.text.replace(/\r/g, "");
+  const previousBoundaries = previousParagraph.ranges.slice(0, -1).map((range) => range.contentEnd);
+  const cutPoints = findSentenceSpans(normalizedText)
+    .map((span) => span.end)
+    .filter((offset) => offset > 0 && offset < normalizedText.length);
+
+  if (!cutPoints.length) {
+    return [{ leadingBreak: false, text: normalizedText }];
   }
 
-  return sentenceCount;
+  const targetOffsets = previousBoundaries.map((offset) =>
+    mapOffsetThroughEdit(previousText, normalizedText, offset),
+  );
+  const boundaries = snapTargetsToSentenceBoundaries(targetOffsets, cutPoints);
+  const groups: SentenceGroup[] = [];
+  let segmentStart = 0;
+
+  [...boundaries, normalizedText.length].forEach((segmentEnd) => {
+    const group = trimSegment(normalizedText, segmentStart, segmentEnd);
+
+    if (group.text) {
+      groups.push(group);
+    }
+
+    segmentStart = segmentEnd;
+  });
+
+  return groups.length > 0 ? groups : [{ leadingBreak: false, text: normalizedText }];
 }
 
 const TERMINAL_PUNCTUATION_BLOCK = /(?:\.\.\.|…|[.!?]+)(?:["'”’)\]]*)$/;
@@ -253,12 +392,7 @@ function resolveReplacementOverlap(text: string, end: number, replacement: strin
 
 export function resegmentPoint(point: Point, paragraphText: string): Point {
   const normalizedText = paragraphText.replace(/\r/g, "").trim();
-  const originalCount = Math.max(point.beats.length, 1);
-  const rawGroups = paragraphToSentenceGroups(normalizedText);
-  const groups =
-    rawGroups.length > 0
-      ? rebalanceGroups(rawGroups, chooseBeatCount(originalCount, rawGroups.length, normalizedText.length))
-      : [{ leadingBreak: false, text: "" }];
+  const groups = paragraphToSentenceGroups(normalizedText, point);
 
   const beats = groups.map((group, index) => {
     const previousBeat = point.beats[index];
