@@ -469,6 +469,7 @@ export function PolishPointEditor({
       updateCaretBeatRects(activeEditor, clampedSelection.beat);
 
       if (clampedSelection.start !== start || clampedSelection.end !== end) {
+        onSelectionChange(null);
         activeEditor.commands.setTextSelection({
           from: getDocPosForTextOffset(activeEditor, clampedSelection.start),
           to: getDocPosForTextOffset(activeEditor, clampedSelection.end),
