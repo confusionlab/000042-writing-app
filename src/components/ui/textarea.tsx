@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export const Textarea = React.forwardRef<
   HTMLTextAreaElement,
   React.TextareaHTMLAttributes<HTMLTextAreaElement> & { autosize?: boolean }
->(({ autosize = false, className, onInput, rows, value, ...props }, ref) => {
+>(({ autosize = false, className, onInput, rows, style, value, ...props }, ref) => {
   const innerRef = React.useRef<HTMLTextAreaElement | null>(null);
 
   const syncHeight = React.useCallback(() => {
@@ -19,7 +19,7 @@ export const Textarea = React.forwardRef<
 
   React.useEffect(() => {
     syncHeight();
-  }, [syncHeight, value]);
+  }, [className, rows, style, syncHeight, value]);
 
   return (
     <textarea
@@ -46,6 +46,7 @@ export const Textarea = React.forwardRef<
         onInput?.(event);
       }}
       rows={autosize ? (rows ?? 1) : rows}
+      style={style}
       value={value}
       {...props}
     />

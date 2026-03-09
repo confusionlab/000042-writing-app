@@ -413,6 +413,7 @@ function BlockLabelField({
         autosize
         baseClassName={cn(
           "min-h-0 font-semibold placeholder:font-semibold",
+          mode === "outline" ? "py-0" : undefined,
           mode === "write" ? "px-0" : undefined,
         )}
         baseStyle={{
@@ -442,6 +443,7 @@ function BlockLabelField({
 function HighlightedPointLabelField({
   autoFocus,
   className,
+  mode,
   onBlur,
   onChange,
   onFocus,
@@ -453,12 +455,13 @@ function HighlightedPointLabelField({
   value,
   ...props
 }: {
+  mode: EditorMode;
   navigationId: string;
 } & Omit<ComponentProps<typeof Textarea>, "multiline">) {
   const pointLabelRef = useRef<HTMLElement | null>(null);
   const mergedStyle = {
     backgroundColor: "rgba(252, 211, 77, 0.7)",
-    fontSize: "2.25rem",
+    fontSize: mode === "outline" ? "var(--beat-label-size)" : "2.25rem",
     lineHeight: "var(--beat-label-line-height)",
     ...style,
   };
@@ -487,6 +490,7 @@ function HighlightedPointLabelField({
       ref={pointLabelRef}
       className={cn(
         "editable-singleline-field inline px-1 font-semibold text-ink outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
+        mode === "outline" ? "py-0" : undefined,
         className,
       )}
       contentEditable
@@ -519,11 +523,11 @@ function HighlightedPointLabelField({
 }
 
 function PointLabelField({
-  mode: _mode,
+  mode,
   navigationId,
   ...props
 }: { mode: EditorMode; navigationId: string } & ComponentProps<typeof Textarea>) {
-  return <HighlightedPointLabelField navigationId={navigationId} {...props} />;
+  return <HighlightedPointLabelField mode={mode} navigationId={navigationId} {...props} />;
 }
 
 function SectionLabelField({
@@ -539,10 +543,21 @@ function SectionLabelField({
       mode={mode}
       navigationId={navigationId}
       navigationRole="section"
-      className={cn("section-label-field px-0", className)}
+      className={cn(mode === "outline" ? "px-0" : "section-label-field px-0", className)}
       omitBaseFontSize
       onKeyDown={onKeyDown}
-      style={style}
+      style={
+        mode === "outline"
+          ? {
+              fontSize: "var(--beat-label-size)",
+              lineHeight: "var(--beat-label-line-height)",
+              minHeight: "0",
+              paddingTop: "0",
+              paddingBottom: "0",
+              ...style,
+            }
+          : style
+      }
       {...props}
     />
   );
@@ -1838,7 +1853,7 @@ export function WorkspaceShell({
             <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
               {({ attributes, listeners }) => (
                 <section>
-                  <div aria-hidden="true" className="py-8">
+                  <div aria-hidden="true" className={cn(mode === "outline" ? "py-2" : "py-8")}>
                     <div className="border-t border-line" />
                   </div>
                   <div className="section-label-row relative">
@@ -1877,7 +1892,7 @@ export function WorkspaceShell({
                     />
                   </div>
 
-                  <div className="pt-6">
+                  <div className={cn(mode === "outline" ? "pt-0" : "pt-6")}>
                     {section.points.length === 0 ? (
                       <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
                         <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No points</div>
@@ -1913,13 +1928,13 @@ export function WorkspaceShell({
                           key={point.id}
                           className={cn(
                             "point-block bg-paper",
-                            mode === "write" ? "py-0" : "px-4 py-0",
+                            mode === "outline" ? "pl-6 py-0" : mode === "write" ? "py-0" : "px-4 py-0",
                           )}
                           id={point.id}
                         >
                           {({ attributes: pointAttributes, listeners: pointListeners }) => (
                             <>
-                              <div className="point-label-row relative pt-4">
+                              <div className={cn("point-label-row relative", mode === "outline" ? "pt-0" : "pt-4")}>
                                 <BlockControls
                                   addLabel="Add point"
                                   containerRef={
@@ -1945,27 +1960,42 @@ export function WorkspaceShell({
                                   }
                                   scopeClass="point-controls"
                                 />
-                                <PointLabelField
-                                  mode={mode}
-                                  navigationId={point.id}
-                                  onKeyDown={(event) => {
-                                    handleStructuredEditorEnter(event);
-                                    handleStructuredEditorTab(event);
-                                  }}
-                                  onChange={(event) =>
-                                    updatePointLabel(
-                                      selectedDocument.id,
-                                      section.id,
-                                      point.id,
-                                      event.target.value,
-                                    )
-                                  }
-                                  placeholder={defaultPointLabel(pointIndex)}
-                                  value={point.label ?? ""}
-                                />
+                                <div
+                                  className={cn(
+                                    mode === "outline" ? "flex items-start gap-3 leading-[var(--beat-label-line-height)]" : undefined,
+                                  )}
+                                >
+                                  {mode === "outline" ? (
+                                    <span
+                                      aria-hidden="true"
+                                      className="pt-[0.2em] font-serif leading-none text-muted"
+                                      style={{ fontSize: "var(--beat-label-size)" }}
+                                    >
+                                      •
+                                    </span>
+                                  ) : null}
+                                  <PointLabelField
+                                    mode={mode}
+                                    navigationId={point.id}
+                                    onKeyDown={(event) => {
+                                      handleStructuredEditorEnter(event);
+                                      handleStructuredEditorTab(event);
+                                    }}
+                                    onChange={(event) =>
+                                      updatePointLabel(
+                                        selectedDocument.id,
+                                        section.id,
+                                        point.id,
+                                        event.target.value,
+                                      )
+                                    }
+                                    placeholder={defaultPointLabel(pointIndex)}
+                                    value={point.label ?? ""}
+                                  />
+                                </div>
                               </div>
 
-                              <div className="pt-4">
+                              <div className={cn(mode === "outline" ? "pt-0" : "pt-4")}>
                                 {point.beats.length === 0 ? (
                                   <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
                                     <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No beats</div>
@@ -2019,18 +2049,29 @@ export function WorkspaceShell({
                                       key={beat.id}
                                       className={cn(
                                         "beat-block bg-paper",
-                                        mode === "write" ? "py-0" : "px-3 py-0",
+                                        mode === "outline" ? "pl-6 py-0" : mode === "write" ? "py-0" : "px-3 py-0",
                                       )}
                                       id={beat.id}
                                     >
                                       {({ attributes: beatAttributes, listeners: beatListeners }) => (
                                         <div
                                           className={cn(
-                                            "beat-shell relative py-3",
-                                            mode === "write" ? "space-y-0" : "space-y-3",
+                                            "beat-shell relative",
+                                            mode === "outline"
+                                              ? "py-0 space-y-0"
+                                              : mode === "write"
+                                                ? "py-3 space-y-0"
+                                                : "py-3 space-y-3",
                                           )}
                                         >
-                                          <div className="beat-label-row relative">
+                                          <div
+                                            className={cn(
+                                              "beat-label-row relative",
+                                              mode === "outline"
+                                                ? "flex items-start gap-3 leading-[var(--beat-label-line-height)]"
+                                                : undefined,
+                                            )}
+                                          >
                                             <BlockControls
                                               addLabel="Add beat"
                                               containerRef={
@@ -2086,6 +2127,15 @@ export function WorkspaceShell({
                                               }
                                               scopeClass="beat-controls"
                                             />
+                                            {mode === "outline" ? (
+                                              <span
+                                                aria-hidden="true"
+                                                className="pt-[0.2em] font-serif leading-none text-muted"
+                                                style={{ fontSize: "var(--beat-label-size)" }}
+                                              >
+                                                •
+                                              </span>
+                                            ) : null}
                                             <BlockLabelField
                                               className="h-auto min-h-0 p-0"
                                               mode={mode}
