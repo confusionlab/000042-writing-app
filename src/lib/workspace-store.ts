@@ -128,7 +128,7 @@ function collectFolderTreeIds(folders: Folder[], folderId: string) {
 
 type WorkspaceStore = WorkspaceSnapshot & {
   acceptSuggestion: (suggestionId: string) => void;
-  addBeat: (documentId: string, sectionId: string, pointId: string) => void;
+  addBeat: (documentId: string, sectionId: string, pointId: string) => string | null;
   insertBeatAfter: (
     documentId: string,
     sectionId: string,
@@ -143,8 +143,8 @@ type WorkspaceStore = WorkspaceSnapshot & {
     pointId: string,
     beatId: string,
   ) => boolean;
-  addPoint: (documentId: string, sectionId: string) => void;
-  addSection: (documentId: string) => void;
+  addPoint: (documentId: string, sectionId: string) => string | null;
+  addSection: (documentId: string) => string | null;
   createDocument: (folderId: string, preset?: Partial<WritingDocument>) => string;
   createFolder: (name: string, options?: { description?: string; parentId?: string }) => string;
   deleteDocument: (documentId: string) => void;
@@ -241,7 +241,9 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             );
           }),
         ),
-      addBeat: (documentId, sectionId, pointId) =>
+      addBeat: (documentId, sectionId, pointId) => {
+        let nextBeatId: string | null = null;
+
         set(
           produce((state: WorkspaceStore) => {
             const document = findDocument(state, documentId);
@@ -251,10 +253,15 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
               return;
             }
 
-            point.beats.push(createEmptyBeat());
+            const nextBeat = createEmptyBeat();
+            point.beats.push(nextBeat);
+            nextBeatId = nextBeat.id;
             touchDocument(document);
           }),
-        ),
+        );
+
+        return nextBeatId;
+      },
       insertBeatAfter: (documentId, sectionId, pointId, beatId) => {
         let nextBeatId: string | null = null;
 
@@ -364,7 +371,9 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
         return removed;
       },
-      addPoint: (documentId, sectionId) =>
+      addPoint: (documentId, sectionId) => {
+        let nextPointId: string | null = null;
+
         set(
           produce((state: WorkspaceStore) => {
             const document = findDocument(state, documentId);
@@ -374,11 +383,18 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
               return;
             }
 
-            section.points.push(createEmptyPoint());
+            const nextPoint = createEmptyPoint();
+            section.points.push(nextPoint);
+            nextPointId = nextPoint.id;
             touchDocument(document);
           }),
-        ),
-      addSection: (documentId) =>
+        );
+
+        return nextPointId;
+      },
+      addSection: (documentId) => {
+        let nextSectionId: string | null = null;
+
         set(
           produce((state: WorkspaceStore) => {
             const document = findDocument(state, documentId);
@@ -387,10 +403,15 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
               return;
             }
 
-            document.sections.push(createEmptySection());
+            const nextSection = createEmptySection();
+            document.sections.push(nextSection);
+            nextSectionId = nextSection.id;
             touchDocument(document);
           }),
-        ),
+        );
+
+        return nextSectionId;
+      },
       createDocument: (folderId, preset) => {
         const document = createDocument(folderId, preset);
 

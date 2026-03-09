@@ -163,6 +163,24 @@ function findEditorBlockById(container: HTMLElement, blockId: string, role: Edit
   );
 }
 
+function isBlockVisibleInScrollArea(scrollArea: HTMLElement, element: HTMLElement) {
+  const scrollAreaRect = scrollArea.getBoundingClientRect();
+  const elementRect = element.getBoundingClientRect();
+
+  return elementRect.top >= scrollAreaRect.top && elementRect.bottom <= scrollAreaRect.bottom;
+}
+
+function scrollBlockIntoViewIfNeeded(scrollArea: HTMLElement, element: HTMLElement) {
+  if (isBlockVisibleInScrollArea(scrollArea, element)) {
+    return;
+  }
+
+  element.scrollIntoView({
+    block: "nearest",
+    inline: "nearest",
+  });
+}
+
 function blockMenuKey(menu: BlockMenuState) {
   if (menu.kind === "section") {
     return `section:${menu.sectionId}`;
@@ -728,6 +746,7 @@ export function WorkspaceShell({
   const [isNavigating, startNavigation] = useTransition();
   const blockMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const editorScrollAreaRef = useRef<HTMLDivElement | null>(null);
   const editorCanvasRef = useRef<HTMLDivElement | null>(null);
   const selectionComposerRef = useRef<HTMLDivElement | null>(null);
   const commentPopoverRef = useRef<HTMLDivElement | null>(null);
@@ -928,6 +947,10 @@ export function WorkspaceShell({
 
     if (!target) {
       return;
+    }
+
+    if (editorScrollAreaRef.current) {
+      scrollBlockIntoViewIfNeeded(editorScrollAreaRef.current, target);
     }
 
     focusEditorBlock(target);
@@ -1366,6 +1389,45 @@ export function WorkspaceShell({
     setOpenBlockMenu(null);
   };
 
+  const handleAddSection = () => {
+    const nextSectionId = addSection(selectedDocument.id);
+
+    if (!nextSectionId) {
+      return;
+    }
+
+    setPendingEditorFocus({
+      blockId: nextSectionId,
+      role: "section",
+    });
+  };
+
+  const handleAddPoint = (sectionId: string) => {
+    const nextPointId = addPoint(selectedDocument.id, sectionId);
+
+    if (!nextPointId) {
+      return;
+    }
+
+    setPendingEditorFocus({
+      blockId: nextPointId,
+      role: "point",
+    });
+  };
+
+  const handleAddBeat = (sectionId: string, pointId: string) => {
+    const nextBeatId = addBeat(selectedDocument.id, sectionId, pointId);
+
+    if (!nextBeatId) {
+      return;
+    }
+
+    setPendingEditorFocus({
+      blockId: nextBeatId,
+      role: "beat",
+    });
+  };
+
   const findStructuredEditorFocusAfterRemoval = (
     currentTarget: HTMLElement,
     excludedBlockId: string,
@@ -1661,7 +1723,7 @@ export function WorkspaceShell({
         <div className="border border-dashed border-line bg-paper-2 px-5 py-6">
           <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No sections</div>
           <div className="mt-3 flex justify-start">
-            <Button onClick={() => addSection(selectedDocument.id)} type="button" variant="soft">
+            <Button onClick={handleAddSection} type="button" variant="soft">
               Add section
             </Button>
           </div>
@@ -1700,7 +1762,7 @@ export function WorkspaceShell({
                       menuOpen={
                         openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
                       }
-                      onAdd={() => addSection(selectedDocument.id)}
+                      onAdd={handleAddSection}
                       onMenuToggle={() => toggleBlockMenu({ kind: "section", sectionId: section.id })}
                       scopeClass="section-controls"
                     />
@@ -1723,7 +1785,7 @@ export function WorkspaceShell({
                     <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
                       <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No points</div>
                       <div className="mt-3">
-                        <Button onClick={() => addPoint(selectedDocument.id, section.id)} type="button" variant="soft">
+                        <Button onClick={() => handleAddPoint(section.id)} type="button" variant="soft">
                           Add point
                         </Button>
                       </div>
@@ -1780,7 +1842,7 @@ export function WorkspaceShell({
                                   menuOpen={
                                     openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
                                   }
-                                  onAdd={() => addPoint(selectedDocument.id, section.id)}
+                                  onAdd={() => handleAddPoint(section.id)}
                                   onMenuToggle={() =>
                                     toggleBlockMenu({ kind: "point", pointId: point.id, sectionId: section.id })
                                   }
@@ -1811,7 +1873,7 @@ export function WorkspaceShell({
                                   <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No beats</div>
                                   <div className="mt-3">
                                     <Button
-                                      onClick={() => addBeat(selectedDocument.id, section.id, point.id)}
+                                      onClick={() => handleAddBeat(section.id, point.id)}
                                       type="button"
                                       variant="soft"
                                     >
@@ -1915,9 +1977,7 @@ export function WorkspaceShell({
                                               menuOpen={
                                                 openBlockMenu?.kind === "beat" && openBlockMenu.beatId === beat.id
                                               }
-                                              onAdd={() =>
-                                                addBeat(selectedDocument.id, section.id, point.id)
-                                              }
+                                              onAdd={() => handleAddBeat(section.id, point.id)}
                                               onMenuToggle={() =>
                                                 toggleBlockMenu({
                                                   beatId: beat.id,
@@ -2085,7 +2145,10 @@ export function WorkspaceShell({
 
       <div className="flex min-h-0 flex-1 flex-col pt-[76px]">
         <section className="flex flex-1 flex-col min-h-0">
-          <div className="editorial-grid min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin">
+          <div
+            ref={editorScrollAreaRef}
+            className="editorial-grid min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin"
+          >
             <div className="mx-auto max-w-[720px] space-y-8 pb-64">
               <DocumentMetaPanel
                 documentId={selectedDocument.id}
