@@ -116,6 +116,12 @@ function collectFolderTreeIds(folders: Folder[], folderId: string) {
 type WorkspaceStore = WorkspaceSnapshot & {
   acceptSuggestion: (suggestionId: string) => void;
   addBeat: (documentId: string, sectionId: string, pointId: string) => void;
+  insertBeatAfter: (
+    documentId: string,
+    sectionId: string,
+    pointId: string,
+    beatId: string,
+  ) => string | null;
   addPoint: (documentId: string, sectionId: string) => void;
   addSection: (documentId: string) => void;
   createDocument: (folderId: string, preset?: Partial<WritingDocument>) => string;
@@ -228,6 +234,33 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             touchDocument(document);
           }),
         ),
+      insertBeatAfter: (documentId, sectionId, pointId, beatId) => {
+        let nextBeatId: string | null = null;
+
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const point = document ? findPoint(document, sectionId, pointId) : undefined;
+
+            if (!document || document.trashedAt || !point) {
+              return;
+            }
+
+            const currentBeatIndex = point.beats.findIndex((beat) => beat.id === beatId);
+
+            if (currentBeatIndex < 0) {
+              return;
+            }
+
+            const nextBeat = createEmptyBeat();
+            point.beats.splice(currentBeatIndex + 1, 0, nextBeat);
+            nextBeatId = nextBeat.id;
+            touchDocument(document);
+          }),
+        );
+
+        return nextBeatId;
+      },
       addPoint: (documentId, sectionId) =>
         set(
           produce((state: WorkspaceStore) => {

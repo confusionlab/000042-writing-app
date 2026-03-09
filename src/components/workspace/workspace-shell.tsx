@@ -3,6 +3,7 @@
 import {
   type ComponentProps,
   type FocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   useDeferredValue,
   useEffect,
   useMemo,
@@ -82,6 +83,11 @@ type ActiveSelection = {
   text: string;
 };
 
+type PendingEditorFocus = {
+  blockId: string;
+  role: EditorBlockRole;
+};
+
 type ActiveCommentOverlay = {
   commentId: string;
   overlayLeft: number;
@@ -108,6 +114,45 @@ type SortableBlockProps = {
   className?: string;
   id: string;
 };
+
+const EDITOR_BLOCK_SELECTOR = "[data-editor-block]";
+type EditorBlockRole = "section" | "point" | "beat" | "beat-body";
+
+function isVisibleEditorBlock(element: HTMLElement) {
+  return element.getClientRects().length > 0;
+}
+
+function focusEditorBlock(element: HTMLElement) {
+  element.focus();
+
+  if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
+    const position = element.value.length;
+    element.setSelectionRange(position, position);
+    return;
+  }
+
+  if (!element.isContentEditable) {
+    return;
+  }
+
+  const selection = window.getSelection();
+
+  if (!selection) {
+    return;
+  }
+
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function findEditorBlockById(container: HTMLElement, blockId: string, role: EditorBlockRole) {
+  return Array.from(container.querySelectorAll<HTMLElement>(EDITOR_BLOCK_SELECTOR)).find(
+    (element) => element.dataset.editorBlock === role && element.dataset.editorId === blockId,
+  );
+}
 
 function SortableBlock({ children, className, id }: SortableBlockProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -248,11 +293,18 @@ function BlockFieldWrapper({
 function BlockLabelField({
   mode,
   className,
+  navigationId,
+  navigationRole,
   onKeyDown,
   style,
   wrapperClassName,
   ...props
-}: { mode: EditorMode; wrapperClassName?: string } & ComponentProps<typeof Textarea>) {
+}: {
+  mode: EditorMode;
+  navigationId: string;
+  navigationRole: string;
+  wrapperClassName?: string;
+} & ComponentProps<typeof Textarea>) {
   return (
     <BlockFieldWrapper className={wrapperClassName}>
       <EditableField
@@ -268,6 +320,8 @@ function BlockLabelField({
         }}
         className={className}
         multiline
+        navigationId={navigationId}
+        navigationRole={navigationRole}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
@@ -286,13 +340,18 @@ function BlockLabelField({
 function PointLabelField({
   mode,
   className,
+  navigationId,
+  onKeyDown,
   style,
   ...props
-}: { mode: EditorMode } & ComponentProps<typeof Textarea>) {
+}: { mode: EditorMode; navigationId: string } & ComponentProps<typeof Textarea>) {
   return (
     <BlockLabelField
       mode={mode}
+      navigationId={navigationId}
+      navigationRole="point"
       className={className}
+      onKeyDown={onKeyDown}
       wrapperClassName="mb-4"
       style={{
         fontSize: "2.25rem",
@@ -307,13 +366,18 @@ function PointLabelField({
 function SectionLabelField({
   mode,
   className,
+  navigationId,
+  onKeyDown,
   style,
   ...props
-}: { mode: EditorMode } & ComponentProps<typeof Textarea>) {
+}: { mode: EditorMode; navigationId: string } & ComponentProps<typeof Textarea>) {
   return (
     <BlockLabelField
       mode={mode}
+      navigationId={navigationId}
+      navigationRole="section"
       className={className}
+      onKeyDown={onKeyDown}
       wrapperClassName="mb-6"
       style={{
         fontSize: "clamp(2.75rem, 5vw, 4rem)",
@@ -328,10 +392,11 @@ function SectionLabelField({
 function BeatBodyField({
   mode,
   className,
+  navigationId,
   style,
   wrapperClassName,
   ...props
-}: { mode: EditorMode; wrapperClassName?: string } & ComponentProps<typeof Textarea>) {
+}: { mode: EditorMode; navigationId: string; wrapperClassName?: string } & ComponentProps<typeof Textarea>) {
   return (
     <BlockFieldWrapper className={wrapperClassName}>
       <EditableField
@@ -346,6 +411,8 @@ function BeatBodyField({
           lineHeight: "var(--beat-label-line-height)",
         }}
         className={className}
+        navigationId={navigationId}
+        navigationRole="beat-body"
         style={style}
         {...props}
       />
@@ -580,9 +647,11 @@ export function WorkspaceShell({
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<string | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [pendingEditorFocus, setPendingEditorFocus] = useState<PendingEditorFocus | null>(null);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [isNavigating, startNavigation] = useTransition();
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const editorCanvasRef = useRef<HTMLDivElement | null>(null);
   const selectionComposerRef = useRef<HTMLDivElement | null>(null);
   const commentPopoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -598,6 +667,7 @@ export function WorkspaceShell({
   const addSection = useWorkspaceStore((state) => state.addSection);
   const addPoint = useWorkspaceStore((state) => state.addPoint);
   const addBeat = useWorkspaceStore((state) => state.addBeat);
+  const insertBeatAfter = useWorkspaceStore((state) => state.insertBeatAfter);
   const reorderSections = useWorkspaceStore((state) => state.reorderSections);
   const reorderPoints = useWorkspaceStore((state) => state.reorderPoints);
   const reorderBeats = useWorkspaceStore((state) => state.reorderBeats);
@@ -738,6 +808,25 @@ export function WorkspaceShell({
       window.removeEventListener("pointerdown", handlePointerDown);
     };
   }, [selection]);
+
+  useEffect(() => {
+    if (!pendingEditorFocus || !editorCanvasRef.current) {
+      return;
+    }
+
+    const target = findEditorBlockById(
+      editorCanvasRef.current,
+      pendingEditorFocus.blockId,
+      pendingEditorFocus.role,
+    );
+
+    if (!target) {
+      return;
+    }
+
+    focusEditorBlock(target);
+    setPendingEditorFocus(null);
+  }, [pendingEditorFocus, selectedDocument]);
 
   useEffect(() => {
     if (!activeCommentOverlay) {
@@ -1124,6 +1213,75 @@ export function WorkspaceShell({
     }
   };
 
+  const moveStructuredEditorFocus = (currentTarget: HTMLElement, direction: -1 | 1) => {
+    const editorCanvas = editorCanvasRef.current;
+
+    if (!editorCanvas) {
+      return false;
+    }
+
+    const blocks = Array.from(editorCanvas.querySelectorAll<HTMLElement>(EDITOR_BLOCK_SELECTOR)).filter(
+      isVisibleEditorBlock,
+    );
+    const currentIndex = blocks.indexOf(currentTarget);
+
+    if (currentIndex < 0) {
+      return false;
+    }
+
+    const nextBlock = blocks[currentIndex + direction];
+
+    if (!nextBlock) {
+      return false;
+    }
+
+    focusEditorBlock(nextBlock);
+    return true;
+  };
+
+  const handleStructuredEditorTab = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    if (moveStructuredEditorFocus(event.currentTarget, event.shiftKey ? -1 : 1)) {
+      event.preventDefault();
+    }
+  };
+
+  const handleStructuredEditorEnter = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Enter" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+
+    if (moveStructuredEditorFocus(event.currentTarget, 1)) {
+      event.preventDefault();
+    }
+  };
+
+  const handleBeatBodyEnter = (
+    event: ReactKeyboardEvent<HTMLTextAreaElement>,
+    sectionId: string,
+    pointId: string,
+    beatId: string,
+  ) => {
+    if (event.key !== "Enter" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+
+    event.preventDefault();
+    const nextBeatId = insertBeatAfter(selectedDocument.id, sectionId, pointId, beatId);
+
+    if (!nextBeatId) {
+      return;
+    }
+
+    setPendingEditorFocus({
+      blockId: nextBeatId,
+      role: "beat",
+    });
+  };
+
   const renderEditorCanvas = () => {
     if (mode === "polish") {
       return (
@@ -1133,6 +1291,7 @@ export function WorkspaceShell({
               <div>
                 <SectionLabelField
                   mode={mode}
+                  navigationId={section.id}
                   onChange={(event) =>
                     updateSectionTitle(selectedDocument.id, section.id, event.target.value)
                   }
@@ -1332,6 +1491,11 @@ export function WorkspaceShell({
                     />
                     <SectionLabelField
                       mode={mode}
+                      navigationId={section.id}
+                      onKeyDown={(event) => {
+                        handleStructuredEditorEnter(event);
+                        handleStructuredEditorTab(event);
+                      }}
                       onChange={(event) =>
                         updateSectionTitle(selectedDocument.id, section.id, event.target.value)
                       }
@@ -1383,6 +1547,11 @@ export function WorkspaceShell({
                                 />
                                 <PointLabelField
                                   mode={mode}
+                                  navigationId={point.id}
+                                  onKeyDown={(event) => {
+                                    handleStructuredEditorEnter(event);
+                                    handleStructuredEditorTab(event);
+                                  }}
                                   onChange={(event) =>
                                     updatePointLabel(
                                       selectedDocument.id,
@@ -1457,6 +1626,12 @@ export function WorkspaceShell({
                                             <BlockLabelField
                                               className="h-auto min-h-0 p-0"
                                               mode={mode}
+                                              navigationId={beat.id}
+                                              navigationRole="beat"
+                                              onKeyDown={(event) => {
+                                                handleStructuredEditorEnter(event);
+                                                handleStructuredEditorTab(event);
+                                              }}
                                               onChange={(event) =>
                                                 updateBeat(
                                                   selectedDocument.id,
@@ -1479,6 +1654,11 @@ export function WorkspaceShell({
                                               <BeatBodyField
                                                 autosize
                                                 mode={mode}
+                                                navigationId={beat.id}
+                                                onKeyDown={(event) => {
+                                                  handleBeatBodyEnter(event, section.id, point.id, beat.id);
+                                                  handleStructuredEditorTab(event);
+                                                }}
                                                 onBlur={(event) => {
                                                   const nextContent = ensureClosingPunctuation(
                                                     event.currentTarget.value,
@@ -1641,7 +1821,7 @@ export function WorkspaceShell({
                 </div>
               ) : null}
 
-              {renderEditorCanvas()}
+              <div ref={editorCanvasRef}>{renderEditorCanvas()}</div>
             </div>
           </div>
         </section>

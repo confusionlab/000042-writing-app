@@ -7,6 +7,8 @@ type EditableFieldBaseProps = {
   baseClassName?: string;
   baseStyle?: React.CSSProperties;
   className?: string;
+  navigationId?: string;
+  navigationRole?: string;
   style?: React.CSSProperties;
 };
 
@@ -38,6 +40,8 @@ function SingleLineEditableField({
   baseClassName,
   baseStyle,
   className,
+  navigationId,
+  navigationRole,
   onBlur,
   onChange,
   onFocus,
@@ -74,6 +78,8 @@ function SingleLineEditableField({
       ref={singleLineRef}
       className={cn("editable-singleline-field w-full outline-none", mergedClassName)}
       contentEditable
+      data-editor-id={navigationId}
+      data-editor-block={navigationRole}
       data-placeholder={placeholder}
       onBlur={onBlur}
       onFocus={onFocus}
@@ -94,7 +100,7 @@ function SingleLineEditableField({
 }
 
 export function EditableField(props: SingleLineEditableFieldProps | MultiLineEditableFieldProps) {
-  const { baseClassName, baseStyle, className, style } = props;
+  const { baseClassName, baseStyle, className, navigationId, navigationRole, style } = props;
   const mergedClassName = cn(baseClassName, className);
   const mergedStyle = { ...baseStyle, ...style };
 
@@ -105,6 +111,8 @@ export function EditableField(props: SingleLineEditableFieldProps | MultiLineEdi
     delete textareaProps.baseClassName;
     delete textareaProps.baseStyle;
     delete textareaProps.className;
+    delete textareaProps.navigationId;
+    delete textareaProps.navigationRole;
     delete textareaProps.style;
     delete textareaProps.multiline;
 
@@ -112,6 +120,8 @@ export function EditableField(props: SingleLineEditableFieldProps | MultiLineEdi
       <Textarea
         {...(textareaProps as React.ComponentProps<typeof Textarea>)}
         className={mergedClassName}
+        data-editor-id={navigationId}
+        data-editor-block={navigationRole}
         style={mergedStyle}
       />
     );
