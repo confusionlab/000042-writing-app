@@ -28,6 +28,7 @@ export const folderValidator = v.object({
   id: v.string(),
   name: v.string(),
   parentId: v.optional(v.string()),
+  trashedAt: v.optional(v.string()),
   updatedAt: v.string(),
 });
 
@@ -39,6 +40,7 @@ export const documentValidator = v.object({
   thesis: v.string(),
   title: v.string(),
   tone: v.array(v.string()),
+  trashedAt: v.optional(v.string()),
   updatedAt: v.string(),
 });
 
@@ -91,5 +93,5 @@ export const workspaceSnapshotValidator = v.object({
   folders: v.array(folderValidator),
   settings: revisionSettingsValidator,
   suggestions: v.array(suggestionValidator),
-  version: v.literal(2),
+  version: v.literal(3),
 });

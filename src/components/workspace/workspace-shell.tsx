@@ -447,9 +447,14 @@ export function WorkspaceShell({
   const saveSuggestions = useWorkspaceStore((state) => state.saveSuggestions);
   const acceptSuggestion = useWorkspaceStore((state) => state.acceptSuggestion);
 
+  const activeDocuments = useMemo(
+    () => documents.filter((document) => !document.trashedAt),
+    [documents],
+  );
+
   const selectedDocument =
-    documents.find((document) => document.id === activeDocumentId) ??
-    documents[0] ??
+    activeDocuments.find((document) => document.id === activeDocumentId) ??
+    activeDocuments[0] ??
     null;
   const selectedFolderId = selectedDocument?.folderId ?? null;
 

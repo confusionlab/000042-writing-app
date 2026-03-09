@@ -3,7 +3,9 @@ import { z } from "zod";
 import { createId, slugify } from "@/lib/utils";
 
 export const WORKSPACE_ROOT_NAME = "Workspace";
-export const WORKSPACE_SNAPSHOT_VERSION = 2 as const;
+export const WORKSPACE_SNAPSHOT_VERSION = 3 as const;
+export const TRASH_RETENTION_DAYS = 30 as const;
+const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 export const DEFAULT_DOCUMENT_TITLE = "Untitled draft";
 
 export const editorModeSchema = z.enum(["outline", "write", "polish"]);
@@ -44,6 +46,7 @@ export const documentSchema = z.object({
   thesis: z.string().max(280).default(""),
   title: z.string().trim().min(1).max(140),
   tone: z.array(z.string().trim().min(1).max(48)).default([]),
+  trashedAt: z.string().optional(),
   updatedAt: z.string(),
 });
 export type WritingDocument = z.infer<typeof documentSchema>;
@@ -55,6 +58,7 @@ export const folderSchema = z.object({
   id: z.string(),
   name: z.string().trim().min(1).max(80),
   parentId: z.string().optional(),
+  trashedAt: z.string().optional(),
   updatedAt: z.string(),
 });
 export type Folder = z.infer<typeof folderSchema>;
@@ -190,6 +194,45 @@ export function createDocument(
   });
 }
 
+function isExpiredTrashTimestamp(timestamp: string | undefined) {
+  if (!timestamp) {
+    return false;
+  }
+
+  const parsed = new Date(timestamp).getTime();
+
+  if (Number.isNaN(parsed)) {
+    return false;
+  }
+
+  return parsed + TRASH_RETENTION_MS <= Date.now();
+}
+
+function collectRemovedFolderIds(folders: Folder[]) {
+  const folderIdsToDrop = new Set<string>();
+  const queue = folders
+    .filter((folder) => isExpiredTrashTimestamp(folder.trashedAt))
+    .map((folder) => folder.id);
+
+  while (queue.length > 0) {
+    const folderId = queue.shift();
+
+    if (!folderId || folderIdsToDrop.has(folderId)) {
+      continue;
+    }
+
+    folderIdsToDrop.add(folderId);
+
+    for (const folder of folders) {
+      if (folder.parentId === folderId) {
+        queue.push(folder.id);
+      }
+    }
+  }
+
+  return folderIdsToDrop;
+}
+
 export function createDocumentSlug(document: Pick<WritingDocument, "title">) {
   return slugify(document.title) || "untitled-draft";
 }
@@ -219,18 +262,27 @@ function normalizeDocumentRecord(
 
 export function normalizeWorkspaceSnapshot(snapshot: WorkspaceSnapshot): WorkspaceSnapshot {
   const folders = snapshot.folders.map((folder) => folderSchema.parse(folder));
+  const folderIdsToDrop = collectRemovedFolderIds(folders);
+  const filteredFolders = folders.filter((folder) => !folderIdsToDrop.has(folder.id));
+  const unexpiredDocuments = snapshot.documents
+    .map((document) => documentSchema.parse(document))
+    .filter((document) => !isExpiredTrashTimestamp(document.trashedAt) && !folderIdsToDrop.has(document.folderId));
   let rootFolder =
-    folders.find((folder) => !folder.parentId && folder.name === WORKSPACE_ROOT_NAME) ??
-    folders.find((folder) => !folder.parentId);
+    filteredFolders.find((folder) => !folder.parentId && folder.name === WORKSPACE_ROOT_NAME) ??
+    filteredFolders.find((folder) => !folder.parentId);
 
   if (!rootFolder) {
     rootFolder = createFolder(WORKSPACE_ROOT_NAME);
-    folders.unshift(rootFolder);
+    filteredFolders.unshift(rootFolder);
   }
 
-  const normalizedFolders = folders.map((folder) => {
+  const normalizedFolders = filteredFolders.map((folder) => {
     if (folder.id === rootFolder.id) {
-      return folder.parentId ? { ...folder, parentId: undefined } : folder;
+      return {
+        ...folder,
+        parentId: undefined,
+        trashedAt: undefined,
+      };
     }
 
     if (!folder.parentId) {
@@ -244,13 +296,21 @@ export function normalizeWorkspaceSnapshot(snapshot: WorkspaceSnapshot): Workspa
   });
 
   const folderIds = new Set(normalizedFolders.map((folder) => folder.id));
+  const normalizedDocuments = unexpiredDocuments.map((document) =>
+    normalizeDocumentRecord(document, rootFolder.id, folderIds),
+  );
+  const documentIds = new Set(normalizedDocuments.map((document) => document.id));
 
   return workspaceSnapshotSchema.parse({
     ...snapshot,
-    documents: snapshot.documents.map((document) =>
-      normalizeDocumentRecord(document, rootFolder.id, folderIds),
-    ),
+    comments: snapshot.comments
+      .map((comment) => commentThreadSchema.parse(comment))
+      .filter((comment) => documentIds.has(comment.documentId)),
+    documents: normalizedDocuments,
     folders: normalizedFolders,
+    suggestions: snapshot.suggestions
+      .map((suggestion) => suggestionSchema.parse(suggestion))
+      .filter((suggestion) => documentIds.has(suggestion.documentId)),
     version: WORKSPACE_SNAPSHOT_VERSION,
   });
 }

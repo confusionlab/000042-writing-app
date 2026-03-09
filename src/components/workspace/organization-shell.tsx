@@ -16,15 +16,14 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { ChevronLeft, ChevronRight, Cog, Ellipsis, FileText, FolderOpen, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cog, Ellipsis, FileText, FolderOpen, Plus, RotateCcw, Trash2, X } from "lucide-react";
 
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { type OutlineResult } from "@/lib/ai/schemas";
-import { createEmptyBeat, type Folder } from "@/lib/domain/schema";
-import { WORKSPACE_ROOT_NAME } from "@/lib/domain/schema";
+import { createEmptyBeat, type Folder, TRASH_RETENTION_DAYS, type WritingDocument, WORKSPACE_ROOT_NAME } from "@/lib/domain/schema";
 import { type AppServiceStatus } from "@/lib/service-status";
 import { useWorkspaceStore } from "@/lib/workspace-store";
 import { cn, createId, formatTimestamp } from "@/lib/utils";
@@ -52,6 +51,24 @@ type ExplorerItem =
     };
 
 type SettingsTab = "account" | "ai";
+type ExplorerView = "folders" | "trash";
+type TrashItem =
+  | {
+      deletedLabel: string;
+      id: string;
+      kind: "folder";
+      label: string;
+      retentionLabel: string;
+      sublabel?: string;
+    }
+  | {
+      deletedLabel: string;
+      id: string;
+      kind: "document";
+      label: string;
+      retentionLabel: string;
+      sublabel?: string;
+    };
 
 async function runAiTask<T>(task: string, payload: unknown) {
   const response = await fetch("/api/ai", {
@@ -205,10 +222,10 @@ const FolderRow = memo(function FolderRow({
                   setMenuOpen(false);
                   handleDelete();
                 }}
-                title={hasContent ? "Delete folder and everything inside it" : "Delete empty folder"}
+                title={hasContent ? "Move folder and everything inside it to trash" : "Move empty folder to trash"}
                 type="button"
               >
-                {hasContent ? "Delete folder..." : "Delete folder"}
+                {hasContent ? "Move to trash..." : "Move to trash"}
               </button>
             </div>
           ) : null}
@@ -330,11 +347,56 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
                 }}
                 type="button"
               >
-                Delete draft
+                Move to trash
               </button>
             </div>
           ) : null}
         </div>
+      </div>
+    </div>
+  );
+});
+
+const TrashRow = memo(function TrashRow({
+  deletedLabel,
+  id,
+  kind,
+  label,
+  onRestoreDocument,
+  onRestoreFolder,
+  retentionLabel,
+  sublabel,
+}: TrashItem & {
+  onRestoreDocument: (documentId: string) => void;
+  onRestoreFolder: (folderId: string) => void;
+}) {
+  const handleRestore = useCallback(() => {
+    if (kind === "folder") {
+      onRestoreFolder(id);
+      return;
+    }
+
+    onRestoreDocument(id);
+  }, [id, kind, onRestoreDocument, onRestoreFolder]);
+
+  return (
+    <div className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2">
+      <div className="min-w-0">
+        {kind === "folder" ? (
+          <FolderRowPreview description={sublabel} label={label} />
+        ) : (
+          <DocumentRowPreview label={label} />
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-4">
+        <div className="text-right text-[11px] uppercase tracking-[0.16em] text-muted">
+          <div>{deletedLabel}</div>
+          <div className="mt-1 text-[10px] tracking-[0.14em]">{retentionLabel}</div>
+        </div>
+        <Button className="gap-2" onClick={handleRestore} type="button" variant="soft">
+          <RotateCcw className="size-4" />
+          Restore
+        </Button>
       </div>
     </div>
   );
@@ -361,6 +423,62 @@ function findRootFolder(folders: Folder[]) {
     folders.find((folder) => !folder.parentId) ??
     null
   );
+}
+
+function getTrashRetentionLabel(trashedAt: string | undefined) {
+  if (!trashedAt) {
+    return `${TRASH_RETENTION_DAYS} days left`;
+  }
+
+  const remainingMs =
+    new Date(trashedAt).getTime() + TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000 - Date.now();
+  const remainingDays = Math.max(0, Math.ceil(remainingMs / (24 * 60 * 60 * 1000)));
+
+  return remainingDays === 0 ? "Expires today" : `${remainingDays} day${remainingDays === 1 ? "" : "s"} left`;
+}
+
+function getTrashFolderSublabel(folder: Folder, folders: Folder[], documents: WritingDocument[]) {
+  const folderIds = new Set<string>([folder.id]);
+  const queue = [folder.id];
+  let nestedFolderCount = 0;
+  let nestedDocumentCount = 0;
+
+  while (queue.length > 0) {
+    const folderId = queue.shift();
+
+    if (!folderId) {
+      continue;
+    }
+
+    const childFolders = folders.filter((item) => item.parentId === folderId);
+
+    nestedFolderCount += childFolders.length;
+
+    for (const childFolder of childFolders) {
+      if (!folderIds.has(childFolder.id)) {
+        folderIds.add(childFolder.id);
+        queue.push(childFolder.id);
+      }
+    }
+  }
+
+  for (const document of documents) {
+    if (folderIds.has(document.folderId)) {
+      nestedDocumentCount += 1;
+    }
+  }
+
+  const parts = [];
+
+  if (nestedFolderCount > 0) {
+    parts.push(`${nestedFolderCount} subfolder${nestedFolderCount === 1 ? "" : "s"}`);
+  }
+
+  if (nestedDocumentCount > 0) {
+    parts.push(`${nestedDocumentCount} document${nestedDocumentCount === 1 ? "" : "s"}`);
+  }
+
+  return parts.length > 0 ? parts.join(" and ") : "Empty folder";
 }
 
 function SettingsTabButton({
@@ -515,10 +633,13 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const deleteFolder = useWorkspaceStore((state) => state.deleteFolder);
   const moveDocument = useWorkspaceStore((state) => state.moveDocument);
   const moveFolder = useWorkspaceStore((state) => state.moveFolder);
+  const restoreDocument = useWorkspaceStore((state) => state.restoreDocument);
+  const restoreFolder = useWorkspaceStore((state) => state.restoreFolder);
   const settings = useWorkspaceStore((state) => state.settings);
   const updateRevisionSettings = useWorkspaceStore((state) => state.updateRevisionSettings);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const [explorerView, setExplorerView] = useState<ExplorerView>("folders");
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [createFromTextOpen, setCreateFromTextOpen] = useState(false);
   const [importText, setImportText] = useState("");
@@ -601,12 +722,16 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     };
   }, [createMenuOpen]);
 
-  const rootFolder = useMemo(() => findRootFolder(folders), [folders]);
-  const foldersById = useMemo(() => new Map(folders.map((folder) => [folder.id, folder])), [folders]);
+  const activeFolders = useMemo(() => folders.filter((folder) => !folder.trashedAt), [folders]);
+  const activeDocuments = useMemo(() => documents.filter((document) => !document.trashedAt), [documents]);
+  const trashedFolders = useMemo(() => folders.filter((folder) => folder.trashedAt), [folders]);
+  const trashedDocuments = useMemo(() => documents.filter((document) => document.trashedAt), [documents]);
+  const rootFolder = useMemo(() => findRootFolder(activeFolders), [activeFolders]);
+  const foldersById = useMemo(() => new Map(activeFolders.map((folder) => [folder.id, folder])), [activeFolders]);
   const childFolderIdsByParent = useMemo(() => {
     const map = new Map<string, string[]>();
 
-    for (const folder of folders) {
+    for (const folder of activeFolders) {
       if (!folder.parentId) {
         continue;
       }
@@ -617,7 +742,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     }
 
     return map;
-  }, [folders]);
+  }, [activeFolders]);
   const activeFolderId =
     currentFolderId && foldersById.has(currentFolderId) ? currentFolderId : rootFolder?.id ?? null;
   const currentFolder = (activeFolderId ? foldersById.get(activeFolderId) : undefined) ?? rootFolder ?? null;
@@ -626,17 +751,17 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
 
   const childFolders = useMemo(
     () =>
-      folders
+      activeFolders
         .filter((folder) => folder.parentId === currentFolder?.id)
         .sort((left, right) => left.name.localeCompare(right.name)),
-    [currentFolder?.id, folders],
+    [activeFolders, currentFolder?.id],
   );
   const currentDocuments = useMemo(
     () =>
-      documents
+      activeDocuments
         .filter((document) => document.folderId === currentFolder?.id)
         .sort((left, right) => left.title.localeCompare(right.title)),
-    [currentFolder?.id, documents],
+    [activeDocuments, currentFolder?.id],
   );
 
   const breadcrumb = useMemo(() => {
@@ -667,7 +792,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         description: folder.description,
         hasContent:
           (childFolderIdsByParent.get(folder.id)?.length ?? 0) > 0 ||
-          documents.some((document) => document.folderId === folder.id),
+          activeDocuments.some((document) => document.folderId === folder.id),
         id: folder.id,
         key: `folder:${folder.id}`,
         kind: "folder" as const,
@@ -682,7 +807,33 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         updatedLabel: formatTimestamp(document.updatedAt),
       })),
     ],
-    [childFolderIdsByParent, childFolders, currentDocuments, documents],
+    [activeDocuments, childFolderIdsByParent, childFolders, currentDocuments],
+  );
+  const trashItems = useMemo<TrashItem[]>(
+    () => [
+      ...trashedFolders
+        .filter((folder) => !folder.parentId || !trashedFolders.some((item) => item.id === folder.parentId))
+        .sort((left, right) => (right.trashedAt ?? "").localeCompare(left.trashedAt ?? ""))
+        .map((folder) => ({
+          deletedLabel: `Deleted ${formatTimestamp(folder.trashedAt ?? folder.updatedAt)}`,
+          id: folder.id,
+          kind: "folder" as const,
+          label: folder.name,
+          retentionLabel: getTrashRetentionLabel(folder.trashedAt),
+          sublabel: getTrashFolderSublabel(folder, trashedFolders, trashedDocuments),
+        })),
+      ...trashedDocuments
+        .filter((document) => !trashedFolders.some((folder) => folder.id === document.folderId))
+        .sort((left, right) => (right.trashedAt ?? "").localeCompare(left.trashedAt ?? ""))
+        .map((document) => ({
+          deletedLabel: `Deleted ${formatTimestamp(document.trashedAt ?? document.updatedAt)}`,
+          id: document.id,
+          kind: "document" as const,
+          label: document.title,
+          retentionLabel: getTrashRetentionLabel(document.trashedAt),
+        })),
+    ],
+    [trashedDocuments, trashedFolders],
   );
   const explorerItemsByKey = useMemo(
     () => new Map(explorerItems.map((item) => [item.key, item])),
@@ -690,6 +841,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   );
   const activeDragItem =
     activeDragKey && explorerItemsByKey.has(activeDragKey) ? explorerItemsByKey.get(activeDragKey) ?? null : null;
+  const trashCount = trashItems.length;
 
   const createNewFolder = () => {
     if (!currentFolder) {
@@ -774,6 +926,20 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     [deleteDocument],
   );
 
+  const restoreDocumentById = useCallback(
+    (documentId: string) => {
+      restoreDocument(documentId);
+    },
+    [restoreDocument],
+  );
+
+  const restoreFolderById = useCallback(
+    (folderId: string) => {
+      restoreFolder(folderId);
+    },
+    [restoreFolder],
+  );
+
   const getFolderDeletionImpact = useCallback(
     (folderId: string) => {
       const visited = new Set<string>();
@@ -796,7 +962,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
 
       let nestedDocumentCount = 0;
 
-      for (const document of documents) {
+      for (const document of activeDocuments) {
         if (visited.has(document.folderId)) {
           nestedDocumentCount += 1;
         }
@@ -807,7 +973,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         nestedFolderCount,
       };
     },
-    [childFolderIdsByParent, documents],
+    [activeDocuments, childFolderIdsByParent],
   );
 
   const removeFolder = useCallback(
@@ -903,7 +1069,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     }
   }, [clearActiveDrag, moveDocument, moveFolder]);
 
-  if (!hydrated || !rootFolder || !currentFolder) {
+  if (!hydrated || !rootFolder || (explorerView === "folders" && !currentFolder)) {
     return (
       <main className="min-h-screen bg-paper p-6">
         <div className="border border-line bg-paper-2 p-8 text-sm uppercase tracking-[0.18em] text-muted">
@@ -930,7 +1096,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       </section>
 
       <section className="mx-auto w-full max-w-[1500px] px-6 py-8 lg:px-10">
-        {createFromTextOpen ? (
+        {createFromTextOpen && explorerView === "folders" ? (
           <div className="mb-6 border border-line bg-paper p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -974,126 +1140,202 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           </div>
         ) : null}
 
-        <DndContext onDragCancel={clearActiveDrag} onDragEnd={handleDragEnd} onDragStart={handleDragStart} sensors={sensors}>
-          <div className="border border-line bg-paper">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
-              <div className="flex flex-wrap items-center gap-3">
-                {parentFolder ? (
-                  <Button
-                    className="gap-2"
-                    onClick={() => setCurrentFolderId(parentFolder.id)}
-                    type="button"
-                    variant="soft"
-                  >
-                    <ChevronLeft className="size-4" />
-                    Up
-                  </Button>
-                ) : null}
-                <div className="relative" ref={createMenuRef}>
-                  <button
-                    className="inline-flex size-10 items-center justify-center border border-line bg-paper text-ink transition hover:bg-paper-2"
-                    onClick={() => setCreateMenuOpen((open) => !open)}
-                    type="button"
-                  >
-                    <Plus className="size-4" />
-                  </button>
-                  {createMenuOpen ? (
-                    <div className="absolute left-0 top-full z-20 mt-2 min-w-56 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
-                      <button
-                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
-                        onClick={() => {
-                          setCreateMenuOpen(false);
-                          setCreateFromTextOpen(false);
-                          createNewDraft();
-                        }}
-                        type="button"
-                      >
-                        New draft
-                      </button>
-                      <button
-                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
-                        onClick={() => {
-                          setCreateFromTextOpen(true);
-                          setCreateMenuOpen(false);
-                        }}
-                        type="button"
-                      >
-                        Draft from text
-                      </button>
-                      <button
-                        className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
-                        onClick={() => {
-                          setCreateMenuOpen(false);
-                          createNewFolder();
-                        }}
-                        type="button"
-                      >
-                        New folder
-                      </button>
-                    </div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              className="gap-2"
+              onClick={() => {
+                setExplorerView("folders");
+                setCreateMenuOpen(false);
+              }}
+              type="button"
+              variant={explorerView === "folders" ? "ink" : "line"}
+            >
+              <FolderOpen className="size-4" />
+              Workspace
+            </Button>
+            <Button
+              className="gap-2"
+              onClick={() => {
+                setExplorerView("trash");
+                setCreateMenuOpen(false);
+                setCreateFromTextOpen(false);
+              }}
+              type="button"
+              variant={explorerView === "trash" ? "ink" : "line"}
+            >
+              <Trash2 className="size-4" />
+              Trash
+            </Button>
+          </div>
+          {explorerView === "trash" ? (
+            <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+              Items stay here for {TRASH_RETENTION_DAYS} days before automatic deletion.
+            </div>
+          ) : (
+            <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+              {trashCount} {trashCount === 1 ? "item" : "items"} in trash
+            </div>
+          )}
+        </div>
+
+        {explorerView === "folders" ? (
+          <DndContext onDragCancel={clearActiveDrag} onDragEnd={handleDragEnd} onDragStart={handleDragStart} sensors={sensors}>
+            <div className="border border-line bg-paper">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  {parentFolder ? (
+                    <Button
+                      className="gap-2"
+                      onClick={() => setCurrentFolderId(parentFolder.id)}
+                      type="button"
+                      variant="soft"
+                    >
+                      <ChevronLeft className="size-4" />
+                      Up
+                    </Button>
                   ) : null}
-                </div>
-                <nav className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
-                  {breadcrumb.length ? (
-                    breadcrumb.map((folder, index) => (
-                      <div key={folder.id} className="flex items-center gap-2">
+                  <div className="relative" ref={createMenuRef}>
+                    <button
+                      className="inline-flex size-10 items-center justify-center border border-line bg-paper text-ink transition hover:bg-paper-2"
+                      onClick={() => setCreateMenuOpen((open) => !open)}
+                      type="button"
+                    >
+                      <Plus className="size-4" />
+                    </button>
+                    {createMenuOpen ? (
+                      <div className="absolute left-0 top-full z-20 mt-2 min-w-56 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
                         <button
-                          className="hover:text-ink"
-                          onClick={() => setCurrentFolderId(folder.id)}
+                          className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                          onClick={() => {
+                            setCreateMenuOpen(false);
+                            setCreateFromTextOpen(false);
+                            createNewDraft();
+                          }}
                           type="button"
                         >
-                          {folder.name}
+                          New draft
                         </button>
-                        {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
+                        <button
+                          className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                          onClick={() => {
+                            setCreateFromTextOpen(true);
+                            setCreateMenuOpen(false);
+                          }}
+                          type="button"
+                        >
+                          Draft from text
+                        </button>
+                        <button
+                          className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                          onClick={() => {
+                            setCreateMenuOpen(false);
+                            createNewFolder();
+                          }}
+                          type="button"
+                        >
+                          New folder
+                        </button>
                       </div>
-                    ))
-                  ) : (
-                    <span>All files</span>
-                  )}
-                </nav>
+                    ) : null}
+                  </div>
+                  <nav className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
+                    {breadcrumb.length ? (
+                      breadcrumb.map((folder, index) => (
+                        <div key={folder.id} className="flex items-center gap-2">
+                          <button
+                            className="hover:text-ink"
+                            onClick={() => setCurrentFolderId(folder.id)}
+                            type="button"
+                          >
+                            {folder.name}
+                          </button>
+                          {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
+                        </div>
+                      ))
+                    ) : (
+                      <span>All files</span>
+                    )}
+                  </nav>
+                </div>
+
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                  {explorerItems.length} {explorerItems.length === 1 ? "item" : "items"}
+                </div>
               </div>
 
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                {explorerItems.length} {explorerItems.length === 1 ? "item" : "items"}
+              <div className="divide-y divide-line">
+                {explorerItems.map((item) =>
+                  item.kind === "folder" ? (
+                    <FolderRow
+                      key={item.id}
+                      description={item.description}
+                      deleteFolderById={removeFolder}
+                      hasContent={item.hasContent}
+                      id={item.id}
+                      label={item.label}
+                      onOpenFolder={openFolder}
+                      updatedLabel={item.updatedLabel}
+                    />
+                  ) : (
+                    <DraggableDocumentRow
+                      deleteDocumentById={removeDocument}
+                      key={item.id}
+                      id={item.id}
+                      label={item.label}
+                      onOpenDocument={openDocument}
+                      updatedLabel={item.updatedLabel}
+                    />
+                  ),
+                )}
+
+                {explorerItems.length === 0 ? (
+                  <div className="px-5 py-10 text-sm text-muted">
+                    This folder is empty. Create a draft or make a subfolder here.
+                  </div>
+                ) : null}
               </div>
             </div>
-
+            <DragOverlay dropAnimation={null}>
+              {activeDragItem ? <DragPreview item={activeDragItem} /> : null}
+            </DragOverlay>
+          </DndContext>
+        ) : (
+          <div className="border border-line bg-paper">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Trash</div>
+                <div className="mt-1 text-sm text-muted">
+                  Deleted drafts and folders can be restored until the {TRASH_RETENTION_DAYS}-day window ends.
+                </div>
+              </div>
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                {trashItems.length} {trashItems.length === 1 ? "item" : "items"}
+              </div>
+            </div>
             <div className="divide-y divide-line">
-              {explorerItems.map((item) =>
-                item.kind === "folder" ? (
-                  <FolderRow
-                    key={item.id}
-                    description={item.description}
-                    deleteFolderById={removeFolder}
-                    hasContent={item.hasContent}
-                    id={item.id}
-                    label={item.label}
-                    onOpenFolder={openFolder}
-                    updatedLabel={item.updatedLabel}
-                  />
-                ) : (
-                  <DraggableDocumentRow
-                    deleteDocumentById={removeDocument}
-                    key={item.id}
-                    id={item.id}
-                    label={item.label}
-                    onOpenDocument={openDocument}
-                    updatedLabel={item.updatedLabel}
-                  />
-                ),
-              )}
+              {trashItems.map((item) => (
+                <TrashRow
+                  deletedLabel={item.deletedLabel}
+                  id={item.id}
+                  key={`${item.kind}:${item.id}`}
+                  kind={item.kind}
+                  label={item.label}
+                  onRestoreDocument={restoreDocumentById}
+                  onRestoreFolder={restoreFolderById}
+                  retentionLabel={item.retentionLabel}
+                  sublabel={item.kind === "folder" ? item.sublabel : undefined}
+                />
+              ))}
 
-              {explorerItems.length === 0 ? (
+              {trashItems.length === 0 ? (
                 <div className="px-5 py-10 text-sm text-muted">
-                  This folder is empty. Create a draft or make a subfolder here.
+                  Trash is empty.
                 </div>
               ) : null}
             </div>
           </div>
-          <DragOverlay dropAnimation={null}>
-            {activeDragItem ? <DragPreview item={activeDragItem} /> : null}
-          </DragOverlay>
-        </DndContext>
+        )}
       </section>
 
       {settingsOpen ? (
@@ -1167,21 +1409,21 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="border-b border-line bg-paper-2 px-6 py-5">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Delete folder</div>
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Move folder to trash</div>
               <div className="mt-2 text-xl font-medium text-ink">
-                Delete &ldquo;{pendingFolderDeletion.folderName}&rdquo; and everything inside it?
+                Move &ldquo;{pendingFolderDeletion.folderName}&rdquo; and everything inside it to trash?
               </div>
             </div>
             <div className="px-6 py-5 text-sm leading-6 text-muted">
-              This will permanently remove this folder plus {deletionSummary}. This action cannot
-              be undone.
+              This will move this folder plus {deletionSummary} into Trash. You can restore it for
+              the next {TRASH_RETENTION_DAYS} days.
             </div>
             <div className="flex flex-wrap justify-end gap-3 border-t border-line bg-paper-2 px-6 py-4">
               <Button onClick={handleDeleteModalClose} type="button" variant="line">
                 Cancel
               </Button>
               <Button onClick={confirmFolderDeletion} type="button" variant="ink">
-                Confirm
+                Move to trash
               </Button>
             </div>
           </div>

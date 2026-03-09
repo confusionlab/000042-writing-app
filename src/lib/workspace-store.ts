@@ -145,6 +145,8 @@ type WorkspaceStore = WorkspaceSnapshot & {
   reorderPoints: (documentId: string, sectionId: string, activeIndex: number, overIndex: number) => void;
   reorderSections: (documentId: string, activeIndex: number, overIndex: number) => void;
   resetWorkspace: () => void;
+  restoreDocument: (documentId: string) => void;
+  restoreFolder: (folderId: string) => void;
   saveComment: (comment: CommentThread) => void;
   saveSuggestions: (commentId: string, suggestions: Suggestion[]) => void;
   updateBeat: (
@@ -218,7 +220,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             const document = findDocument(state, documentId);
             const point = document ? findPoint(document, sectionId, pointId) : undefined;
 
-            if (!document || !point) {
+            if (!document || document.trashedAt || !point) {
               return;
             }
 
@@ -232,7 +234,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             const document = findDocument(state, documentId);
             const section = document ? findSection(document, sectionId) : undefined;
 
-            if (!document || !section) {
+            if (!document || document.trashedAt || !section) {
               return;
             }
 
@@ -245,7 +247,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           produce((state: WorkspaceStore) => {
             const document = findDocument(state, documentId);
 
-            if (!document) {
+            if (!document || document.trashedAt) {
               return;
             }
 
@@ -258,6 +260,12 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
         set(
           produce((state: WorkspaceStore) => {
+            const folder = state.folders.find((item) => item.id === folderId);
+
+            if (!folder || folder.trashedAt) {
+              return;
+            }
+
             state.documents.unshift(document);
           }),
         );
@@ -269,6 +277,14 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
         set(
           produce((state: WorkspaceStore) => {
+            const parentFolder = options?.parentId
+              ? state.folders.find((item) => item.id === options.parentId)
+              : undefined;
+
+            if (options?.parentId && (!parentFolder || parentFolder.trashedAt)) {
+              return;
+            }
+
             state.folders.unshift(folder);
           }),
         );
@@ -278,11 +294,14 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
       deleteDocument: (documentId) =>
         set(
           produce((state: WorkspaceStore) => {
-            state.documents = state.documents.filter((document) => document.id !== documentId);
-            state.comments = state.comments.filter((comment) => comment.documentId !== documentId);
-            state.suggestions = state.suggestions.filter(
-              (suggestion) => suggestion.documentId !== documentId,
-            );
+            const document = state.documents.find((item) => item.id === documentId);
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            document.trashedAt = stampNow();
+            touchDocument(document);
           }),
         ),
       deleteFolder: (folderId) =>
@@ -295,18 +314,21 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             }
 
             const folderIdsToDelete = collectFolderTreeIds(state.folders, folderId);
-            const documentIdsToDelete = new Set(
-              state.documents
-                .filter((document) => folderIdsToDelete.has(document.folderId))
-                .map((document) => document.id),
-            );
+            const trashedAt = stampNow();
 
-            state.folders = state.folders.filter((item) => !folderIdsToDelete.has(item.id));
-            state.documents = state.documents.filter((document) => !documentIdsToDelete.has(document.id));
-            state.comments = state.comments.filter((comment) => !documentIdsToDelete.has(comment.documentId));
-            state.suggestions = state.suggestions.filter(
-              (suggestion) => !documentIdsToDelete.has(suggestion.documentId),
-            );
+            for (const item of state.folders) {
+              if (folderIdsToDelete.has(item.id)) {
+                item.trashedAt = trashedAt;
+                item.updatedAt = trashedAt;
+              }
+            }
+
+            for (const document of state.documents) {
+              if (folderIdsToDelete.has(document.folderId)) {
+                document.trashedAt = trashedAt;
+                document.updatedAt = trashedAt;
+              }
+            }
           }),
         ),
       hydrated: false,
@@ -315,8 +337,9 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         set(
           produce((state: WorkspaceStore) => {
             const document = findDocument(state, documentId);
+            const targetFolder = state.folders.find((item) => item.id === folderId);
 
-            if (!document || document.folderId === folderId) {
+            if (!document || document.trashedAt || !targetFolder || targetFolder.trashedAt || document.folderId === folderId) {
               return;
             }
 
@@ -328,9 +351,13 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         set(
           produce((state: WorkspaceStore) => {
             const folder = state.folders.find((item) => item.id === folderId);
+            const parentFolder = state.folders.find((item) => item.id === parentId);
 
             if (
               !folder ||
+              folder.trashedAt ||
+              !parentFolder ||
+              parentFolder.trashedAt ||
               folder.id === parentId ||
               folder.parentId === parentId ||
               isDescendantFolder(state.folders, folderId, parentId)
@@ -352,7 +379,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           produce((state: WorkspaceStore) => {
             const folder = state.folders.find((item) => item.id === folderId);
 
-            if (!folder) {
+            if (!folder || folder.trashedAt) {
               return;
             }
 
@@ -368,6 +395,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
                 ? {
                     ...nextDocument,
                     id: documentId,
+                    trashedAt: document.trashedAt,
                     updatedAt: stampNow(),
                   }
                 : document,
@@ -384,7 +412,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             const document = findDocument(state, documentId);
             const section = document ? findSection(document, sectionId) : undefined;
 
-            if (!document || !section) {
+            if (!document || document.trashedAt || !section) {
               return;
             }
 
@@ -398,7 +426,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             const document = findDocument(state, documentId);
             const point = document ? findPoint(document, sectionId, pointId) : undefined;
 
-            if (!document || !point) {
+            if (!document || document.trashedAt || !point) {
               return;
             }
 
@@ -412,7 +440,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             const document = findDocument(state, documentId);
             const section = document ? findSection(document, sectionId) : undefined;
 
-            if (!document || !section) {
+            if (!document || document.trashedAt || !section) {
               return;
             }
 
@@ -425,7 +453,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           produce((state: WorkspaceStore) => {
             const document = findDocument(state, documentId);
 
-            if (!document) {
+            if (!document || document.trashedAt) {
               return;
             }
 
@@ -434,6 +462,53 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           }),
         ),
       resetWorkspace: () => set({ ...createInitialWorkspace(), hydrated: true }),
+      restoreDocument: (documentId) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = state.documents.find((item) => item.id === documentId);
+            const folder = document ? state.folders.find((item) => item.id === document.folderId) : undefined;
+
+            if (!document || !document.trashedAt || !folder || folder.trashedAt) {
+              return;
+            }
+
+            document.trashedAt = undefined;
+            touchDocument(document);
+          }),
+        ),
+      restoreFolder: (folderId) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const folder = state.folders.find((item) => item.id === folderId);
+
+            if (!folder || !folder.parentId || !folder.trashedAt) {
+              return;
+            }
+
+            const parentFolder = state.folders.find((item) => item.id === folder.parentId);
+
+            if (!parentFolder || parentFolder.trashedAt) {
+              return;
+            }
+
+            const folderIdsToRestore = collectFolderTreeIds(state.folders, folderId);
+            const restoredAt = stampNow();
+
+            for (const item of state.folders) {
+              if (folderIdsToRestore.has(item.id)) {
+                item.trashedAt = undefined;
+                item.updatedAt = restoredAt;
+              }
+            }
+
+            for (const document of state.documents) {
+              if (folderIdsToRestore.has(document.folderId)) {
+                document.trashedAt = undefined;
+                document.updatedAt = restoredAt;
+              }
+            }
+          }),
+        ),
       saveComment: (comment) =>
         set(
           produce((state: WorkspaceStore) => {
@@ -470,7 +545,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             const point = document ? findPoint(document, sectionId, pointId) : undefined;
             const beat = point?.beats.find((item) => item.id === beatId);
 
-            if (!document || !point || !beat) {
+            if (!document || document.trashedAt || !point || !beat) {
               return;
             }
 
@@ -488,7 +563,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           produce((state: WorkspaceStore) => {
             const document = findDocument(state, documentId);
 
-            if (!document) {
+            if (!document || document.trashedAt) {
               return;
             }
 
@@ -508,7 +583,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             const document = findDocument(state, documentId);
             const point = document ? findPoint(document, sectionId, pointId) : undefined;
 
-            if (!document || !point) {
+            if (!document || document.trashedAt || !point) {
               return;
             }
 
@@ -532,7 +607,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             const document = findDocument(state, documentId);
             const section = document ? findSection(document, sectionId) : undefined;
 
-            if (!document || !section) {
+            if (!document || document.trashedAt || !section) {
               return;
             }
 
@@ -542,7 +617,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         ),
     }),
     {
-      name: "writing-app-workspace-v2",
+      name: "writing-app-workspace-v3",
       migrate: (persistedState) => {
         const state = persistedState as Partial<WorkspaceStore> | undefined;
         return {
@@ -554,7 +629,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         state?.markHydrated();
       },
       storage: createJSONStorage(() => localStorage),
-      version: 3,
+      version: 4,
     },
   ),
 );
