@@ -121,19 +121,19 @@ textarea {
 }
 
 .section-label-field {
-  font-size: 1.875rem;
-  line-height: 1.15;
+  font-size: 1.875rem !important;
+  line-height: 1.35 !important;
 }
 
 @media (min-width: 40rem) {
   .section-label-field {
-    font-size: 2.25rem;
+    font-size: 2.25rem !important;
   }
 }
 
 @media (min-width: 64rem) {
   .section-label-field {
-    font-size: 3rem;
+    font-size: 3rem !important;
   }
 }
 
