@@ -2253,16 +2253,10 @@ export function WorkspaceShell({
                         >
                           {section.points.length === 0 ? (
                             <DroppableZone id={pointEndDropId(section.id)}>
-                              <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
-                                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No points</div>
+                              <div className="min-h-6 py-1">
                                 <DropIndicator
                                   active={activeDrag?.kind === "point" && activeDropId === pointEndDropId(section.id)}
                                 />
-                                <div className="mt-3">
-                                  <Button onClick={() => handleAddPoint(section.id)} type="button" variant="soft">
-                                    Add point
-                                  </Button>
-                                </div>
                               </div>
                             </DroppableZone>
                           ) : (
@@ -2389,20 +2383,10 @@ export function WorkspaceShell({
                                 >
                                   {point.beats.length === 0 ? (
                                     <DroppableZone id={beatEndDropId(point.id)}>
-                                      <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
-                                        <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No beats</div>
+                                      <div className="min-h-6 py-1">
                                         <DropIndicator
                                           active={activeDrag?.kind === "beat" && activeDropId === beatEndDropId(point.id)}
                                         />
-                                        <div className="mt-3">
-                                          <Button
-                                            onClick={() => handleAddBeat(section.id, point.id)}
-                                            type="button"
-                                            variant="soft"
-                                          >
-                                            Add beat
-                                          </Button>
-                                        </div>
                                       </div>
                                     </DroppableZone>
                                   ) : (

@@ -659,6 +659,11 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
             const insertionIndex = Math.max(0, Math.min(targetIndex, targetPoint.beats.length));
             targetPoint.beats.splice(insertionIndex, 0, movedBeat);
+
+            if (sourcePoint.beats.length === 0) {
+              sourcePoint.beats.push(createEmptyBeat());
+            }
+
             removeCommentsAndSuggestionsForPointIds(
               state,
               documentId,
@@ -692,6 +697,15 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
             const insertionIndex = Math.max(0, Math.min(targetIndex, targetSection.points.length));
             targetSection.points.splice(insertionIndex, 0, movedPoint);
+
+            if (sourceSection.points.length === 0) {
+              sourceSection.points.push(
+                createEmptyPoint({
+                  color: chooseNearbySafePointColor(sourceSection.points, 0),
+                }),
+              );
+            }
+
             state.comments = state.comments.map((comment) =>
               comment.documentId === documentId && comment.pointId === pointId
                 ? { ...comment, sectionId: targetSectionId, updatedAt: stampNow() }
