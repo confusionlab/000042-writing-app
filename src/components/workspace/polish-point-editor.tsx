@@ -330,6 +330,7 @@ export function PolishPointEditor({
   const onSelectionChangeRef = useRef(onSelectionChange);
   const previousTextRef = useRef(text);
   const activeBeatIdRef = useRef<string | null>(beatRanges[0]?.beatId ?? null);
+  const lastValidSelectionRef = useRef<BeatSelection | null>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [isCorrectingSelection, setIsCorrectingSelection] = useState(false);
   const [caretBeatRects, setCaretBeatRects] = useState<HighlightRect[]>([]);
@@ -338,6 +339,8 @@ export function PolishPointEditor({
   const [commentOverlays, setCommentOverlays] = useState<CommentOverlay[]>([]);
   const [draftSelectionRects, setDraftSelectionRects] = useState<HighlightRect[]>([]);
   const isPointerDownRef = useRef(false);
+  const didPointerDragRef = useRef(false);
+  const pointerDownPositionRef = useRef<{ x: number; y: number } | null>(null);
   const lastEmittedCommentPositionRef = useRef<string | null>(null);
   const emitActiveCommentPositionChange = useEffectEvent(
     (position: { commentId: string; overlayLeft: number; overlayTop: number } | null) => {
@@ -355,11 +358,14 @@ export function PolishPointEditor({
 
   useEffect(() => {
     previousTextRef.current = text;
+    lastValidSelectionRef.current = null;
+  }, [text]);
 
+  useEffect(() => {
     if (!activeBeatIdRef.current || !beatRanges.some((range) => range.beatId === activeBeatIdRef.current)) {
       activeBeatIdRef.current = beatRanges[0]?.beatId ?? null;
     }
-  }, [beatRanges, text]);
+  }, [beatRanges]);
 
   const updateCaretBeatRects = (
     activeEditor: NonNullable<ReturnType<typeof useEditor>>,
@@ -375,6 +381,17 @@ export function PolishPointEditor({
     const from = getDocPosForTextOffset(activeEditor, beat.contentStart);
     const to = getDocPosForTextOffset(activeEditor, beat.contentEnd);
     setCaretBeatRects(to > from ? getRangeClientRects(activeEditor, container, from, to) : []);
+  };
+
+  const setEditorSelectionFromOffsets = (
+    activeEditor: NonNullable<ReturnType<typeof useEditor>>,
+    start: number,
+    end: number,
+  ) => {
+    activeEditor.commands.setTextSelection({
+      from: getDocPosForTextOffset(activeEditor, start),
+      to: getDocPosForTextOffset(activeEditor, end),
+    });
   };
 
   const publishSelection = (
@@ -398,6 +415,86 @@ export function PolishPointEditor({
       text: activeEditor.state.doc.textBetween(from, to, "\n", "\n").replace(/\s+/g, " ").trim(),
     });
   };
+
+  const restoreLastValidSelection = (activeEditor: NonNullable<ReturnType<typeof useEditor>>) => {
+    const lastValidSelection = lastValidSelectionRef.current;
+
+    if (!lastValidSelection) {
+      return false;
+    }
+
+    const restoredSelection = clampSelectionToBeat(
+      beatRangesRef.current,
+      lastValidSelection.start,
+      lastValidSelection.start,
+      lastValidSelection.end,
+      lastValidSelection.beat.beatId,
+    );
+
+    if (!restoredSelection) {
+      lastValidSelectionRef.current = null;
+      return false;
+    }
+
+    activeBeatIdRef.current = restoredSelection.beat.beatId;
+    lastValidSelectionRef.current = restoredSelection;
+    setIsCorrectingSelection(false);
+    updateCaretBeatRects(activeEditor, restoredSelection.beat);
+    publishSelection(activeEditor, restoredSelection.start, restoredSelection.end);
+    setEditorSelectionFromOffsets(activeEditor, restoredSelection.start, restoredSelection.end);
+    return true;
+  };
+
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.buttons !== 0) {
+        isPointerDownRef.current = true;
+        didPointerDragRef.current = false;
+        pointerDownPositionRef.current = {
+          x: event.clientX,
+          y: event.clientY,
+        };
+      }
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (!isPointerDownRef.current || didPointerDragRef.current) {
+        return;
+      }
+
+      const origin = pointerDownPositionRef.current;
+
+      if (!origin) {
+        return;
+      }
+
+      const distance = Math.hypot(event.clientX - origin.x, event.clientY - origin.y);
+
+      if (distance >= 4) {
+        didPointerDragRef.current = true;
+      }
+    };
+
+    const handlePointerRelease = () => {
+      isPointerDownRef.current = false;
+      didPointerDragRef.current = false;
+      pointerDownPositionRef.current = null;
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown, true);
+    window.addEventListener("pointermove", handlePointerMove, true);
+    window.addEventListener("pointerup", handlePointerRelease);
+    window.addEventListener("pointercancel", handlePointerRelease);
+    window.addEventListener("blur", handlePointerRelease);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown, true);
+      window.removeEventListener("pointermove", handlePointerMove, true);
+      window.removeEventListener("pointerup", handlePointerRelease);
+      window.removeEventListener("pointercancel", handlePointerRelease);
+      window.removeEventListener("blur", handlePointerRelease);
+    };
+  }, []);
 
   const editor = useEditor({
     content: textToEditorHtml(text),
@@ -439,6 +536,7 @@ export function PolishPointEditor({
           event.preventDefault();
           setIsCorrectingSelection(false);
           setDraftSelectionRects([]);
+          lastValidSelectionRef.current = null;
           onSelectionChange(null);
           view.dispatch(
             view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.selection.anchor)),
@@ -483,12 +581,17 @@ export function PolishPointEditor({
       const activeBeat = getBeatAtOffset(beatRangesRef.current, anchorOffset);
 
       if (selection.empty) {
+        if (isPointerDownRef.current && didPointerDragRef.current && restoreLastValidSelection(activeEditor)) {
+          return;
+        }
+
         if (activeBeat) {
           activeBeatIdRef.current = activeBeat.beatId;
         }
 
         setIsCorrectingSelection(false);
         updateCaretBeatRects(activeEditor, activeBeat);
+        lastValidSelectionRef.current = null;
         onSelectionChange(null);
         return;
       }
@@ -509,21 +612,28 @@ export function PolishPointEditor({
       );
 
       if (!clampedSelection) {
+        if (isPointerDownRef.current && didPointerDragRef.current && restoreLastValidSelection(activeEditor)) {
+          return;
+        }
+
         setIsCorrectingSelection(true);
         setDraftSelectionRects([]);
+        lastValidSelectionRef.current = null;
         activeEditor.commands.setTextSelection({
           from: selection.anchor,
           to: selection.anchor,
         });
         onSelectionChange(null);
+
         return;
       }
 
       activeBeatIdRef.current = clampedSelection.beat.beatId;
+      lastValidSelectionRef.current = clampedSelection;
       updateCaretBeatRects(activeEditor, clampedSelection.beat);
 
       if (clampedSelection.start !== start || clampedSelection.end !== end) {
-        if (isPointerDownRef.current) {
+        if (isPointerDownRef.current && didPointerDragRef.current) {
           setIsCorrectingSelection(false);
           publishSelection(activeEditor, clampedSelection.start, clampedSelection.end);
         } else {
@@ -532,10 +642,7 @@ export function PolishPointEditor({
           onSelectionChange(null);
         }
 
-        activeEditor.commands.setTextSelection({
-          from: getDocPosForTextOffset(activeEditor, clampedSelection.start),
-          to: getDocPosForTextOffset(activeEditor, clampedSelection.end),
-        });
+        setEditorSelectionFromOffsets(activeEditor, clampedSelection.start, clampedSelection.end);
         return;
       }
 
@@ -546,6 +653,7 @@ export function PolishPointEditor({
         .trim();
 
       if (!selectedText) {
+        lastValidSelectionRef.current = null;
         onSelectionChange(null);
         return;
       }
@@ -884,9 +992,6 @@ export function PolishPointEditor({
         </div>
       ) : null}
       <div
-        onMouseDown={() => {
-          isPointerDownRef.current = true;
-        }}
         onMouseLeave={() => {
           if (!isPointerDownRef.current) {
             setHoveredCommentId(null);
