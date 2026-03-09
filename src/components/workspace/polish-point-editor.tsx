@@ -437,7 +437,6 @@ export function PolishPointEditor({
         return;
       }
 
-      setCaretBeatRects([]);
       setHoverRects([]);
 
       const start = getTextOffsetAtDocPos(activeEditor, selection.from);
@@ -454,6 +453,7 @@ export function PolishPointEditor({
       }
 
       activeBeatIdRef.current = clampedSelection.beat.beatId;
+      updateCaretBeatRects(activeEditor, clampedSelection.beat);
 
       if (clampedSelection.start !== start || clampedSelection.end !== end) {
         activeEditor.commands.setTextSelection({
@@ -724,12 +724,12 @@ export function PolishPointEditor({
 
   return (
     <div ref={containerRef} className={cn("relative bg-transparent px-0 py-4", className)}>
-      {activeDraftSelection && draftSelectionRects.length > 0 ? (
+      {caretBeatRects.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
-          {draftSelectionRects.map((rect, index) => (
+          {caretBeatRects.map((rect, index) => (
             <div
-              key={`${rect.left}-${rect.top}-${rect.width}-draft-${index}`}
-              className="absolute rounded-[4px] border-b-2 border-b-amber-700 bg-amber-200/70"
+              key={`${rect.left}-${rect.top}-${rect.width}-caret-${index}`}
+              className="absolute rounded-[3px] bg-paper-3/80"
               style={{
                 height: `${rect.height}px`,
                 left: `${rect.left}px`,
@@ -740,12 +740,12 @@ export function PolishPointEditor({
           ))}
         </div>
       ) : null}
-      {!activeDraftSelection && caretBeatRects.length > 0 ? (
+      {activeDraftSelection && draftSelectionRects.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
-          {caretBeatRects.map((rect, index) => (
+          {draftSelectionRects.map((rect, index) => (
             <div
-              key={`${rect.left}-${rect.top}-${rect.width}-caret-${index}`}
-              className="absolute rounded-[3px] bg-paper-3/60"
+              key={`${rect.left}-${rect.top}-${rect.width}-draft-${index}`}
+              className="absolute rounded-[4px] border-b-2 border-b-amber-700 bg-amber-200/70"
               style={{
                 height: `${rect.height}px`,
                 left: `${rect.left}px`,
@@ -788,7 +788,7 @@ export function PolishPointEditor({
           {hoverRects.map((rect, index) => (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-${index}`}
-              className="absolute rounded-[3px] bg-paper-3/60"
+              className="absolute rounded-[3px] bg-paper-3/35"
               style={{
                 height: `${rect.height}px`,
                 left: `${rect.left}px`,
