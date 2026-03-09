@@ -34,7 +34,7 @@ export type Point = z.infer<typeof pointSchema>;
 export const sectionSchema = z.object({
   id: z.string(),
   points: z.array(pointSchema).default([]),
-  title: z.string().trim().min(1).max(120),
+  title: z.string().trim().max(120),
 });
 export type Section = z.infer<typeof sectionSchema>;
 
@@ -151,7 +151,7 @@ export function createEmptySection(partial?: Partial<Section>): Section {
   return sectionSchema.parse({
     id: createId("section"),
     points: [createEmptyPoint()],
-    title: "Untitled section",
+    title: "",
     ...partial,
   });
 }
@@ -240,7 +240,7 @@ export function createDocumentSlug(document: Pick<WritingDocument, "title">) {
 function normalizeSectionRecord(section: Partial<Section>): Record<string, unknown> {
   return {
     ...section,
-    title: section.title?.trim() || "Untitled section",
+    title: section.title?.trim() ?? "",
   };
 }
 

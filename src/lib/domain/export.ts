@@ -18,7 +18,8 @@ export function documentToPlainText(document: WritingDocument) {
 export function documentToMarkdown(document: WritingDocument) {
   return document.sections
     .map((section) => {
-      const heading = `## ${section.title.trim()}`;
+      const title = section.title.trim();
+      const heading = title ? `## ${title}` : "";
       const paragraphs = section.points
         .map((point) => pointToParagraph(point).text.trim())
         .filter(Boolean)
