@@ -457,6 +457,7 @@ function HighlightedPointLabelField({
 } & Omit<ComponentProps<typeof Textarea>, "multiline">) {
   const pointLabelRef = useRef<HTMLElement | null>(null);
   const mergedStyle = {
+    backgroundColor: "rgba(252, 211, 77, 0.7)",
     fontSize: "2.25rem",
     lineHeight: "var(--beat-label-line-height)",
     ...style,
@@ -485,7 +486,7 @@ function HighlightedPointLabelField({
     <mark
       ref={pointLabelRef}
       className={cn(
-        "editable-singleline-field inline bg-amber-200/70 px-3 py-2 font-semibold text-ink outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
+        "editable-singleline-field inline px-[2px] font-semibold text-ink outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
         className,
       )}
       contentEditable
