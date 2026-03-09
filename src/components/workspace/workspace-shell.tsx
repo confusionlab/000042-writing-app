@@ -1860,39 +1860,41 @@ export function WorkspaceShell({
                     <div className="border-t border-line" />
                   </div>
                   <div className="section-label-row relative">
-                    <BlockControls
-                      addLabel="Add section"
-                      containerRef={
-                        openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
-                          ? blockMenuRef
-                          : undefined
-                      }
-                      dragHandleProps={{ attributes, listeners }}
-                      menu={
-                        <MenuAction destructive onClick={() => handleDeleteSection(section.id)}>
-                          Delete section
-                        </MenuAction>
-                      }
-                      menuOpen={
-                        openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
-                      }
-                      onAdd={handleAddSection}
-                      onMenuToggle={() => toggleBlockMenu({ kind: "section", sectionId: section.id })}
-                      scopeClass="section-controls"
-                    />
-                    <SectionLabelField
-                      mode={mode}
-                      navigationId={section.id}
-                      onKeyDown={(event) => {
-                        handleStructuredEditorEnter(event);
-                        handleStructuredEditorTab(event);
-                      }}
-                      onChange={(event) =>
-                        updateSectionTitle(selectedDocument.id, section.id, event.target.value)
-                      }
-                      placeholder="Untitled section"
-                      value={section.title}
-                    />
+                    <div className="section-label-anchor relative">
+                      <BlockControls
+                        addLabel="Add section"
+                        containerRef={
+                          openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
+                            ? blockMenuRef
+                            : undefined
+                        }
+                        dragHandleProps={{ attributes, listeners }}
+                        menu={
+                          <MenuAction destructive onClick={() => handleDeleteSection(section.id)}>
+                            Delete section
+                          </MenuAction>
+                        }
+                        menuOpen={
+                          openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
+                        }
+                        onAdd={handleAddSection}
+                        onMenuToggle={() => toggleBlockMenu({ kind: "section", sectionId: section.id })}
+                        scopeClass="section-controls"
+                      />
+                      <SectionLabelField
+                        mode={mode}
+                        navigationId={section.id}
+                        onKeyDown={(event) => {
+                          handleStructuredEditorEnter(event);
+                          handleStructuredEditorTab(event);
+                        }}
+                        onChange={(event) =>
+                          updateSectionTitle(selectedDocument.id, section.id, event.target.value)
+                        }
+                        placeholder="Untitled section"
+                        value={section.title}
+                      />
+                    </div>
                   </div>
 
                   <div className={cn(mode === "outline" ? "pt-0" : "pt-6")}>
@@ -1938,63 +1940,65 @@ export function WorkspaceShell({
                           {({ attributes: pointAttributes, listeners: pointListeners }) => (
                             <>
                               <div className={cn("point-label-row relative", mode === "outline" ? "pt-0" : "pt-4")}>
-                                <BlockControls
-                                  addLabel="Add point"
-                                  containerRef={
-                                    openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
-                                      ? blockMenuRef
-                                      : undefined
-                                  }
-                                  dragHandleProps={{
-                                    attributes: pointAttributes,
-                                    listeners: pointListeners,
-                                  }}
-                                  menu={
-                                    <MenuAction destructive onClick={() => handleDeletePoint(section.id, point.id)}>
-                                      Delete point
-                                    </MenuAction>
-                                  }
-                                  menuOpen={
-                                    openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
-                                  }
-                                  onAdd={() => handleAddPoint(section.id)}
-                                  onMenuToggle={() =>
-                                    toggleBlockMenu({ kind: "point", pointId: point.id, sectionId: section.id })
-                                  }
-                                  scopeClass="point-controls"
-                                />
-                                <div
-                                  className={cn(
-                                    mode === "outline" ? "flex items-start gap-3 leading-[var(--beat-label-line-height)]" : undefined,
-                                  )}
-                                >
-                                  {mode === "outline" ? (
-                                    <span
-                                      aria-hidden="true"
-                                      className="pt-[0.2em] font-serif leading-none text-muted"
-                                      style={{ fontSize: "var(--beat-label-size)" }}
-                                    >
-                                      •
-                                    </span>
-                                  ) : null}
-                                  <PointLabelField
-                                    mode={mode}
-                                    navigationId={point.id}
-                                    onKeyDown={(event) => {
-                                      handleStructuredEditorEnter(event);
-                                      handleStructuredEditorTab(event);
-                                    }}
-                                    onChange={(event) =>
-                                      updatePointLabel(
-                                        selectedDocument.id,
-                                        section.id,
-                                        point.id,
-                                        event.target.value,
-                                      )
+                                <div className="point-label-anchor relative">
+                                  <BlockControls
+                                    addLabel="Add point"
+                                    containerRef={
+                                      openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
+                                        ? blockMenuRef
+                                        : undefined
                                     }
-                                    placeholder={defaultPointLabel(pointIndex)}
-                                    value={point.label ?? ""}
+                                    dragHandleProps={{
+                                      attributes: pointAttributes,
+                                      listeners: pointListeners,
+                                    }}
+                                    menu={
+                                      <MenuAction destructive onClick={() => handleDeletePoint(section.id, point.id)}>
+                                        Delete point
+                                      </MenuAction>
+                                    }
+                                    menuOpen={
+                                      openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
+                                    }
+                                    onAdd={() => handleAddPoint(section.id)}
+                                    onMenuToggle={() =>
+                                      toggleBlockMenu({ kind: "point", pointId: point.id, sectionId: section.id })
+                                    }
+                                    scopeClass="point-controls"
                                   />
+                                  <div
+                                    className={cn(
+                                      mode === "outline" ? "flex items-start gap-3 leading-[var(--beat-label-line-height)]" : undefined,
+                                    )}
+                                  >
+                                    {mode === "outline" ? (
+                                      <span
+                                        aria-hidden="true"
+                                        className="pt-[0.2em] font-serif leading-none text-muted"
+                                        style={{ fontSize: "var(--beat-label-size)" }}
+                                      >
+                                        •
+                                      </span>
+                                    ) : null}
+                                    <PointLabelField
+                                      mode={mode}
+                                      navigationId={point.id}
+                                      onKeyDown={(event) => {
+                                        handleStructuredEditorEnter(event);
+                                        handleStructuredEditorTab(event);
+                                      }}
+                                      onChange={(event) =>
+                                        updatePointLabel(
+                                          selectedDocument.id,
+                                          section.id,
+                                          point.id,
+                                          event.target.value,
+                                        )
+                                      }
+                                      placeholder={defaultPointLabel(pointIndex)}
+                                      value={point.label ?? ""}
+                                    />
+                                  </div>
                                 </div>
                               </div>
 
@@ -2067,108 +2071,110 @@ export function WorkspaceShell({
                                                 : "py-3 space-y-3",
                                           )}
                                         >
-                                          <div
-                                            className={cn(
-                                              "beat-label-row relative",
-                                              mode === "outline"
-                                                ? "flex items-start gap-3 leading-[var(--beat-label-line-height)]"
-                                                : undefined,
-                                            )}
-                                          >
-                                            <BlockControls
-                                              addLabel="Add beat"
-                                              containerRef={
-                                                openBlockMenu?.kind === "beat" && openBlockMenu.beatId === beat.id
-                                                  ? blockMenuRef
-                                                  : undefined
-                                              }
-                                              dragHandleProps={{
-                                                attributes: beatAttributes,
-                                                listeners: beatListeners,
-                                              }}
-                                              menu={
-                                                <>
-                                                  <MenuAction
-                                                    disabled={!nextBeat}
-                                                    onClick={() => {
-                                                      if (!nextBeat) {
-                                                        return;
-                                                      }
+                                          <div className="beat-label-row relative">
+                                            <div
+                                              className={cn(
+                                                "beat-label-anchor relative",
+                                                mode === "outline"
+                                                  ? "flex items-start gap-3 leading-[var(--beat-label-line-height)]"
+                                                  : undefined,
+                                              )}
+                                            >
+                                              <BlockControls
+                                                addLabel="Add beat"
+                                                containerRef={
+                                                  openBlockMenu?.kind === "beat" && openBlockMenu.beatId === beat.id
+                                                    ? blockMenuRef
+                                                    : undefined
+                                                }
+                                                dragHandleProps={{
+                                                  attributes: beatAttributes,
+                                                  listeners: beatListeners,
+                                                }}
+                                                menu={
+                                                  <>
+                                                    <MenuAction
+                                                      disabled={!nextBeat}
+                                                      onClick={() => {
+                                                        if (!nextBeat) {
+                                                          return;
+                                                        }
 
-                                                      updateBeat(
-                                                        selectedDocument.id,
-                                                        section.id,
-                                                        point.id,
-                                                        nextBeat.id,
-                                                        { leadingBreak: !breakAfterEnabled },
-                                                      );
-                                                      setOpenBlockMenu(null);
-                                                    }}
-                                                  >
-                                                    {breakAfterEnabled ? "Break after beat: on" : "Break after beat: off"}
-                                                  </MenuAction>
-                                                  <div className="border-t border-line" />
-                                                  <MenuAction
-                                                    destructive
-                                                    onClick={() => handleDeleteBeat(section.id, point.id, beat.id)}
-                                                  >
-                                                    Delete beat
-                                                  </MenuAction>
-                                                </>
-                                              }
-                                              menuOpen={
-                                                openBlockMenu?.kind === "beat" && openBlockMenu.beatId === beat.id
-                                              }
-                                              onAdd={() => handleAddBeat(section.id, point.id)}
-                                              onMenuToggle={() =>
-                                                toggleBlockMenu({
-                                                  beatId: beat.id,
-                                                  kind: "beat",
-                                                  pointId: point.id,
-                                                  sectionId: section.id,
-                                                })
-                                              }
-                                              scopeClass="beat-controls"
-                                            />
-                                            {mode === "outline" ? (
-                                              <span
-                                                aria-hidden="true"
-                                                className="pt-[0.2em] font-serif leading-none text-muted"
-                                                style={{ fontSize: "var(--beat-label-size)" }}
-                                              >
-                                                •
-                                              </span>
-                                            ) : null}
-                                            <BlockLabelField
-                                              className="h-auto min-h-0 p-0"
-                                              mode={mode}
-                                              navigationId={beat.id}
-                                              navigationRole="beat"
-                                              onKeyDown={(event) => {
-                                                handleEmptyBeatDelete(
-                                                  event,
-                                                  section.id,
-                                                  point.id,
-                                                  beat,
-                                                );
-                                                handleStructuredEditorEnter(event);
-                                                handleStructuredEditorTab(event);
-                                              }}
-                                              onChange={(event) =>
-                                                updateBeat(
-                                                  selectedDocument.id,
-                                                  section.id,
-                                                  point.id,
-                                                  beat.id,
-                                                  {
-                                                    label: event.target.value,
-                                                    labelStatus: "fresh",
-                                                  },
-                                                )
-                                              }
-                                              placeholder={defaultBeatLabel(beatIndex)}
-                                              value={beat.label ?? ""}
-                                            />
+                                                        updateBeat(
+                                                          selectedDocument.id,
+                                                          section.id,
+                                                          point.id,
+                                                          nextBeat.id,
+                                                          { leadingBreak: !breakAfterEnabled },
+                                                        );
+                                                        setOpenBlockMenu(null);
+                                                      }}
+                                                    >
+                                                      {breakAfterEnabled ? "Break after beat: on" : "Break after beat: off"}
+                                                    </MenuAction>
+                                                    <div className="border-t border-line" />
+                                                    <MenuAction
+                                                      destructive
+                                                      onClick={() => handleDeleteBeat(section.id, point.id, beat.id)}
+                                                    >
+                                                      Delete beat
+                                                    </MenuAction>
+                                                  </>
+                                                }
+                                                menuOpen={
+                                                  openBlockMenu?.kind === "beat" && openBlockMenu.beatId === beat.id
+                                                }
+                                                onAdd={() => handleAddBeat(section.id, point.id)}
+                                                onMenuToggle={() =>
+                                                  toggleBlockMenu({
+                                                    beatId: beat.id,
+                                                    kind: "beat",
+                                                    pointId: point.id,
+                                                    sectionId: section.id,
+                                                  })
+                                                }
+                                                scopeClass="beat-controls"
+                                              />
+                                              {mode === "outline" ? (
+                                                <span
+                                                  aria-hidden="true"
+                                                  className="pt-[0.2em] font-serif leading-none text-muted"
+                                                  style={{ fontSize: "var(--beat-label-size)" }}
+                                                >
+                                                  •
+                                                </span>
+                                              ) : null}
+                                              <BlockLabelField
+                                                className="h-auto min-h-0 p-0"
+                                                mode={mode}
+                                                navigationId={beat.id}
+                                                navigationRole="beat"
+                                                onKeyDown={(event) => {
+                                                  handleEmptyBeatDelete(
+                                                    event,
+                                                    section.id,
+                                                    point.id,
+                                                    beat,
+                                                  );
+                                                  handleStructuredEditorEnter(event);
+                                                  handleStructuredEditorTab(event);
+                                                }}
+                                                onChange={(event) =>
+                                                  updateBeat(
+                                                    selectedDocument.id,
+                                                    section.id,
+                                                    point.id,
+                                                    beat.id,
+                                                    {
+                                                      label: event.target.value,
+                                                      labelStatus: "fresh",
+                                                    },
+                                                  )
+                                                }
+                                                placeholder={defaultBeatLabel(beatIndex)}
+                                                value={beat.label ?? ""}
+                                              />
+                                            </div>
                                           </div>
 
                                           {mode === "draft" ? (
