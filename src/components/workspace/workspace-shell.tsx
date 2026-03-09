@@ -113,13 +113,6 @@ type PointSnapshot = {
 
 type RefreshLabelSnapshot = RefreshLabelsInput["points"][number];
 
-type HighlightRect = {
-  height: number;
-  left: number;
-  top: number;
-  width: number;
-};
-
 type SortableBlockProps = {
   children: (dragHandleProps: {
     attributes: Record<string, unknown>;
@@ -205,57 +198,6 @@ function blockMenuKey(menu: BlockMenuState) {
   }
 
   return `beat:${menu.beatId}`;
-}
-
-function expandHighlightRect(
-  rect: HighlightRect,
-  verticalPaddingTop = 3,
-  verticalPaddingBottom = 1,
-  horizontalPadding = 0,
-): HighlightRect {
-  return {
-    ...rect,
-    height: rect.height + verticalPaddingTop + verticalPaddingBottom,
-    left: Math.max(0, rect.left - horizontalPadding),
-    top: Math.max(0, rect.top - verticalPaddingTop),
-    width: rect.width + horizontalPadding * 2,
-  };
-}
-
-function getMirrorTextRects(container: HTMLElement, content: HTMLElement) {
-  const containerRect = container.getBoundingClientRect();
-  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-  const textRects: HighlightRect[] = [];
-  const range = document.createRange();
-
-  let node = walker.nextNode();
-
-  while (node) {
-    const textNode = node as Text;
-    const text = textNode.textContent ?? "";
-
-    if (text.length > 0) {
-      range.setStart(textNode, 0);
-      range.setEnd(textNode, text.length);
-
-      for (const rect of Array.from(range.getClientRects())) {
-        if (rect.width <= 0 || rect.height <= 0) {
-          continue;
-        }
-
-        textRects.push({
-          height: rect.height,
-          left: rect.left - containerRect.left,
-          top: rect.top - containerRect.top,
-          width: rect.width,
-        });
-      }
-    }
-
-    node = walker.nextNode();
-  }
-
-  return textRects;
 }
 
 function SortableBlock({ children, className, id }: SortableBlockProps) {
@@ -499,92 +441,78 @@ function BlockLabelField({
 
 function PointLabelField({
   mode: _mode,
+  autoFocus,
   className,
   navigationId,
+  onBlur,
+  onChange,
+  onFocus,
   onKeyDown,
+  placeholder,
+  spellCheck = true,
   style,
+  value,
   ...props
 }: { mode: EditorMode; navigationId: string } & ComponentProps<typeof Textarea>) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const mirrorRef = useRef<HTMLDivElement | null>(null);
-  const [highlightRects, setHighlightRects] = useState<HighlightRect[]>([]);
+  const pointLabelRef = useRef<HTMLElement | null>(null);
   const mergedStyle = {
     fontSize: "2.25rem",
     lineHeight: "var(--beat-label-line-height)",
     ...style,
   };
-  const content = typeof props.value === "string" ? props.value : "";
+  const content = typeof value === "string" ? value : "";
 
   useEffect(() => {
-    const container = containerRef.current;
-    const mirror = mirrorRef.current;
-
-    if (!container || !mirror) {
+    if (!pointLabelRef.current) {
       return;
     }
 
-    const syncHighlightRects = () => {
-      setHighlightRects(getMirrorTextRects(container, mirror));
-    };
+    if (pointLabelRef.current.textContent !== content) {
+      pointLabelRef.current.textContent = content;
+    }
+  }, [content]);
 
-    syncHighlightRects();
+  useEffect(() => {
+    if (!autoFocus || !pointLabelRef.current) {
+      return;
+    }
 
-    const resizeObserver = new ResizeObserver(syncHighlightRects);
-    resizeObserver.observe(container);
-    resizeObserver.observe(mirror);
-
-    return () => {
-      resizeObserver.disconnect();
-    };
-  }, [content, mergedStyle.fontSize, mergedStyle.lineHeight]);
+    focusEditorBlock(pointLabelRef.current);
+  }, [autoFocus]);
 
   return (
-    <div ref={containerRef} className="relative">
-      {highlightRects.length > 0 ? (
-        <div className="pointer-events-none absolute inset-0">
-          {highlightRects.map((rect, index) => {
-            const expandedRect = expandHighlightRect(rect, 7, 7, 14);
+    <mark
+      ref={pointLabelRef}
+      className={cn(
+        "editable-singleline-field inline bg-amber-200/70 px-3 py-2 font-semibold text-ink outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
+        className,
+      )}
+      contentEditable
+      data-editor-id={navigationId}
+      data-editor-block="point"
+      data-placeholder={placeholder}
+      onBlur={onBlur as React.FocusEventHandler<HTMLElement> | undefined}
+      onFocus={onFocus as React.FocusEventHandler<HTMLElement> | undefined}
+      onInput={(event) =>
+        onChange?.({
+          target: {
+            value: event.currentTarget.textContent?.replace(/\n/g, " ") ?? "",
+          },
+        })
+      }
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+        }
 
-            return (
-              <div
-                key={`${rect.left}-${rect.top}-${rect.width}-${index}`}
-                className="absolute rounded-[4px] bg-amber-200/70"
-                style={{
-                  height: `${expandedRect.height}px`,
-                  left: `${expandedRect.left}px`,
-                  top: `${expandedRect.top}px`,
-                  width: `${expandedRect.width}px`,
-                }}
-              />
-            );
-          })}
-        </div>
-      ) : null}
-      <div
-        ref={mirrorRef}
-        aria-hidden="true"
-        className="pointer-events-none invisible absolute inset-0 whitespace-pre-wrap break-words px-0 py-2 font-semibold text-ink"
-        style={mergedStyle}
-      >
-        {content}
-      </div>
-      <Textarea
-        {...props}
-        autosize
-        className={cn("relative z-10 min-h-0 resize-none px-0 font-semibold placeholder:font-semibold", className)}
-        data-editor-id={navigationId}
-        data-editor-block="point"
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-          }
-
-          onKeyDown?.(event);
-        }}
-        rows={1}
-        style={mergedStyle}
-      />
-    </div>
+        onKeyDown?.(event);
+      }}
+      role="textbox"
+      spellCheck={spellCheck}
+      style={mergedStyle}
+      suppressContentEditableWarning
+      {...props}
+    />
   );
 }
 
