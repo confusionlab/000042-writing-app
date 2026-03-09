@@ -1654,6 +1654,13 @@ export function WorkspaceShell({
                                 className="h-28 min-h-0 resize-none overflow-y-auto"
                                 onChange={(event) => setSelectionInstruction(event.target.value)}
                                 onKeyDown={(event) => {
+                                  if (event.key === "Escape") {
+                                    event.preventDefault();
+                                    setSelectionInstruction("");
+                                    setSelection(null);
+                                    return;
+                                  }
+
                                   if (event.key === "Enter" && !event.shiftKey) {
                                     event.preventDefault();
                                     void createCommentFromSelection();

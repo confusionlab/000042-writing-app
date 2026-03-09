@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import Placeholder from "@tiptap/extension-placeholder";
+import { TextSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { EditorContent, useEditor } from "@tiptap/react";
 
@@ -418,6 +419,21 @@ export function PolishPointEditor({
         },
       },
       handleKeyDown: (view, event) => {
+        if (event.key === "Escape") {
+          if (view.state.selection.empty) {
+            return false;
+          }
+
+          event.preventDefault();
+          setIsCorrectingSelection(false);
+          setDraftSelectionRects([]);
+          onSelectionChange(null);
+          view.dispatch(
+            view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.selection.anchor)),
+          );
+          return true;
+        }
+
         if (event.key !== "Backspace" && event.key !== "Delete") {
           return false;
         }
