@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
@@ -286,6 +286,12 @@ export function PolishPointEditor({
   const [commentOverlays, setCommentOverlays] = useState<CommentOverlay[]>([]);
   const [draftSelectionRects, setDraftSelectionRects] = useState<HighlightRect[]>([]);
   const isPointerDownRef = useRef(false);
+  const lastEmittedCommentPositionRef = useRef<string | null>(null);
+  const emitActiveCommentPositionChange = useEffectEvent(
+    (position: { commentId: string; overlayLeft: number; overlayTop: number } | null) => {
+      onActiveCommentPositionChange?.(position);
+    },
+  );
   const editor = useEditor({
     content: textToEditorHtml(text),
     editorProps: {
@@ -424,7 +430,10 @@ export function PolishPointEditor({
 
   useEffect(() => {
     if (!activeCommentId) {
-      onActiveCommentPositionChange?.(null);
+      if (lastEmittedCommentPositionRef.current !== null) {
+        lastEmittedCommentPositionRef.current = null;
+        emitActiveCommentPositionChange(null);
+      }
       return;
     }
 
@@ -434,13 +443,22 @@ export function PolishPointEditor({
       return;
     }
 
-    const { overlayLeft, overlayTop } = getOverlayPosition(activeComment.rects, containerRef.current, 360);
-    onActiveCommentPositionChange?.({
+    const { overlayLeft, overlayTop } = getOverlayPosition(activeComment.rects, containerRef.current, 480);
+    const roundedOverlayLeft = Math.round(overlayLeft);
+    const roundedOverlayTop = Math.round(overlayTop);
+    const positionKey = `${activeComment.id}:${roundedOverlayLeft}:${roundedOverlayTop}`;
+
+    if (lastEmittedCommentPositionRef.current === positionKey) {
+      return;
+    }
+
+    lastEmittedCommentPositionRef.current = positionKey;
+    emitActiveCommentPositionChange({
       commentId: activeComment.id,
-      overlayLeft,
-      overlayTop,
+      overlayLeft: roundedOverlayLeft,
+      overlayTop: roundedOverlayTop,
     });
-  }, [activeCommentId, commentOverlays, onActiveCommentPositionChange]);
+  }, [activeCommentId, commentOverlays]);
 
   useEffect(() => {
     if (!editor || !activeDraftSelection) {
@@ -644,7 +662,7 @@ export function PolishPointEditor({
             const { overlayLeft, overlayTop } = getOverlayPosition(
               hoveredComment.rects,
               containerRef.current,
-              360,
+              480,
             );
             window.getSelection()?.removeAllRanges();
             setHoveredSentence(null);

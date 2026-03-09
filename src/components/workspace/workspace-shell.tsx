@@ -990,11 +990,14 @@ export function WorkspaceShell({
 
                             setActiveCommentOverlay((current) =>
                               current && current.commentId === position.commentId
-                                ? {
-                                    ...current,
-                                    overlayLeft: position.overlayLeft,
-                                    overlayTop: position.overlayTop,
-                                  }
+                                ? current.overlayLeft === position.overlayLeft &&
+                                  current.overlayTop === position.overlayTop
+                                  ? current
+                                  : {
+                                      ...current,
+                                      overlayLeft: position.overlayLeft,
+                                      overlayTop: position.overlayTop,
+                                    }
                                 : current,
                             );
                           }}
