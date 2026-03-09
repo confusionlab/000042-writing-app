@@ -420,7 +420,7 @@ function BlockLabelField({
         baseStyle={{
           ...(omitBaseFontSize ? {} : { fontSize: "var(--beat-label-size)" }),
           fontWeight: mode === "outline" && navigationRole === "beat" ? 400 : 600,
-          lineHeight: mode === "outline" ? 1.4 : "var(--beat-label-line-height)",
+          lineHeight: mode === "outline" ? 1.6 : "var(--beat-label-line-height)",
         }}
         className={className}
         multiline
@@ -464,7 +464,7 @@ function HighlightedPointLabelField({
     backgroundColor: "rgba(252, 211, 77, 0.7)",
     fontSize: mode === "outline" ? "var(--beat-label-size)" : "2.25rem",
     fontWeight: mode === "outline" ? 400 : 600,
-    lineHeight: mode === "outline" ? 1.4 : "var(--beat-label-line-height)",
+    lineHeight: mode === "outline" ? 1.6 : "var(--beat-label-line-height)",
     ...style,
   };
   const content = typeof value === "string" ? value : "";
@@ -553,7 +553,7 @@ function SectionLabelField({
         mode === "outline"
           ? {
               fontSize: "var(--beat-label-size)",
-              lineHeight: 1.4,
+              lineHeight: 1.6,
               minHeight: "0",
               paddingTop: "0",
               paddingBottom: "0",
@@ -2052,7 +2052,7 @@ export function WorkspaceShell({
                                       key={beat.id}
                                       className={cn(
                                         "beat-block bg-paper",
-                                        mode === "outline" ? "pl-6 py-0" : mode === "write" ? "py-0" : "px-3 py-0",
+                                        mode === "outline" ? "pl-12 py-0" : mode === "write" ? "py-0" : "px-3 py-0",
                                       )}
                                       id={beat.id}
                                     >
