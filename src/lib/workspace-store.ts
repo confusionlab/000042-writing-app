@@ -185,6 +185,22 @@ type WorkspaceStore = WorkspaceSnapshot & {
     activeIndex: number,
     overIndex: number,
   ) => void;
+  moveBeat: (
+    documentId: string,
+    sourceSectionId: string,
+    sourcePointId: string,
+    targetSectionId: string,
+    targetPointId: string,
+    beatId: string,
+    targetIndex: number,
+  ) => void;
+  movePoint: (
+    documentId: string,
+    sourceSectionId: string,
+    targetSectionId: string,
+    pointId: string,
+    targetIndex: number,
+  ) => void;
   reorderPoints: (documentId: string, sectionId: string, activeIndex: number, overIndex: number) => void;
   reorderSections: (documentId: string, activeIndex: number, overIndex: number) => void;
   resetWorkspace: () => void;
@@ -607,6 +623,85 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             }
 
             point.beats = reorderList(point.beats, activeIndex, overIndex);
+            touchDocument(document);
+          }),
+        ),
+      moveBeat: (
+        documentId,
+        sourceSectionId,
+        sourcePointId,
+        targetSectionId,
+        targetPointId,
+        beatId,
+        targetIndex,
+      ) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const sourcePoint = document ? findPoint(document, sourceSectionId, sourcePointId) : undefined;
+            const targetPoint = document ? findPoint(document, targetSectionId, targetPointId) : undefined;
+
+            if (!document || document.trashedAt || !sourcePoint || !targetPoint) {
+              return;
+            }
+
+            const sourceIndex = sourcePoint.beats.findIndex((beat) => beat.id === beatId);
+
+            if (sourceIndex < 0) {
+              return;
+            }
+
+            const [movedBeat] = sourcePoint.beats.splice(sourceIndex, 1);
+
+            if (!movedBeat) {
+              return;
+            }
+
+            const insertionIndex = Math.max(0, Math.min(targetIndex, targetPoint.beats.length));
+            targetPoint.beats.splice(insertionIndex, 0, movedBeat);
+            removeCommentsAndSuggestionsForPointIds(
+              state,
+              documentId,
+              new Set([sourcePointId, targetPointId]),
+            );
+            touchDocument(document);
+          }),
+        ),
+      movePoint: (documentId, sourceSectionId, targetSectionId, pointId, targetIndex) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const sourceSection = document ? findSection(document, sourceSectionId) : undefined;
+            const targetSection = document ? findSection(document, targetSectionId) : undefined;
+
+            if (!document || document.trashedAt || !sourceSection || !targetSection) {
+              return;
+            }
+
+            const sourceIndex = sourceSection.points.findIndex((point) => point.id === pointId);
+
+            if (sourceIndex < 0) {
+              return;
+            }
+
+            const [movedPoint] = sourceSection.points.splice(sourceIndex, 1);
+
+            if (!movedPoint) {
+              return;
+            }
+
+            const insertionIndex = Math.max(0, Math.min(targetIndex, targetSection.points.length));
+            targetSection.points.splice(insertionIndex, 0, movedPoint);
+            state.comments = state.comments.map((comment) =>
+              comment.documentId === documentId && comment.pointId === pointId
+                ? { ...comment, sectionId: targetSectionId, updatedAt: stampNow() }
+                : comment,
+            );
+            state.suggestions = state.suggestions.map((suggestion) =>
+              suggestion.documentId === documentId && suggestion.pointId === pointId
+                ? { ...suggestion, sectionId: targetSectionId }
+                : suggestion,
+            );
             touchDocument(document);
           }),
         ),

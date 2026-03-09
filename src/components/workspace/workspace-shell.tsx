@@ -4,8 +4,10 @@ import {
   type ComponentProps,
   type FocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,15 +18,19 @@ import { useRouter } from "next/navigation";
 
 import { useAction } from "convex/react";
 import {
-  closestCenter,
+  type CollisionDetection,
   DndContext,
+  DragOverlay,
   PointerSensor,
+  pointerWithin,
   type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
   useSensor,
   useSensors,
+  useDroppable,
 } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import {
   Check,
   GripVertical,
@@ -114,6 +120,15 @@ type PointSnapshot = {
 };
 
 type RefreshLabelSnapshot = RefreshLabelsInput["points"][number];
+type DragKind = "section" | "point" | "beat";
+
+type ActiveDragState = {
+  height: number;
+  html: string;
+  id: string;
+  kind: DragKind;
+  width: number;
+};
 
 type SortableBlockProps = {
   children: (dragHandleProps: {
@@ -122,6 +137,7 @@ type SortableBlockProps = {
     listeners: Record<string, unknown> | undefined;
   }) => React.ReactNode;
   className?: string;
+  data?: Record<string, unknown>;
   id: string;
 };
 
@@ -138,7 +154,11 @@ const POINT_COLOR_STYLES: Record<PointColor, { label: string; highlight: string;
 };
 
 const EDITOR_BLOCK_SELECTOR = "[data-editor-block]";
+const SECTION_END_DROP_ID = "section-drop:end";
+const POINT_END_DROP_PREFIX = "point-drop:end:";
+const BEAT_END_DROP_PREFIX = "beat-drop:end:";
 const EDITOR_SCROLL_TARGET_SELECTOR = ".section-block, .point-block, .beat-block";
+const DRAG_PREVIEW_ATTR = "data-drag-preview-id";
 type EditorBlockRole = "section" | "point" | "beat" | "beat-body";
 
 function isVisibleEditorBlock(element: HTMLElement) {
@@ -214,19 +234,16 @@ function blockMenuKey(menu: BlockMenuState) {
   return `beat:${menu.beatId}`;
 }
 
-function SortableBlock({ children, className, id }: SortableBlockProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+function SortableBlock({ children, className, data, id }: SortableBlockProps) {
+  const { attributes, listeners, setNodeRef, isDragging } = useSortable({
+    data,
     id,
   });
 
   return (
     <div
       ref={setNodeRef}
-      className={cn(className, isDragging && "opacity-70")}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-      }}
+      className={cn(className, isDragging && "pointer-events-none opacity-0")}
     >
       {children({
         attributes: attributes as unknown as Record<string, unknown>,
@@ -234,6 +251,66 @@ function SortableBlock({ children, className, id }: SortableBlockProps) {
         listeners: listeners as Record<string, unknown> | undefined,
       })}
     </div>
+  );
+}
+
+function DroppableZone({
+  children,
+  className,
+  data,
+  id,
+}: {
+  children: ReactNode;
+  className?: string;
+  data?: Record<string, unknown>;
+  id: string;
+}) {
+  const { isOver, setNodeRef } = useDroppable({ data, id });
+
+  return (
+    <div ref={setNodeRef} className={cn(className, isOver && "ring-1 ring-ink/20")}>
+      {children}
+    </div>
+  );
+}
+
+function DropIndicator({ active }: { active: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none my-1 h-0 border-t border-transparent opacity-0 transition-opacity",
+        active && "border-ink/50 opacity-100",
+      )}
+    />
+  );
+}
+
+function DragPreview({ height, html, width }: { height: number; html: string; width: number }) {
+  const previewRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const root = previewRef.current;
+
+    if (!root) {
+      return;
+    }
+
+    root.querySelectorAll<HTMLElement>("[contenteditable='true']").forEach((element) => {
+      element.setAttribute("contenteditable", "false");
+    });
+    root.querySelectorAll<HTMLElement>("textarea, input, button, [role='textbox']").forEach((element) => {
+      element.setAttribute("tabindex", "-1");
+    });
+  }, [html]);
+
+  return (
+    <div
+      ref={previewRef}
+      className="pointer-events-none"
+      style={{ height, width }}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
   );
 }
 
@@ -650,6 +727,105 @@ function refreshLabelSnapshotsMatch(
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+function pointEndDropId(sectionId: string) {
+  return `${POINT_END_DROP_PREFIX}${sectionId}`;
+}
+
+function beatEndDropId(pointId: string) {
+  return `${BEAT_END_DROP_PREFIX}${pointId}`;
+}
+
+function parsePointEndDropSectionId(id: string) {
+  return id.startsWith(POINT_END_DROP_PREFIX) ? id.slice(POINT_END_DROP_PREFIX.length) : null;
+}
+
+function parseBeatEndDropPointId(id: string) {
+  return id.startsWith(BEAT_END_DROP_PREFIX) ? id.slice(BEAT_END_DROP_PREFIX.length) : null;
+}
+
+function findPointLocation(document: WritingDocument, pointId: string) {
+  for (const section of document.sections) {
+    const pointIndex = section.points.findIndex((point) => point.id === pointId);
+
+    if (pointIndex >= 0) {
+      return {
+        point: section.points[pointIndex],
+        pointIndex,
+        section,
+      };
+    }
+  }
+
+  return null;
+}
+
+function findBeatLocation(document: WritingDocument, beatId: string) {
+  for (const section of document.sections) {
+    for (const point of section.points) {
+      const beatIndex = point.beats.findIndex((beat) => beat.id === beatId);
+
+      if (beatIndex >= 0) {
+        return {
+          beat: point.beats[beatIndex],
+          beatIndex,
+          point,
+          section,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+function createActiveDragState(id: string, kind: DragKind): ActiveDragState | null {
+  const element = document.querySelector<HTMLElement>(`[${DRAG_PREVIEW_ATTR}="${id}"]`);
+
+  if (!element) {
+    return null;
+  }
+
+  const { height, width } = element.getBoundingClientRect();
+
+  return {
+    height,
+    html: element.outerHTML,
+    id,
+    kind,
+    width,
+  };
+}
+
+const collisionDetection: CollisionDetection = (args) => {
+  const activeKind = args.active.data.current?.kind;
+  const droppableContainers = args.droppableContainers.filter((container) => {
+    if (activeKind === "section") {
+      return container.id === SECTION_END_DROP_ID || container.data.current?.kind === "section";
+    }
+
+    if (activeKind === "point") {
+      return (
+        container.data.current?.kind === "point" ||
+        String(container.id).startsWith(POINT_END_DROP_PREFIX)
+      );
+    }
+
+    if (activeKind === "beat") {
+      return (
+        container.data.current?.kind === "beat" ||
+        String(container.id).startsWith(BEAT_END_DROP_PREFIX)
+      );
+    }
+
+    return false;
+  });
+
+  return pointerWithin({
+    ...args,
+    droppableContainers,
+  });
+};
+
 function outlineToDocument(result: OutlineResult, existing: WritingDocument): WritingDocument {
   return {
     ...existing,
@@ -844,6 +1020,8 @@ export function WorkspaceShell({
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [pendingEditorFocus, setPendingEditorFocus] = useState<PendingEditorFocus | null>(null);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [activeDrag, setActiveDrag] = useState<ActiveDragState | null>(null);
+  const [activeDropId, setActiveDropId] = useState<string | null>(null);
   const [isNavigating, startNavigation] = useTransition();
   const blockMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
@@ -872,6 +1050,8 @@ export function WorkspaceShell({
   const reorderSections = useWorkspaceStore((state) => state.reorderSections);
   const reorderPoints = useWorkspaceStore((state) => state.reorderPoints);
   const reorderBeats = useWorkspaceStore((state) => state.reorderBeats);
+  const movePoint = useWorkspaceStore((state) => state.movePoint);
+  const moveBeat = useWorkspaceStore((state) => state.moveBeat);
   const replaceDocument = useWorkspaceStore((state) => state.replaceDocument);
   const saveComment = useWorkspaceStore((state) => state.saveComment);
   const saveSuggestions = useWorkspaceStore((state) => state.saveSuggestions);
@@ -1447,17 +1627,159 @@ export function WorkspaceShell({
     }
   };
 
-  const handleSectionDragEnd = (event: DragEndEvent) => {
-    if (!event.over || event.active.id === event.over.id) {
+  const resetDragState = () => {
+    setActiveDrag(null);
+    setActiveDropId(null);
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const kind = event.active.data.current?.kind as DragKind | undefined;
+
+    if (!kind) {
       return;
     }
 
-    const activeIndex = selectedDocument.sections.findIndex((section) => section.id === event.active.id);
-    const overIndex = selectedDocument.sections.findIndex((section) => section.id === event.over?.id);
+    setActiveDrag(createActiveDragState(String(event.active.id), kind));
+  };
 
-    if (activeIndex >= 0 && overIndex >= 0) {
-      reorderSections(selectedDocument.id, activeIndex, overIndex);
+  const handleDragOver = (event: DragOverEvent) => {
+    setActiveDropId(event.over ? String(event.over.id) : null);
+  };
+
+  const handleDragCancel = () => {
+    resetDragState();
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const activeId = String(event.active.id);
+    const overId = event.over ? String(event.over.id) : null;
+    const drag = activeDrag;
+
+    resetDragState();
+
+    if (!drag || !overId) {
+      return;
     }
+
+    if (drag.kind === "section") {
+      const activeIndex = selectedDocument.sections.findIndex((section) => section.id === activeId);
+
+      if (activeIndex < 0) {
+        return;
+      }
+
+      if (overId === SECTION_END_DROP_ID) {
+        const endIndex = selectedDocument.sections.length - 1;
+
+        if (activeIndex !== endIndex) {
+          reorderSections(selectedDocument.id, activeIndex, endIndex);
+        }
+
+        return;
+      }
+
+      if (activeId === overId) {
+        return;
+      }
+
+      const overIndex = selectedDocument.sections.findIndex((section) => section.id === overId);
+
+      if (activeIndex >= 0 && overIndex >= 0 && activeIndex !== overIndex) {
+        reorderSections(selectedDocument.id, activeIndex, overIndex);
+      }
+
+      return;
+    }
+
+    if (drag.kind === "point") {
+      const activeLocation = findPointLocation(selectedDocument, activeId);
+
+      if (!activeLocation) {
+        return;
+      }
+
+      const overLocation = findPointLocation(selectedDocument, overId);
+      const targetSectionId = overLocation?.section.id ?? parsePointEndDropSectionId(overId);
+
+      if (!targetSectionId) {
+        return;
+      }
+
+      const targetSection = selectedDocument.sections.find((section) => section.id === targetSectionId);
+
+      if (!targetSection) {
+        return;
+      }
+
+      const targetIndex = overLocation ? overLocation.pointIndex : targetSection.points.length;
+
+      if (activeLocation.section.id === targetSectionId) {
+        if (activeLocation.pointIndex !== targetIndex) {
+          reorderPoints(selectedDocument.id, activeLocation.section.id, activeLocation.pointIndex, targetIndex);
+        }
+
+        return;
+      }
+
+      movePoint(
+        selectedDocument.id,
+        activeLocation.section.id,
+        targetSectionId,
+        activeLocation.point.id,
+        targetIndex,
+      );
+
+      return;
+    }
+
+    const activeLocation = findBeatLocation(selectedDocument, activeId);
+
+    if (!activeLocation) {
+      return;
+    }
+
+    const overLocation = findBeatLocation(selectedDocument, overId);
+    const targetPointId = overLocation?.point.id ?? parseBeatEndDropPointId(overId);
+
+    if (!targetPointId) {
+      return;
+    }
+
+    const targetPointLocation =
+      overLocation ??
+      selectedDocument.sections
+        .flatMap((section) => section.points.map((point) => ({ point, section })))
+        .find((entry) => entry.point.id === targetPointId);
+
+    if (!targetPointLocation) {
+      return;
+    }
+
+    const targetIndex = overLocation ? overLocation.beatIndex : targetPointLocation.point.beats.length;
+
+    if (activeLocation.point.id === targetPointLocation.point.id) {
+      if (activeLocation.beatIndex !== targetIndex) {
+        reorderBeats(
+          selectedDocument.id,
+          activeLocation.section.id,
+          activeLocation.point.id,
+          activeLocation.beatIndex,
+          targetIndex,
+        );
+      }
+
+      return;
+    }
+
+    moveBeat(
+      selectedDocument.id,
+      activeLocation.section.id,
+      activeLocation.point.id,
+      targetPointLocation.section.id,
+      targetPointLocation.point.id,
+      activeLocation.beat.id,
+      targetIndex,
+    );
   };
 
   const moveStructuredEditorFocus = (currentTarget: HTMLElement, direction: -1 | 1) => {
@@ -1862,8 +2184,11 @@ export function WorkspaceShell({
 
     return (
       <DndContext
-        collisionDetection={closestCenter}
-        onDragEnd={handleSectionDragEnd}
+        collisionDetection={collisionDetection}
+        onDragCancel={handleDragCancel}
+        onDragEnd={handleDragEnd}
+        onDragOver={handleDragOver}
+        onDragStart={handleDragStart}
         sensors={sensors}
       >
         <SortableContext
@@ -1871,92 +2196,90 @@ export function WorkspaceShell({
           strategy={verticalListSortingStrategy}
         >
           {selectedDocument.sections.map((section) => (
-            <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
-              {({ attributes, listeners }) => (
-                <section>
-                  <div aria-hidden="true" className={cn(mode === "outline" ? "py-2" : "py-8")}>
-                    <div className="border-t border-line" />
-                  </div>
-                  <div className="section-label-row relative">
-                    <div className="section-label-anchor relative">
-                      <BlockControls
-                        addLabel="Add section"
-                        containerRef={
-                          openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
-                            ? blockMenuRef
-                            : undefined
-                        }
-                        dragHandleProps={{ attributes, listeners }}
-                        menu={
-                          <MenuAction destructive onClick={() => handleDeleteSection(section.id)}>
-                            Delete section
-                          </MenuAction>
-                        }
-                        menuOpen={
-                          openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
-                        }
-                        onAdd={handleAddSection}
-                        onMenuToggle={() => toggleBlockMenu({ kind: "section", sectionId: section.id })}
-                        scopeClass="section-controls"
-                      />
-                      <SectionLabelField
-                        mode={mode}
-                        navigationId={section.id}
-                        onKeyDown={(event) => {
-                          handleStructuredEditorEnter(event);
-                          handleStructuredEditorTab(event);
-                        }}
-                        onChange={(event) =>
-                          updateSectionTitle(selectedDocument.id, section.id, event.target.value)
-                        }
-                        placeholder="Untitled section"
-                        value={section.title}
-                      />
-                    </div>
-                  </div>
-
-                  <div className={cn(mode === "outline" ? "pt-0" : "pt-6")}>
-                    {section.points.length === 0 ? (
-                      <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
-                        <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No points</div>
-                        <div className="mt-3">
-                          <Button onClick={() => handleAddPoint(section.id)} type="button" variant="soft">
-                            Add point
-                          </Button>
+            <div key={section.id}>
+              <DropIndicator active={activeDrag?.kind === "section" && activeDropId === section.id} />
+              <SortableBlock
+                className="section-block bg-paper"
+                data={{ kind: "section" }}
+                id={section.id}
+              >
+                  {({ attributes, listeners }) => (
+                    <section {...{ [DRAG_PREVIEW_ATTR]: section.id }}>
+                      <div aria-hidden="true" className={cn(mode === "outline" ? "py-2" : "py-8")}>
+                        <div className="border-t border-line" />
+                      </div>
+                      <div className="section-label-row relative">
+                        <div className="section-label-anchor relative">
+                          <BlockControls
+                            addLabel="Add section"
+                            containerRef={
+                              openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
+                                ? blockMenuRef
+                                : undefined
+                            }
+                            dragHandleProps={{ attributes, listeners }}
+                            menu={
+                              <MenuAction destructive onClick={() => handleDeleteSection(section.id)}>
+                                Delete section
+                              </MenuAction>
+                            }
+                            menuOpen={
+                              openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
+                            }
+                            onAdd={handleAddSection}
+                            onMenuToggle={() => toggleBlockMenu({ kind: "section", sectionId: section.id })}
+                            scopeClass="section-controls"
+                          />
+                          <SectionLabelField
+                            mode={mode}
+                            navigationId={section.id}
+                            onKeyDown={(event) => {
+                              handleStructuredEditorEnter(event);
+                              handleStructuredEditorTab(event);
+                            }}
+                            onChange={(event) =>
+                              updateSectionTitle(selectedDocument.id, section.id, event.target.value)
+                            }
+                            placeholder="Untitled section"
+                            value={section.title}
+                          />
                         </div>
                       </div>
-                    ) : (
-                      <DndContext
-                        collisionDetection={closestCenter}
-                        onDragEnd={(event) => {
-                          if (!event.over || event.active.id === event.over.id) {
-                            return;
-                          }
 
-                          const activeIndex = section.points.findIndex((point) => point.id === event.active.id);
-                          const overIndex = section.points.findIndex((point) => point.id === event.over?.id);
-
-                          if (activeIndex >= 0 && overIndex >= 0) {
-                            reorderPoints(selectedDocument.id, section.id, activeIndex, overIndex);
-                          }
-                        }}
-                        sensors={sensors}
-                      >
+                      <div className={cn(mode === "outline" ? "pt-0" : "pt-6")}>
                         <SortableContext
                           items={section.points.map((point) => point.id)}
                           strategy={verticalListSortingStrategy}
                         >
-                          {section.points.map((point, pointIndex) => (
+                          {section.points.length === 0 ? (
+                            <DroppableZone id={pointEndDropId(section.id)}>
+                              <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
+                                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No points</div>
+                                <DropIndicator
+                                  active={activeDrag?.kind === "point" && activeDropId === pointEndDropId(section.id)}
+                                />
+                                <div className="mt-3">
+                                  <Button onClick={() => handleAddPoint(section.id)} type="button" variant="soft">
+                                    Add point
+                                  </Button>
+                                </div>
+                              </div>
+                            </DroppableZone>
+                          ) : (
+                            <>
+                              {section.points.map((point, pointIndex) => (
+                        <div key={point.id}>
+                          <DropIndicator active={activeDrag?.kind === "point" && activeDropId === point.id} />
                         <SortableBlock
-                          key={point.id}
                           className={cn(
                             "point-block bg-paper",
                             mode === "outline" ? "pl-6 py-0" : mode === "draft" ? "py-0" : "px-4 py-0",
                           )}
+                          data={{ kind: "point", sectionId: section.id }}
                           id={point.id}
                         >
                           {({ attributes: pointAttributes, listeners: pointListeners }) => (
-                            <>
+                            <div {...{ [DRAG_PREVIEW_ATTR]: point.id }}>
                               <div className={cn("point-label-row relative", mode === "outline" ? "pt-0" : "pt-4")}>
                                 <div className="point-label-anchor relative">
                                   <BlockControls
@@ -2060,65 +2383,50 @@ export function WorkspaceShell({
                               </div>
 
                               <div className={cn(mode === "outline" ? "pt-0" : "pt-4")}>
-                                {point.beats.length === 0 ? (
-                                  <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
-                                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No beats</div>
-                                    <div className="mt-3">
-                                      <Button
-                                        onClick={() => handleAddBeat(section.id, point.id)}
-                                        type="button"
-                                        variant="soft"
-                                      >
-                                        Add beat
-                                      </Button>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <DndContext
-                                    collisionDetection={closestCenter}
-                                    onDragEnd={(event) => {
-                                      if (!event.over || event.active.id === event.over.id) {
-                                        return;
-                                      }
-
-                                      const activeIndex = point.beats.findIndex(
-                                        (beat) => beat.id === event.active.id,
-                                      );
-                                      const overIndex = point.beats.findIndex(
-                                        (beat) => beat.id === event.over?.id,
-                                      );
-
-                                      if (activeIndex >= 0 && overIndex >= 0) {
-                                        reorderBeats(
-                                          selectedDocument.id,
-                                          section.id,
-                                          point.id,
-                                          activeIndex,
-                                          overIndex,
-                                        );
-                                      }
-                                    }}
-                                    sensors={sensors}
-                                  >
-                                    <SortableContext
-                                      items={point.beats.map((beat) => beat.id)}
-                                      strategy={verticalListSortingStrategy}
-                                    >
+                                <SortableContext
+                                  items={point.beats.map((beat) => beat.id)}
+                                  strategy={verticalListSortingStrategy}
+                                >
+                                  {point.beats.length === 0 ? (
+                                    <DroppableZone id={beatEndDropId(point.id)}>
+                                      <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
+                                        <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No beats</div>
+                                        <DropIndicator
+                                          active={activeDrag?.kind === "beat" && activeDropId === beatEndDropId(point.id)}
+                                        />
+                                        <div className="mt-3">
+                                          <Button
+                                            onClick={() => handleAddBeat(section.id, point.id)}
+                                            type="button"
+                                            variant="soft"
+                                          >
+                                            Add beat
+                                          </Button>
+                                        </div>
+                                      </div>
+                                    </DroppableZone>
+                                  ) : (
+                                    <>
                                       {point.beats.map((beat, beatIndex) => {
                                         const nextBeat = point.beats[beatIndex + 1];
                                         const breakAfterEnabled = nextBeat?.leadingBreak ?? false;
 
                                         return (
+                                    <div key={beat.id}>
+                                      <DropIndicator
+                                        active={activeDrag?.kind === "beat" && activeDropId === beat.id}
+                                      />
                                     <SortableBlock
-                                      key={beat.id}
                                       className={cn(
                                         "beat-block bg-paper",
                                         mode === "outline" ? "pl-12 py-0" : mode === "draft" ? "py-0" : "px-3 py-0",
                                       )}
+                                      data={{ kind: "beat", pointId: point.id, sectionId: section.id }}
                                       id={beat.id}
                                     >
                                       {({ attributes: beatAttributes, listeners: beatListeners }) => (
                                         <div
+                                          {...{ [DRAG_PREVIEW_ATTR]: beat.id }}
                                           className={cn(
                                             "beat-shell relative",
                                             mode === "outline"
@@ -2288,25 +2596,56 @@ export function WorkspaceShell({
                                         </div>
                                       )}
                                     </SortableBlock>
+                                    </div>
                                         );
                                       })}
-                                    </SortableContext>
-                                  </DndContext>
-                                )}
+                                      <DroppableZone id={beatEndDropId(point.id)}>
+                                        <DropIndicator
+                                          active={
+                                            activeDrag?.kind === "beat" &&
+                                            activeDropId === beatEndDropId(point.id)
+                                          }
+                                        />
+                                      </DroppableZone>
+                                    </>
+                                  )}
+                                </SortableContext>
                               </div>
-                            </>
+                            </div>
                           )}
                         </SortableBlock>
+                        </div>
                           ))}
+                              <DroppableZone id={pointEndDropId(section.id)}>
+                                <DropIndicator
+                                  active={
+                                    activeDrag?.kind === "point" &&
+                                    activeDropId === pointEndDropId(section.id)
+                                  }
+                                />
+                              </DroppableZone>
+                            </>
+                          )}
                         </SortableContext>
-                      </DndContext>
-                    )}
-                  </div>
-                </section>
-              )}
-            </SortableBlock>
+                      </div>
+                    </section>
+                  )}
+                </SortableBlock>
+            </div>
           ))}
+          <DroppableZone id={SECTION_END_DROP_ID}>
+            <DropIndicator active={activeDrag?.kind === "section" && activeDropId === SECTION_END_DROP_ID} />
+          </DroppableZone>
         </SortableContext>
+        <DragOverlay dropAnimation={null}>
+          {activeDrag ? (
+            <DragPreview
+              height={activeDrag.height}
+              html={activeDrag.html}
+              width={activeDrag.width}
+            />
+          ) : null}
+        </DragOverlay>
       </DndContext>
     );
   };
