@@ -452,7 +452,7 @@ function PointLabelField({
       mode={mode}
       navigationId={navigationId}
       navigationRole="point"
-      className={className}
+      className={cn("px-0", className)}
       onKeyDown={onKeyDown}
       style={{
         fontSize: "2.25rem",
@@ -477,7 +477,7 @@ function SectionLabelField({
       mode={mode}
       navigationId={navigationId}
       navigationRole="section"
-      className={cn("section-label-field", className)}
+      className={cn("section-label-field px-0", className)}
       omitBaseFontSize
       onKeyDown={onKeyDown}
       style={style}
@@ -1775,7 +1775,7 @@ export function WorkspaceShell({
           {selectedDocument.sections.map((section) => (
             <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
               {({ attributes, listeners }) => (
-                <section className="px-4">
+                <section>
                   <div aria-hidden="true" className="py-8">
                     <div className="border-t border-line" />
                   </div>
