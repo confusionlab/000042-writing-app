@@ -1,6 +1,7 @@
 import "server-only";
 
 import { callStructuredAi } from "@/lib/ai/openrouter";
+import { validateRefreshLabelsResult } from "@/lib/ai/refresh-labels";
 import {
   outlinePrompt,
   refreshLabelsPrompt,
@@ -81,7 +82,7 @@ export async function runServerAiTask(task: unknown, payload: unknown) {
     case "refreshLabels": {
       const input = refreshLabelsInputSchema.parse(payload);
 
-      return callStructuredAi(
+      const result = await callStructuredAi(
         {
           name: "refresh_labels",
           prompt: refreshLabelsPrompt,
@@ -89,6 +90,8 @@ export async function runServerAiTask(task: unknown, payload: unknown) {
         },
         input,
       );
+
+      return validateRefreshLabelsResult(input, result);
     }
 
     default: {

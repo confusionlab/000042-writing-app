@@ -45,6 +45,16 @@ export const pointSnapshotSchema = z.object({
   text: z.string().min(1),
 });
 
+export const beatSnapshotSchema = z.object({
+  id: z.string(),
+  label: z.string().optional(),
+  text: z.string().trim().min(1),
+});
+
+export const refreshLabelsPointSchema = pointSnapshotSchema.extend({
+  beats: z.array(beatSnapshotSchema).min(1),
+});
+
 export const rewriteInputSchema = z.object({
   documentTitle: z.string().trim().min(1),
   instruction: z.string().trim().min(1).max(320),
@@ -102,7 +112,7 @@ export const structureResultSchema = z.object({
 });
 
 export const refreshLabelsInputSchema = z.object({
-  points: z.array(pointSnapshotSchema).min(1),
+  points: z.array(refreshLabelsPointSchema).min(1),
 });
 
 export const refreshLabelsResultSchema = z.object({
@@ -110,9 +120,8 @@ export const refreshLabelsResultSchema = z.object({
     z.object({
       beats: z.array(
         z.object({
+          beatId: z.string(),
           label: z.string().trim().min(1).max(80),
-          pointId: z.string(),
-          text: z.string().trim().min(1),
         }),
       ),
       label: z.string().trim().min(1).max(80),

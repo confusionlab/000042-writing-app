@@ -42,6 +42,7 @@ import { EditableField } from "@/components/ui/editable-field";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type OutlineResult,
+  type RefreshLabelsInput,
   type RefreshLabelsResult,
   type ReviewResult,
   type RewriteResult,
@@ -95,6 +96,8 @@ type PointSnapshot = {
   sectionTitle: string;
   text: string;
 };
+
+type RefreshLabelSnapshot = RefreshLabelsInput["points"][number];
 
 type SortableBlockProps = {
   children: (dragHandleProps: {
@@ -360,6 +363,30 @@ function emptyPointSnapshot(document: WritingDocument) {
       text: pointToParagraph(point).text,
     })),
   );
+}
+
+function createRefreshLabelSnapshot(document: WritingDocument): RefreshLabelsInput["points"] {
+  return document.sections.flatMap((section) =>
+    section.points.map<RefreshLabelSnapshot>((point) => ({
+      beats: point.beats.map((beat) => ({
+        id: beat.id,
+        label: beat.label,
+        text: beat.content,
+      })),
+      id: point.id,
+      label: point.label,
+      sectionId: section.id,
+      sectionTitle: section.title,
+      text: pointToParagraph(point).text,
+    })),
+  );
+}
+
+function refreshLabelSnapshotsMatch(
+  left: RefreshLabelsInput["points"],
+  right: RefreshLabelsInput["points"],
+) {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function outlineToDocument(result: OutlineResult, existing: WritingDocument): WritingDocument {
@@ -736,6 +763,10 @@ export function WorkspaceShell({
     () => (selectedDocument ? emptyPointSnapshot(selectedDocument) : []),
     [selectedDocument],
   );
+  const currentRefreshLabelSnapshots = useMemo(
+    () => (selectedDocument ? createRefreshLabelSnapshot(selectedDocument) : []),
+    [selectedDocument],
+  );
 
   if (!hydrated || !selectedDocument || !selectedFolderId) {
     return (
@@ -1020,26 +1051,52 @@ export function WorkspaceShell({
   };
 
   const refreshLabels = async () => {
+    const documentId = selectedDocument.id;
+    const requestedSnapshots = currentRefreshLabelSnapshots;
+
     setBusyTask("labels");
     try {
       const result: RefreshLabelsResult = await refreshLabelsAction({
-        points: currentPointSnapshots,
+        points: requestedSnapshots,
       });
 
-      result.points.forEach((entry) => {
-        const section = selectedDocument.sections.find((candidate) =>
-          candidate.points.some((point) => point.id === entry.pointId),
-        );
-        const point = section?.points.find((candidate) => candidate.id === entry.pointId);
+      const latestDocument = useWorkspaceStore
+        .getState()
+        .documents.find((document) => document.id === documentId);
 
-        if (!section || !point) {
-          return;
+      if (!latestDocument) {
+        throw new Error("Document no longer exists.");
+      }
+
+      if (!refreshLabelSnapshotsMatch(requestedSnapshots, createRefreshLabelSnapshot(latestDocument))) {
+        throw new Error("Document changed while labels were refreshing. Retry the refresh.");
+      }
+
+      const pointLocationById = new Map(
+        latestDocument.sections.flatMap((section) =>
+          section.points.map((point) => [point.id, { point, sectionId: section.id }] as const),
+        ),
+      );
+
+      result.points.forEach((entry) => {
+        const location = pointLocationById.get(entry.pointId);
+
+        if (!location) {
+          throw new Error(`Point ${entry.pointId} was not found while applying labels.`);
         }
 
-        updatePointLabel(selectedDocument.id, section.id, point.id, entry.label);
-        point.beats.forEach((beat, index) => {
-          updateBeat(selectedDocument.id, section.id, point.id, beat.id, {
-            label: entry.beats[index]?.label ?? beat.label,
+        const beatLabelById = new Map(entry.beats.map((beat) => [beat.beatId, beat.label]));
+
+        updatePointLabel(documentId, location.sectionId, location.point.id, entry.label);
+        location.point.beats.forEach((beat) => {
+          const nextLabel = beatLabelById.get(beat.id);
+
+          if (!nextLabel) {
+            throw new Error(`Beat ${beat.id} was not returned by the label refresh.`);
+          }
+
+          updateBeat(documentId, location.sectionId, location.point.id, beat.id, {
+            label: nextLabel,
             labelStatus: "fresh",
           });
         });

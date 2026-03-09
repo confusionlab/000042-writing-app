@@ -43,5 +43,9 @@ export const refreshLabelsPrompt = `You rename point and beat labels for a struc
 Rules:
 - Labels should describe intent, not sound polished.
 - Keep labels short, skimmable, and functional.
+- Capitalize each label.
 - Do not rewrite prose.
+- Return exactly one point entry for every input point.
+- Preserve every pointId and beatId exactly as provided.
+- Return exactly one beat label for every input beat. Do not add, remove, merge, or reorder beats.
 - Return valid JSON only.`;

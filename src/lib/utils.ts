@@ -47,3 +47,16 @@ export function downloadTextFile(
 export function formatTimestamp(value: string) {
   return timestampFormatter.format(new Date(value));
 }
+
+export function normalizeLabelText(value: string) {
+  const normalized = value.replace(/\s+/g, " ").trim();
+
+  if (!normalized) {
+    return "";
+  }
+
+  return normalized.replace(
+    /^([^\p{L}]*)((?:\p{L}))/u,
+    (_, prefix: string, initial: string) => `${prefix}${initial.toUpperCase()}`,
+  );
+}

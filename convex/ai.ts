@@ -20,6 +20,7 @@ import {
   structureInputSchema,
   structureResultSchema,
 } from "../src/lib/ai/schemas";
+import { validateRefreshLabelsResult } from "../src/lib/ai/refresh-labels";
 import { z } from "zod";
 
 const pointSnapshotValidator = v.object({
@@ -27,6 +28,12 @@ const pointSnapshotValidator = v.object({
   label: v.optional(v.string()),
   sectionId: v.string(),
   sectionTitle: v.string(),
+  text: v.string(),
+});
+
+const beatSnapshotValidator = v.object({
+  id: v.string(),
+  label: v.optional(v.string()),
   text: v.string(),
 });
 
@@ -56,7 +63,16 @@ const structureInputValidator = v.object({
 });
 
 const refreshLabelsInputValidator = v.object({
-  points: v.array(pointSnapshotValidator),
+  points: v.array(
+    v.object({
+      beats: v.array(beatSnapshotValidator),
+      id: v.string(),
+      label: v.optional(v.string()),
+      sectionId: v.string(),
+      sectionTitle: v.string(),
+      text: v.string(),
+    }),
+  ),
 });
 
 const outlineInputValidator = v.object({
@@ -153,6 +169,12 @@ export const refreshLabels = action({
   args: refreshLabelsInputValidator,
   handler: async (_, payload) => {
     const input = refreshLabelsInputSchema.parse(payload);
-    return callStructuredAction(input, refreshLabelsPrompt, refreshLabelsResultSchema, "convex_labels");
+    const result = await callStructuredAction(
+      input,
+      refreshLabelsPrompt,
+      refreshLabelsResultSchema,
+      "convex_labels",
+    );
+    return validateRefreshLabelsResult(input, result);
   },
 });
