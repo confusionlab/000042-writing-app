@@ -407,6 +407,7 @@ export function WorkspaceShell({
   const [mode, setMode] = useState<EditorMode>("write");
   const [selection, setSelection] = useState<ActiveSelection | null>(null);
   const [selectionInstruction, setSelectionInstruction] = useState("");
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
   const [structurePreview, setStructurePreview] = useState<StructureResult | null>(null);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<string | null>(null);
@@ -536,6 +537,12 @@ export function WorkspaceShell({
   }, [mode, selection]);
 
   useEffect(() => {
+    if (activeCommentId && !deferredComments.some((comment) => comment.id === activeCommentId)) {
+      setActiveCommentId(null);
+    }
+  }, [activeCommentId, deferredComments]);
+
+  useEffect(() => {
     setTitleDraft(null);
   }, [selectedDocument?.id, selectedDocument?.title]);
 
@@ -623,6 +630,7 @@ export function WorkspaceShell({
       return;
     }
 
+    setActiveCommentId(null);
     setSelectionInstruction("");
     setSelection(nextSelection);
   };
@@ -669,6 +677,7 @@ export function WorkspaceShell({
     if (!settings.autoGenerateSuggestions) {
       setSelectionInstruction("");
       setSelection(null);
+      setActiveCommentId(null);
       return;
     }
 
@@ -703,6 +712,7 @@ export function WorkspaceShell({
       captureClientEvent("rewrite_suggestion_generated", { source: "selection" });
       setSelectionInstruction("");
       setSelection(null);
+      setActiveCommentId(null);
       setAiMessage("Rewrite options generated.");
     } catch (error) {
       setAiMessage(error instanceof Error ? error.message : "Rewrite generation failed.");
@@ -921,14 +931,29 @@ export function WorkspaceShell({
                 {section.points.map((point) => {
                   const paragraph = pointToParagraph(point);
                   const pointComments = commentsByPointId[point.id] ?? [];
+                  const activePointComment =
+                    pointComments.find((comment) => comment.id === activeCommentId) ?? null;
 
                   return (
                     <div key={point.id}>
                       <div className="relative">
                         <PolishPointEditor
+                          activeCommentId={activePointComment?.id ?? null}
+                          comments={pointComments.map((comment) => ({
+                            end: comment.anchor.end,
+                            id: comment.id,
+                            start: comment.anchor.start,
+                          }))}
                           onChange={(nextText) => {
                             replacePoint(selectedDocument.id, section.id, point.id, (currentPoint) =>
                               resegmentPoint(currentPoint, nextText),
+                            );
+                          }}
+                          onCommentClick={(commentId) => {
+                            setSelection(null);
+                            setSelectionInstruction("");
+                            setActiveCommentId((currentId) =>
+                              currentId === commentId ? null : commentId,
                             );
                           }}
                           onSelectionChange={handleSelectionChange}
@@ -972,15 +997,16 @@ export function WorkspaceShell({
                           </div>
                         ) : null}
                       </div>
-                      {pointComments.length ? (
+                      {activePointComment ? (
                         <div className="space-y-3 pt-2">
-                          {pointComments.map((comment) => {
+                          {(() => {
+                            const comment = activePointComment;
                             const commentSuggestions = (suggestionsByCommentId[comment.id] ?? []).sort(
                               (left, right) => left.index - right.index,
                             );
 
                             return (
-                              <article key={comment.id} className="border border-line bg-paper-2 p-4">
+                              <article className="border border-line bg-paper-2 p-4">
                                 <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
                                   {comment.origin === "ai" ? "AI review" : "User comment"}
                                 </div>
@@ -1029,7 +1055,7 @@ export function WorkspaceShell({
                                 </div>
                               </article>
                             );
-                          })}
+                          })()}
                         </div>
                       ) : null}
                     </div>

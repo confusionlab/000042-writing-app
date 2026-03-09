@@ -20,7 +20,14 @@ type SelectionPayload = {
 
 type PolishPointEditorProps = {
   className?: string;
+  comments?: Array<{
+    end: number;
+    id: string;
+    start: number;
+  }>;
+  activeCommentId?: string | null;
   onChange: (nextText: string) => void;
+  onCommentClick?: (commentId: string) => void;
   onSelectionChange: (selection: SelectionPayload | null) => void;
   placeholder?: string;
   pointId: string;
@@ -51,6 +58,13 @@ type HighlightRect = {
   left: number;
   top: number;
   width: number;
+};
+
+type CommentOverlay = {
+  end: number;
+  id: string;
+  rects: HighlightRect[];
+  start: number;
 };
 
 function trimSentenceBounds(text: string, start: number, end: number) {
@@ -233,8 +247,11 @@ function getOverlayPosition(rects: HighlightRect[], container: HTMLDivElement | 
 }
 
 export function PolishPointEditor({
+  activeCommentId,
   className,
+  comments = [],
   onChange,
+  onCommentClick,
   onSelectionChange,
   placeholder = "Refine the paragraph without breaking the point boundary.",
   pointId,
@@ -244,6 +261,7 @@ export function PolishPointEditor({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [hoveredSentence, setHoveredSentence] = useState<SentenceSpan | null>(null);
   const [hoverRects, setHoverRects] = useState<HighlightRect[]>([]);
+  const [commentOverlays, setCommentOverlays] = useState<CommentOverlay[]>([]);
   const isPointerDownRef = useRef(false);
   const editor = useEditor({
     content: textToEditorHtml(text),
@@ -334,8 +352,116 @@ export function PolishPointEditor({
     };
   }, [onSelectionChange]);
 
+  useEffect(() => {
+    if (!editor) {
+      return;
+    }
+
+    const updateCommentOverlays = () => {
+      const container = containerRef.current;
+
+      if (!container) {
+        return;
+      }
+
+      setCommentOverlays(
+        comments
+          .map((comment) => {
+            const from = getDocPosForTextOffset(editor, comment.start);
+            const to = getDocPosForTextOffset(editor, comment.end);
+            const rects =
+              to > from ? getRangeClientRects(editor, container, from, to) : [];
+
+            return {
+              ...comment,
+              rects,
+            };
+          })
+          .filter((comment) => comment.rects.length > 0),
+      );
+    };
+
+    const frame = window.requestAnimationFrame(updateCommentOverlays);
+    const resizeObserver = new ResizeObserver(() => {
+      updateCommentOverlays();
+    });
+
+    if (containerRef.current) {
+      resizeObserver.observe(containerRef.current);
+    }
+
+    window.addEventListener("resize", updateCommentOverlays);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", updateCommentOverlays);
+    };
+  }, [comments, editor, text]);
+
+  const findCommentAtPointer = (clientX: number, clientY: number) => {
+    const containerRect = containerRef.current?.getBoundingClientRect();
+
+    if (!containerRect) {
+      return null;
+    }
+
+    const localX = clientX - containerRect.left;
+    const localY = clientY - containerRect.top;
+    const overlays = [...commentOverlays].sort((left, right) => {
+      if (left.id === activeCommentId) {
+        return -1;
+      }
+
+      if (right.id === activeCommentId) {
+        return 1;
+      }
+
+      return left.start - right.start;
+    });
+
+    return (
+      overlays.find((comment) =>
+        comment.rects.some(
+          (rect) =>
+            localX >= rect.left &&
+            localX <= rect.left + rect.width &&
+            localY >= rect.top &&
+            localY <= rect.top + rect.height,
+        ),
+      ) ?? null
+    );
+  };
+
   return (
     <div ref={containerRef} className={cn("relative bg-transparent px-0 py-4", className)}>
+      {commentOverlays.length > 0 ? (
+        <div className="pointer-events-none absolute inset-0">
+          {commentOverlays.map((comment) =>
+            comment.rects.map((rect, index) => {
+              const isActive = comment.id === activeCommentId;
+
+              return (
+                <div
+                  key={`${comment.id}-${rect.left}-${rect.top}-${rect.width}-${index}`}
+                  className={cn(
+                    "absolute rounded-[4px] border-b-2 transition-colors",
+                    isActive
+                      ? "border-b-amber-700 bg-amber-200/80"
+                      : "border-b-amber-600/80 bg-amber-200/45",
+                  )}
+                  style={{
+                    height: `${rect.height}px`,
+                    left: `${rect.left}px`,
+                    top: `${rect.top}px`,
+                    width: `${rect.width}px`,
+                  }}
+                />
+              );
+            }),
+          )}
+        </div>
+      ) : null}
       {hoverRects.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
           {hoverRects.map((rect, index) => (
@@ -364,6 +490,12 @@ export function PolishPointEditor({
         }}
         onMouseMove={(event) => {
           if (!editor || isPointerDownRef.current) {
+            return;
+          }
+
+          if (findCommentAtPointer(event.clientX, event.clientY)) {
+            setHoveredSentence(null);
+            setHoverRects([]);
             return;
           }
 
@@ -403,10 +535,25 @@ export function PolishPointEditor({
           setHoveredSentence(sentence);
           setHoverRects(getRangeClientRects(editor, containerRef.current, from, to));
         }}
-        onMouseUp={() => {
+        onMouseUp={(event) => {
           isPointerDownRef.current = false;
 
-          if (!editor || !hoveredSentence) {
+          if (!editor) {
+            return;
+          }
+
+          const hoveredComment = findCommentAtPointer(event.clientX, event.clientY);
+
+          if (hoveredComment) {
+            window.getSelection()?.removeAllRanges();
+            setHoveredSentence(null);
+            setHoverRects([]);
+            onSelectionChange(null);
+            onCommentClick?.(hoveredComment.id);
+            return;
+          }
+
+          if (!hoveredSentence) {
             return;
           }
 
@@ -429,7 +576,7 @@ export function PolishPointEditor({
           editor.commands.focus();
         }}
       >
-      <EditorContent editor={editor} />
+        <EditorContent editor={editor} />
       </div>
     </div>
   );
