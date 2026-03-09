@@ -439,21 +439,22 @@ function BlockLabelField({
   );
 }
 
-function PointLabelField({
-  mode: _mode,
+function HighlightedPointLabelField({
   autoFocus,
   className,
-  navigationId,
   onBlur,
   onChange,
   onFocus,
   onKeyDown,
+  navigationId,
   placeholder,
   spellCheck = true,
   style,
   value,
   ...props
-}: { mode: EditorMode; navigationId: string } & ComponentProps<typeof Textarea>) {
+}: {
+  navigationId: string;
+} & Omit<ComponentProps<typeof Textarea>, "multiline">) {
   const pointLabelRef = useRef<HTMLElement | null>(null);
   const mergedStyle = {
     fontSize: "2.25rem",
@@ -514,6 +515,14 @@ function PointLabelField({
       {...props}
     />
   );
+}
+
+function PointLabelField({
+  mode: _mode,
+  navigationId,
+  ...props
+}: { mode: EditorMode; navigationId: string } & ComponentProps<typeof Textarea>) {
+  return <HighlightedPointLabelField navigationId={navigationId} {...props} />;
 }
 
 function SectionLabelField({
