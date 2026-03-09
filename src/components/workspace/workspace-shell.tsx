@@ -448,12 +448,19 @@ export function WorkspaceShell({
   const selectedFolderId = selectedDocument?.folderId ?? null;
 
   const documentComments = useMemo(
-    () => comments.filter((comment) => comment.documentId === selectedDocument?.id),
+    () =>
+      comments.filter(
+        (comment) => comment.documentId === selectedDocument?.id && comment.status === "open",
+      ),
     [comments, selectedDocument?.id],
   );
   const deferredComments = useDeferredValue(documentComments);
   const documentSuggestions = useMemo(
-    () => suggestions.filter((suggestion) => suggestion.documentId === selectedDocument?.id),
+    () =>
+      suggestions.filter(
+        (suggestion) =>
+          suggestion.documentId === selectedDocument?.id && suggestion.status === "ready",
+      ),
     [selectedDocument?.id, suggestions],
   );
   const commentsByPointId = useMemo(
