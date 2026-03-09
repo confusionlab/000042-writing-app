@@ -453,7 +453,6 @@ function PointLabelField({
       navigationRole="point"
       className={className}
       onKeyDown={onKeyDown}
-      wrapperClassName="pb-4"
       style={{
         fontSize: "2.25rem",
         lineHeight: "var(--beat-label-line-height)",
@@ -479,7 +478,6 @@ function SectionLabelField({
       navigationRole="section"
       className={className}
       onKeyDown={onKeyDown}
-      wrapperClassName="pt-4 pb-6"
       style={{
         fontSize: "clamp(2.75rem, 5vw, 4rem)",
         lineHeight: 1,
@@ -1545,7 +1543,10 @@ export function WorkspaceShell({
       return (
         <div className="space-y-8">
           {selectedDocument.sections.map((section) => (
-            <section key={section.id} className="space-y-5">
+            <section key={section.id}>
+              <div aria-hidden="true" className="py-8">
+                <div className="border-t border-line" />
+              </div>
               <div>
                 <SectionLabelField
                   mode={mode}
@@ -1557,7 +1558,7 @@ export function WorkspaceShell({
                   value={section.title}
                 />
               </div>
-              <div className="space-y-4">
+              <div className="pt-6 space-y-4">
                 {section.points.map((point) => {
                   const paragraph = pointToParagraph(point);
                   const pointComments = commentsByPointId[point.id] ?? [];
@@ -1753,6 +1754,9 @@ export function WorkspaceShell({
             <SortableBlock key={section.id} className="section-block bg-paper" id={section.id}>
               {({ attributes, listeners }) => (
                 <section className="px-4">
+                  <div aria-hidden="true" className="py-8">
+                    <div className="border-t border-line" />
+                  </div>
                   <div className="section-label-row relative">
                     <BlockControls
                       addLabel="Add section"
@@ -1789,37 +1793,38 @@ export function WorkspaceShell({
                     />
                   </div>
 
-                  {section.points.length === 0 ? (
-                    <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
-                      <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No points</div>
-                      <div className="mt-3">
-                        <Button onClick={() => handleAddPoint(section.id)} type="button" variant="soft">
-                          Add point
-                        </Button>
+                  <div className="pt-6">
+                    {section.points.length === 0 ? (
+                      <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
+                        <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No points</div>
+                        <div className="mt-3">
+                          <Button onClick={() => handleAddPoint(section.id)} type="button" variant="soft">
+                            Add point
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  ) : (
-                    <DndContext
-                      collisionDetection={closestCenter}
-                      onDragEnd={(event) => {
-                        if (!event.over || event.active.id === event.over.id) {
-                          return;
-                        }
+                    ) : (
+                      <DndContext
+                        collisionDetection={closestCenter}
+                        onDragEnd={(event) => {
+                          if (!event.over || event.active.id === event.over.id) {
+                            return;
+                          }
 
-                        const activeIndex = section.points.findIndex((point) => point.id === event.active.id);
-                        const overIndex = section.points.findIndex((point) => point.id === event.over?.id);
+                          const activeIndex = section.points.findIndex((point) => point.id === event.active.id);
+                          const overIndex = section.points.findIndex((point) => point.id === event.over?.id);
 
-                        if (activeIndex >= 0 && overIndex >= 0) {
-                          reorderPoints(selectedDocument.id, section.id, activeIndex, overIndex);
-                        }
-                      }}
-                      sensors={sensors}
-                    >
-                      <SortableContext
-                        items={section.points.map((point) => point.id)}
-                        strategy={verticalListSortingStrategy}
+                          if (activeIndex >= 0 && overIndex >= 0) {
+                            reorderPoints(selectedDocument.id, section.id, activeIndex, overIndex);
+                          }
+                        }}
+                        sensors={sensors}
                       >
-                        {section.points.map((point, pointIndex) => (
+                        <SortableContext
+                          items={section.points.map((point) => point.id)}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          {section.points.map((point, pointIndex) => (
                         <SortableBlock
                           key={point.id}
                           className={cn(
@@ -1876,55 +1881,56 @@ export function WorkspaceShell({
                                 />
                               </div>
 
-                              {point.beats.length === 0 ? (
-                                <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
-                                  <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No beats</div>
-                                  <div className="mt-3">
-                                    <Button
-                                      onClick={() => handleAddBeat(section.id, point.id)}
-                                      type="button"
-                                      variant="soft"
-                                    >
-                                      Add beat
-                                    </Button>
+                              <div className="pt-4">
+                                {point.beats.length === 0 ? (
+                                  <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
+                                    <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No beats</div>
+                                    <div className="mt-3">
+                                      <Button
+                                        onClick={() => handleAddBeat(section.id, point.id)}
+                                        type="button"
+                                        variant="soft"
+                                      >
+                                        Add beat
+                                      </Button>
+                                    </div>
                                   </div>
-                                </div>
-                              ) : (
-                                <DndContext
-                                  collisionDetection={closestCenter}
-                                  onDragEnd={(event) => {
-                                    if (!event.over || event.active.id === event.over.id) {
-                                      return;
-                                    }
+                                ) : (
+                                  <DndContext
+                                    collisionDetection={closestCenter}
+                                    onDragEnd={(event) => {
+                                      if (!event.over || event.active.id === event.over.id) {
+                                        return;
+                                      }
 
-                                    const activeIndex = point.beats.findIndex(
-                                      (beat) => beat.id === event.active.id,
-                                    );
-                                    const overIndex = point.beats.findIndex(
-                                      (beat) => beat.id === event.over?.id,
-                                    );
-
-                                    if (activeIndex >= 0 && overIndex >= 0) {
-                                      reorderBeats(
-                                        selectedDocument.id,
-                                        section.id,
-                                        point.id,
-                                        activeIndex,
-                                        overIndex,
+                                      const activeIndex = point.beats.findIndex(
+                                        (beat) => beat.id === event.active.id,
                                       );
-                                    }
-                                  }}
-                                  sensors={sensors}
-                                >
-                                  <SortableContext
-                                    items={point.beats.map((beat) => beat.id)}
-                                    strategy={verticalListSortingStrategy}
-                                  >
-                                    {point.beats.map((beat, beatIndex) => {
-                                      const nextBeat = point.beats[beatIndex + 1];
-                                      const breakAfterEnabled = nextBeat?.leadingBreak ?? false;
+                                      const overIndex = point.beats.findIndex(
+                                        (beat) => beat.id === event.over?.id,
+                                      );
 
-                                      return (
+                                      if (activeIndex >= 0 && overIndex >= 0) {
+                                        reorderBeats(
+                                          selectedDocument.id,
+                                          section.id,
+                                          point.id,
+                                          activeIndex,
+                                          overIndex,
+                                        );
+                                      }
+                                    }}
+                                    sensors={sensors}
+                                  >
+                                    <SortableContext
+                                      items={point.beats.map((beat) => beat.id)}
+                                      strategy={verticalListSortingStrategy}
+                                    >
+                                      {point.beats.map((beat, beatIndex) => {
+                                        const nextBeat = point.beats[beatIndex + 1];
+                                        const breakAfterEnabled = nextBeat?.leadingBreak ?? false;
+
+                                        return (
                                     <SortableBlock
                                       key={beat.id}
                                       className={cn(
@@ -2082,18 +2088,20 @@ export function WorkspaceShell({
                                         </div>
                                       )}
                                     </SortableBlock>
-                                      );
-                                    })}
-                                  </SortableContext>
-                                </DndContext>
-                              )}
+                                        );
+                                      })}
+                                    </SortableContext>
+                                  </DndContext>
+                                )}
+                              </div>
                             </>
                           )}
                         </SortableBlock>
-                        ))}
-                      </SortableContext>
-                    </DndContext>
-                  )}
+                          ))}
+                        </SortableContext>
+                      </DndContext>
+                    )}
+                  </div>
                 </section>
               )}
             </SortableBlock>
