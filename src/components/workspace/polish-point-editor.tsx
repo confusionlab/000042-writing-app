@@ -233,23 +233,67 @@ function getRangeClientRects(
     return [];
   }
 
-  const start = editor.view.domAtPos(from);
-  const end = editor.view.domAtPos(to);
+  const containerRect = container.getBoundingClientRect();
+  const charRects: HighlightRect[] = [];
   const range = document.createRange();
 
-  range.setStart(start.node, start.offset);
-  range.setEnd(end.node, end.offset);
+  for (let position = from; position < to; position += 1) {
+    const start = editor.view.domAtPos(position);
+    const end = editor.view.domAtPos(position + 1);
 
-  const containerRect = container.getBoundingClientRect();
+    range.setStart(start.node, start.offset);
+    range.setEnd(end.node, end.offset);
 
-  return Array.from(range.getClientRects())
-    .filter((rect) => rect.width > 0 && rect.height > 0)
-    .map((rect) => ({
+    const rect = Array.from(range.getClientRects()).find(
+      (candidate) => candidate.width > 0 && candidate.height > 0,
+    );
+
+    if (!rect) {
+      continue;
+    }
+
+    charRects.push({
       height: rect.height,
       left: rect.left - containerRect.left,
       top: rect.top - containerRect.top,
       width: rect.width,
-    }));
+    });
+  }
+
+  return mergeCharacterRects(charRects);
+}
+
+function mergeCharacterRects(rects: HighlightRect[]) {
+  if (rects.length === 0) {
+    return rects;
+  }
+
+  const merged: HighlightRect[] = [];
+
+  for (const rect of rects) {
+    const previous = merged.at(-1);
+
+    if (!previous) {
+      merged.push({ ...rect });
+      continue;
+    }
+
+    const sameLine =
+      Math.abs(previous.top - rect.top) <= 1 && Math.abs(previous.height - rect.height) <= 1;
+    const touching =
+      rect.left <= previous.left + previous.width + 1;
+
+    if (sameLine && touching) {
+      previous.width = Math.max(previous.width, rect.left + rect.width - previous.left);
+      previous.height = Math.max(previous.height, rect.height);
+      previous.top = Math.min(previous.top, rect.top);
+      continue;
+    }
+
+    merged.push({ ...rect });
+  }
+
+  return merged;
 }
 
 function getEditorLineHeight(editor: NonNullable<ReturnType<typeof useEditor>>) {
@@ -611,7 +655,7 @@ export function PolishPointEditor({
           {hoverRects.map((rect, index) => (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-${index}`}
-              className="absolute rounded-[3px] bg-sage-soft/70"
+              className="absolute rounded-[3px] bg-amber-200/45"
               style={{
                 height: `${rect.height}px`,
                 left: `${rect.left}px`,

@@ -1161,7 +1161,7 @@ export function WorkspaceShell({
                           >
                             <div className="space-y-3">
                               <Textarea
-                                className="min-h-24"
+                                className="h-28 min-h-0 resize-none overflow-y-auto"
                                 onChange={(event) => setSelectionInstruction(event.target.value)}
                                 onKeyDown={(event) => {
                                   if (event.key === "Enter" && !event.shiftKey) {
