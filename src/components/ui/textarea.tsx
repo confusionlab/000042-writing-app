@@ -37,8 +37,8 @@ export const Textarea = React.forwardRef<
       }}
       className={cn(
         autosize
-          ? "block min-h-0 w-full resize-none overflow-hidden bg-transparent px-3 py-2 text-[15px] leading-7 text-ink outline-none transition placeholder:text-muted"
-          : "block min-h-28 w-full resize-y bg-transparent px-3 py-2 text-[15px] leading-7 text-ink outline-none transition placeholder:text-muted",
+          ? "block min-h-0 w-full resize-none overflow-hidden bg-transparent px-3 py-2 text-[15px] leading-7 text-ink outline-none transition placeholder:text-[var(--placeholder)]"
+          : "block min-h-28 w-full resize-y bg-transparent px-3 py-2 text-[15px] leading-7 text-ink outline-none transition placeholder:text-[var(--placeholder)]",
         className,
       )}
       onInput={(event) => {

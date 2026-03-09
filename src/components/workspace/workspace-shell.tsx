@@ -650,7 +650,7 @@ function DocumentMetaPanel({
       <div className="space-y-16">
         <Textarea
           autosize
-          className="min-h-0 resize-none px-0 py-2 text-center font-serif tracking-[-0.04em] placeholder:text-muted"
+          className="min-h-0 resize-none px-0 py-2 text-center font-serif tracking-[-0.04em] placeholder:text-[var(--placeholder)]"
           onBlur={(event) => {
             onTitleBlur(event.currentTarget.value);
           }}
@@ -678,7 +678,7 @@ function DocumentMetaPanel({
             <div className="absolute bottom-0 left-0 top-0 w-[2px] bg-ink" />
             <Textarea
               autosize
-              className="min-h-0 resize-none px-0 py-0 font-serif placeholder:text-muted"
+              className="min-h-0 resize-none px-0 py-0 font-serif placeholder:text-[var(--placeholder)]"
               onChange={(event) => onThesisChange(event.target.value)}
               placeholder="State the document's thesis in one or two sentences."
               rows={1}
@@ -711,7 +711,7 @@ function DocumentMetaPanel({
                 </span>
                 <Textarea
                   autosize
-                  className="min-h-0 resize-none border-0 px-0 py-0 font-serif placeholder:text-muted"
+                  className="min-h-0 resize-none border-0 px-0 py-0 font-serif placeholder:text-[var(--placeholder)]"
                   onChange={(event) => onToneChange(index, event.target.value)}
                   placeholder={index === toneEditorRows.length - 1 ? "Add a tone" : "Tone"}
                   rows={1}

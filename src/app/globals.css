@@ -6,6 +6,7 @@
   --paper-3: #e5d9ca;
   --ink: #241f1b;
   --muted: #6f645b;
+  --placeholder: rgba(36, 31, 27, 0.3);
   --line: #cdbfae;
   --rose-soft: #f0dfda;
   --rose-line: #d7b8af;
@@ -24,6 +25,7 @@
   --color-ink: var(--ink);
   --color-line: var(--line);
   --color-muted: var(--muted);
+  --color-placeholder: var(--placeholder);
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
   --color-paper-3: var(--paper-3);
@@ -81,7 +83,7 @@ textarea {
 }
 
 .tiptap p.is-editor-empty:first-child::before {
-  color: var(--muted);
+  color: var(--placeholder);
   content: attr(data-placeholder);
   float: left;
   height: 0;
@@ -101,7 +103,7 @@ textarea {
 }
 
 .editable-singleline-field:empty::before {
-  color: var(--muted);
+  color: var(--placeholder);
   content: attr(data-placeholder);
   pointer-events: none;
 }
