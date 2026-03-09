@@ -88,6 +88,15 @@ type PendingEditorFocus = {
   role: EditorBlockRole;
 };
 
+type BlockMenuState =
+  | { kind: "section"; sectionId: string }
+  | { kind: "point"; pointId: string; sectionId: string }
+  | { beatId: string; kind: "beat"; pointId: string; sectionId: string };
+
+function isEditorBlockRole(value: string | undefined): value is EditorBlockRole {
+  return value === "section" || value === "point" || value === "beat" || value === "beat-body";
+}
+
 type ActiveCommentOverlay = {
   commentId: string;
   overlayLeft: number;
@@ -154,6 +163,18 @@ function findEditorBlockById(container: HTMLElement, blockId: string, role: Edit
   );
 }
 
+function blockMenuKey(menu: BlockMenuState) {
+  if (menu.kind === "section") {
+    return `section:${menu.sectionId}`;
+  }
+
+  if (menu.kind === "point") {
+    return `point:${menu.pointId}`;
+  }
+
+  return `beat:${menu.beatId}`;
+}
+
 function SortableBlock({ children, className, id }: SortableBlockProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
@@ -211,20 +232,28 @@ function ModeToggle({
 }
 
 function DragHandle({
+  active,
   className,
   attributes,
   listeners,
+  onClick,
 }: {
+  active?: boolean;
   className?: string;
   attributes: Record<string, unknown>;
   listeners: Record<string, unknown> | undefined;
+  onClick?: () => void;
 }) {
   return (
     <button
+      aria-expanded={active}
+      aria-haspopup="menu"
       className={cn(
         "inline-flex h-6 items-center justify-center bg-paper px-0 text-muted hover:text-ink",
+        active && "text-ink",
         className,
       )}
+      onClick={onClick}
       type="button"
       {...attributes}
       {...listeners}
@@ -234,17 +263,55 @@ function DragHandle({
   );
 }
 
+function MenuAction({
+  destructive = false,
+  disabled = false,
+  onClick,
+  children,
+}: {
+  children: React.ReactNode;
+  destructive?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={cn(
+        "w-full px-3 py-2 text-left text-[11px] uppercase tracking-[0.18em] transition",
+        disabled
+          ? "cursor-not-allowed text-muted/60"
+          : destructive
+            ? "text-[#8a3b2f] hover:bg-[#f4dfd7]"
+            : "text-ink hover:bg-paper-3",
+      )}
+      disabled={disabled}
+      onClick={onClick}
+      type="button"
+    >
+      {children}
+    </button>
+  );
+}
+
 function BlockControls({
   addLabel,
   className,
+  containerRef,
   scopeClass,
+  menu,
+  menuOpen,
   onAdd,
+  onMenuToggle,
   dragHandleProps,
 }: {
   addLabel: string;
   className?: string;
+  containerRef?: React.RefObject<HTMLDivElement | null>;
+  menu?: React.ReactNode;
+  menuOpen?: boolean;
   scopeClass: string;
   onAdd: () => void;
+  onMenuToggle?: () => void;
   dragHandleProps: {
     attributes: Record<string, unknown>;
     listeners: Record<string, unknown> | undefined;
@@ -252,6 +319,7 @@ function BlockControls({
 }) {
   return (
     <div
+      ref={containerRef}
       className={cn(
         "block-controls absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 pointer-events-none transition",
         scopeClass,
@@ -268,10 +336,17 @@ function BlockControls({
         <Plus className="size-4" />
       </button>
       <DragHandle
+        active={menuOpen}
         attributes={dragHandleProps.attributes}
         className="bg-paper"
         listeners={dragHandleProps.listeners}
+        onClick={onMenuToggle}
       />
+      {menuOpen && menu ? (
+        <div className="absolute left-[calc(var(--control-gutter-width)*-1)] top-full z-20 mt-2 min-w-52 border border-line bg-paper shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
+          {menu}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -646,10 +721,12 @@ export function WorkspaceShell({
   const [structurePreview, setStructurePreview] = useState<StructureResult | null>(null);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<string | null>(null);
+  const [openBlockMenu, setOpenBlockMenu] = useState<BlockMenuState | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [pendingEditorFocus, setPendingEditorFocus] = useState<PendingEditorFocus | null>(null);
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [isNavigating, startNavigation] = useTransition();
+  const blockMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const editorCanvasRef = useRef<HTMLDivElement | null>(null);
   const selectionComposerRef = useRef<HTMLDivElement | null>(null);
@@ -668,6 +745,9 @@ export function WorkspaceShell({
   const addPoint = useWorkspaceStore((state) => state.addPoint);
   const addBeat = useWorkspaceStore((state) => state.addBeat);
   const insertBeatAfter = useWorkspaceStore((state) => state.insertBeatAfter);
+  const removePoint = useWorkspaceStore((state) => state.removePoint);
+  const removeSection = useWorkspaceStore((state) => state.removeSection);
+  const removeBeat = useWorkspaceStore((state) => state.removeBeat);
   const reorderSections = useWorkspaceStore((state) => state.reorderSections);
   const reorderPoints = useWorkspaceStore((state) => state.reorderPoints);
   const reorderBeats = useWorkspaceStore((state) => state.reorderBeats);
@@ -767,6 +847,32 @@ export function WorkspaceShell({
       window.removeEventListener("keydown", handleEscape);
     };
   }, [exportMenuOpen]);
+
+  useEffect(() => {
+    if (!openBlockMenu) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!blockMenuRef.current?.contains(event.target as Node)) {
+        setOpenBlockMenu(null);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenBlockMenu(null);
+      }
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [openBlockMenu]);
 
   useEffect(() => {
     if (mode !== "polish" && selection) {
@@ -1239,6 +1345,63 @@ export function WorkspaceShell({
     return true;
   };
 
+  const toggleBlockMenu = (menu: BlockMenuState) => {
+    setOpenBlockMenu((current) =>
+      current && blockMenuKey(current) === blockMenuKey(menu) ? null : menu,
+    );
+  };
+
+  const handleDeleteSection = (sectionId: string) => {
+    removeSection(selectedDocument.id, sectionId);
+    setOpenBlockMenu(null);
+  };
+
+  const handleDeletePoint = (sectionId: string, pointId: string) => {
+    removePoint(selectedDocument.id, sectionId, pointId);
+    setOpenBlockMenu(null);
+  };
+
+  const handleDeleteBeat = (sectionId: string, pointId: string, beatId: string) => {
+    removeBeat(selectedDocument.id, sectionId, pointId, beatId);
+    setOpenBlockMenu(null);
+  };
+
+  const findStructuredEditorFocusAfterRemoval = (
+    currentTarget: HTMLElement,
+    excludedBlockId: string,
+  ): PendingEditorFocus | null => {
+    const editorCanvas = editorCanvasRef.current;
+
+    if (!editorCanvas) {
+      return null;
+    }
+
+    const blocks = Array.from(editorCanvas.querySelectorAll<HTMLElement>(EDITOR_BLOCK_SELECTOR)).filter(
+      isVisibleEditorBlock,
+    );
+    const currentIndex = blocks.indexOf(currentTarget);
+
+    if (currentIndex < 0) {
+      return null;
+    }
+
+    const nextBlock =
+      blocks.slice(currentIndex + 1).find((block) => block.dataset.editorId !== excludedBlockId) ??
+      blocks
+        .slice(0, currentIndex)
+        .reverse()
+        .find((block) => block.dataset.editorId !== excludedBlockId);
+
+    if (!nextBlock || !nextBlock.dataset.editorId || !isEditorBlockRole(nextBlock.dataset.editorBlock)) {
+      return null;
+    }
+
+    return {
+      blockId: nextBlock.dataset.editorId,
+      role: nextBlock.dataset.editorBlock,
+    };
+  };
+
   const handleStructuredEditorTab = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) {
       return;
@@ -1280,6 +1443,31 @@ export function WorkspaceShell({
       blockId: nextBeatId,
       role: "beat",
     });
+  };
+
+  const handleEmptyBeatDelete = (
+    event: ReactKeyboardEvent<HTMLElement>,
+    sectionId: string,
+    pointId: string,
+    beat: { content: string; id: string; label?: string },
+  ) => {
+    if ((event.key !== "Backspace" && event.key !== "Delete") || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    const isBeatEmpty = !beat.label?.trim() && !beat.content.trim();
+
+    if (!isBeatEmpty) {
+      return;
+    }
+
+    event.preventDefault();
+    const nextFocusTarget = findStructuredEditorFocusAfterRemoval(event.currentTarget, beat.id);
+    const removed = removeBeat(selectedDocument.id, sectionId, pointId, beat.id);
+
+    if (removed && nextFocusTarget) {
+      setPendingEditorFocus(nextFocusTarget);
+    }
   };
 
   const renderEditorCanvas = () => {
@@ -1468,6 +1656,19 @@ export function WorkspaceShell({
       );
     }
 
+    if (selectedDocument.sections.length === 0) {
+      return (
+        <div className="border border-dashed border-line bg-paper-2 px-5 py-6">
+          <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No sections</div>
+          <div className="mt-3 flex justify-start">
+            <Button onClick={() => addSection(selectedDocument.id)} type="button" variant="soft">
+              Add section
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <DndContext
         collisionDetection={closestCenter}
@@ -1485,8 +1686,22 @@ export function WorkspaceShell({
                   <div className="section-label-row relative">
                     <BlockControls
                       addLabel="Add section"
+                      containerRef={
+                        openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
+                          ? blockMenuRef
+                          : undefined
+                      }
                       dragHandleProps={{ attributes, listeners }}
+                      menu={
+                        <MenuAction destructive onClick={() => handleDeleteSection(section.id)}>
+                          Delete section
+                        </MenuAction>
+                      }
+                      menuOpen={
+                        openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
+                      }
                       onAdd={() => addSection(selectedDocument.id)}
+                      onMenuToggle={() => toggleBlockMenu({ kind: "section", sectionId: section.id })}
                       scopeClass="section-controls"
                     />
                     <SectionLabelField
@@ -1504,27 +1719,37 @@ export function WorkspaceShell({
                     />
                   </div>
 
-                  <DndContext
-                    collisionDetection={closestCenter}
-                    onDragEnd={(event) => {
-                      if (!event.over || event.active.id === event.over.id) {
-                        return;
-                      }
+                  {section.points.length === 0 ? (
+                    <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
+                      <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No points</div>
+                      <div className="mt-3">
+                        <Button onClick={() => addPoint(selectedDocument.id, section.id)} type="button" variant="soft">
+                          Add point
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <DndContext
+                      collisionDetection={closestCenter}
+                      onDragEnd={(event) => {
+                        if (!event.over || event.active.id === event.over.id) {
+                          return;
+                        }
 
-                      const activeIndex = section.points.findIndex((point) => point.id === event.active.id);
-                      const overIndex = section.points.findIndex((point) => point.id === event.over?.id);
+                        const activeIndex = section.points.findIndex((point) => point.id === event.active.id);
+                        const overIndex = section.points.findIndex((point) => point.id === event.over?.id);
 
-                      if (activeIndex >= 0 && overIndex >= 0) {
-                        reorderPoints(selectedDocument.id, section.id, activeIndex, overIndex);
-                      }
-                    }}
-                    sensors={sensors}
-                  >
-                    <SortableContext
-                      items={section.points.map((point) => point.id)}
-                      strategy={verticalListSortingStrategy}
+                        if (activeIndex >= 0 && overIndex >= 0) {
+                          reorderPoints(selectedDocument.id, section.id, activeIndex, overIndex);
+                        }
+                      }}
+                      sensors={sensors}
                     >
-                      {section.points.map((point, pointIndex) => (
+                      <SortableContext
+                        items={section.points.map((point) => point.id)}
+                        strategy={verticalListSortingStrategy}
+                      >
+                        {section.points.map((point, pointIndex) => (
                         <SortableBlock
                           key={point.id}
                           className={cn(
@@ -1538,11 +1763,27 @@ export function WorkspaceShell({
                               <div className="point-label-row relative">
                                 <BlockControls
                                   addLabel="Add point"
+                                  containerRef={
+                                    openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
+                                      ? blockMenuRef
+                                      : undefined
+                                  }
                                   dragHandleProps={{
                                     attributes: pointAttributes,
                                     listeners: pointListeners,
                                   }}
+                                  menu={
+                                    <MenuAction destructive onClick={() => handleDeletePoint(section.id, point.id)}>
+                                      Delete point
+                                    </MenuAction>
+                                  }
+                                  menuOpen={
+                                    openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
+                                  }
                                   onAdd={() => addPoint(selectedDocument.id, section.id)}
+                                  onMenuToggle={() =>
+                                    toggleBlockMenu({ kind: "point", pointId: point.id, sectionId: section.id })
+                                  }
                                   scopeClass="point-controls"
                                 />
                                 <PointLabelField
@@ -1565,37 +1806,55 @@ export function WorkspaceShell({
                                 />
                               </div>
 
-                              <DndContext
-                                collisionDetection={closestCenter}
-                                onDragEnd={(event) => {
-                                  if (!event.over || event.active.id === event.over.id) {
-                                    return;
-                                  }
+                              {point.beats.length === 0 ? (
+                                <div className="border border-dashed border-line bg-paper-2 px-4 py-4">
+                                  <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No beats</div>
+                                  <div className="mt-3">
+                                    <Button
+                                      onClick={() => addBeat(selectedDocument.id, section.id, point.id)}
+                                      type="button"
+                                      variant="soft"
+                                    >
+                                      Add beat
+                                    </Button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <DndContext
+                                  collisionDetection={closestCenter}
+                                  onDragEnd={(event) => {
+                                    if (!event.over || event.active.id === event.over.id) {
+                                      return;
+                                    }
 
-                                  const activeIndex = point.beats.findIndex(
-                                    (beat) => beat.id === event.active.id,
-                                  );
-                                  const overIndex = point.beats.findIndex(
-                                    (beat) => beat.id === event.over?.id,
-                                  );
-
-                                  if (activeIndex >= 0 && overIndex >= 0) {
-                                    reorderBeats(
-                                      selectedDocument.id,
-                                      section.id,
-                                      point.id,
-                                      activeIndex,
-                                      overIndex,
+                                    const activeIndex = point.beats.findIndex(
+                                      (beat) => beat.id === event.active.id,
                                     );
-                                  }
-                                }}
-                                sensors={sensors}
-                              >
-                                <SortableContext
-                                  items={point.beats.map((beat) => beat.id)}
-                                  strategy={verticalListSortingStrategy}
+                                    const overIndex = point.beats.findIndex(
+                                      (beat) => beat.id === event.over?.id,
+                                    );
+
+                                    if (activeIndex >= 0 && overIndex >= 0) {
+                                      reorderBeats(
+                                        selectedDocument.id,
+                                        section.id,
+                                        point.id,
+                                        activeIndex,
+                                        overIndex,
+                                      );
+                                    }
+                                  }}
+                                  sensors={sensors}
                                 >
-                                  {point.beats.map((beat, beatIndex) => (
+                                  <SortableContext
+                                    items={point.beats.map((beat) => beat.id)}
+                                    strategy={verticalListSortingStrategy}
+                                  >
+                                    {point.beats.map((beat, beatIndex) => {
+                                      const nextBeat = point.beats[beatIndex + 1];
+                                      const breakAfterEnabled = nextBeat?.leadingBreak ?? false;
+
+                                      return (
                                     <SortableBlock
                                       key={beat.id}
                                       className={cn(
@@ -1614,12 +1873,58 @@ export function WorkspaceShell({
                                           <div className="beat-label-row relative">
                                             <BlockControls
                                               addLabel="Add beat"
+                                              containerRef={
+                                                openBlockMenu?.kind === "beat" && openBlockMenu.beatId === beat.id
+                                                  ? blockMenuRef
+                                                  : undefined
+                                              }
                                               dragHandleProps={{
                                                 attributes: beatAttributes,
                                                 listeners: beatListeners,
                                               }}
+                                              menu={
+                                                <>
+                                                  <MenuAction
+                                                    disabled={!nextBeat}
+                                                    onClick={() => {
+                                                      if (!nextBeat) {
+                                                        return;
+                                                      }
+
+                                                      updateBeat(
+                                                        selectedDocument.id,
+                                                        section.id,
+                                                        point.id,
+                                                        nextBeat.id,
+                                                        { leadingBreak: !breakAfterEnabled },
+                                                      );
+                                                      setOpenBlockMenu(null);
+                                                    }}
+                                                  >
+                                                    {breakAfterEnabled ? "Break after beat: on" : "Break after beat: off"}
+                                                  </MenuAction>
+                                                  <div className="border-t border-line" />
+                                                  <MenuAction
+                                                    destructive
+                                                    onClick={() => handleDeleteBeat(section.id, point.id, beat.id)}
+                                                  >
+                                                    Delete beat
+                                                  </MenuAction>
+                                                </>
+                                              }
+                                              menuOpen={
+                                                openBlockMenu?.kind === "beat" && openBlockMenu.beatId === beat.id
+                                              }
                                               onAdd={() =>
                                                 addBeat(selectedDocument.id, section.id, point.id)
+                                              }
+                                              onMenuToggle={() =>
+                                                toggleBlockMenu({
+                                                  beatId: beat.id,
+                                                  kind: "beat",
+                                                  pointId: point.id,
+                                                  sectionId: section.id,
+                                                })
                                               }
                                               scopeClass="beat-controls"
                                             />
@@ -1629,6 +1934,12 @@ export function WorkspaceShell({
                                               navigationId={beat.id}
                                               navigationRole="beat"
                                               onKeyDown={(event) => {
+                                                handleEmptyBeatDelete(
+                                                  event,
+                                                  section.id,
+                                                  point.id,
+                                                  beat,
+                                                );
                                                 handleStructuredEditorEnter(event);
                                                 handleStructuredEditorTab(event);
                                               }}
@@ -1656,6 +1967,12 @@ export function WorkspaceShell({
                                                 mode={mode}
                                                 navigationId={beat.id}
                                                 onKeyDown={(event) => {
+                                                  handleEmptyBeatDelete(
+                                                    event,
+                                                    section.id,
+                                                    point.id,
+                                                    beat,
+                                                  );
                                                   handleBeatBodyEnter(event, section.id, point.id, beat.id);
                                                   handleStructuredEditorTab(event);
                                                 }}
@@ -1697,15 +2014,18 @@ export function WorkspaceShell({
                                         </div>
                                       )}
                                     </SortableBlock>
-                                  ))}
-                                </SortableContext>
-                              </DndContext>
+                                      );
+                                    })}
+                                  </SortableContext>
+                                </DndContext>
+                              )}
                             </>
                           )}
                         </SortableBlock>
-                      ))}
-                    </SortableContext>
-                  </DndContext>
+                        ))}
+                      </SortableContext>
+                    </DndContext>
+                  )}
                 </section>
               )}
             </SortableBlock>

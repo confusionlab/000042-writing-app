@@ -74,6 +74,19 @@ function findPoint(document: WritingDocument, sectionId: string, pointId: string
   return findSection(document, sectionId)?.points.find((point) => point.id === pointId);
 }
 
+function removeCommentsAndSuggestionsForPointIds(
+  state: WorkspaceStore,
+  documentId: string,
+  pointIds: Set<string>,
+) {
+  state.comments = state.comments.filter(
+    (comment) => comment.documentId !== documentId || !pointIds.has(comment.pointId),
+  );
+  state.suggestions = state.suggestions.filter(
+    (suggestion) => suggestion.documentId !== documentId || !pointIds.has(suggestion.pointId),
+  );
+}
+
 function isDescendantFolder(folders: Folder[], folderId: string, candidateParentId: string) {
   let cursor = folders.find((folder) => folder.id === candidateParentId);
   const visited = new Set<string>();
@@ -122,6 +135,14 @@ type WorkspaceStore = WorkspaceSnapshot & {
     pointId: string,
     beatId: string,
   ) => string | null;
+  removePoint: (documentId: string, sectionId: string, pointId: string) => boolean;
+  removeSection: (documentId: string, sectionId: string) => boolean;
+  removeBeat: (
+    documentId: string,
+    sectionId: string,
+    pointId: string,
+    beatId: string,
+  ) => boolean;
   addPoint: (documentId: string, sectionId: string) => void;
   addSection: (documentId: string) => void;
   createDocument: (folderId: string, preset?: Partial<WritingDocument>) => string;
@@ -260,6 +281,88 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         );
 
         return nextBeatId;
+      },
+      removePoint: (documentId, sectionId, pointId) => {
+        let removed = false;
+
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const section = document ? findSection(document, sectionId) : undefined;
+
+            if (!document || document.trashedAt || !section) {
+              return;
+            }
+
+            const nextPoints = section.points.filter((point) => point.id !== pointId);
+
+            if (nextPoints.length === section.points.length) {
+              return;
+            }
+
+            section.points = nextPoints;
+            removeCommentsAndSuggestionsForPointIds(state, documentId, new Set([pointId]));
+            removed = true;
+            touchDocument(document);
+          }),
+        );
+
+        return removed;
+      },
+      removeSection: (documentId, sectionId) => {
+        let removed = false;
+
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const section = document ? findSection(document, sectionId) : undefined;
+
+            if (!document || document.trashedAt || !section) {
+              return;
+            }
+
+            const removedPointIds = new Set(section.points.map((point) => point.id));
+            const nextSections = document.sections.filter((item) => item.id !== sectionId);
+
+            if (nextSections.length === document.sections.length) {
+              return;
+            }
+
+            document.sections = nextSections;
+            removeCommentsAndSuggestionsForPointIds(state, documentId, removedPointIds);
+            removed = true;
+            touchDocument(document);
+          }),
+        );
+
+        return removed;
+      },
+      removeBeat: (documentId, sectionId, pointId, beatId) => {
+        let removed = false;
+
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const point = document ? findPoint(document, sectionId, pointId) : undefined;
+
+            if (!document || document.trashedAt || !point) {
+              return;
+            }
+
+            const nextBeats = point.beats.filter((beat) => beat.id !== beatId);
+
+            if (nextBeats.length === point.beats.length) {
+              return;
+            }
+
+            point.beats = nextBeats;
+            removeCommentsAndSuggestionsForPointIds(state, documentId, new Set([pointId]));
+            removed = true;
+            touchDocument(document);
+          }),
+        );
+
+        return removed;
       },
       addPoint: (documentId, sectionId) =>
         set(
