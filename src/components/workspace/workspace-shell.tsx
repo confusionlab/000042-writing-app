@@ -125,14 +125,15 @@ type SortableBlockProps = {
 };
 
 const EDITOR_BLOCK_SELECTOR = "[data-editor-block]";
+const EDITOR_SCROLL_TARGET_SELECTOR = ".section-block, .point-block, .beat-block";
 type EditorBlockRole = "section" | "point" | "beat" | "beat-body";
 
 function isVisibleEditorBlock(element: HTMLElement) {
   return element.getClientRects().length > 0;
 }
 
-function focusEditorBlock(element: HTMLElement) {
-  element.focus();
+function focusEditorBlock(element: HTMLElement, options?: FocusOptions) {
+  element.focus(options);
 
   if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
     const position = element.value.length;
@@ -163,6 +164,10 @@ function findEditorBlockById(container: HTMLElement, blockId: string, role: Edit
   );
 }
 
+function findEditorScrollTarget(element: HTMLElement) {
+  return element.closest<HTMLElement>(EDITOR_SCROLL_TARGET_SELECTOR) ?? element;
+}
+
 function isBlockVisibleInScrollArea(scrollArea: HTMLElement, element: HTMLElement) {
   const scrollAreaRect = scrollArea.getBoundingClientRect();
   const elementRect = element.getBoundingClientRect();
@@ -171,12 +176,15 @@ function isBlockVisibleInScrollArea(scrollArea: HTMLElement, element: HTMLElemen
 }
 
 function scrollBlockIntoViewIfNeeded(scrollArea: HTMLElement, element: HTMLElement) {
-  if (isBlockVisibleInScrollArea(scrollArea, element)) {
+  const scrollTarget = findEditorScrollTarget(element);
+
+  if (isBlockVisibleInScrollArea(scrollArea, scrollTarget)) {
     return;
   }
 
-  element.scrollIntoView({
-    block: "nearest",
+  scrollTarget.scrollIntoView({
+    behavior: "smooth",
+    block: "center",
     inline: "nearest",
   });
 }
@@ -953,7 +961,7 @@ export function WorkspaceShell({
       scrollBlockIntoViewIfNeeded(editorScrollAreaRef.current, target);
     }
 
-    focusEditorBlock(target);
+    focusEditorBlock(target, { preventScroll: true });
     setPendingEditorFocus(null);
   }, [pendingEditorFocus, selectedDocument]);
 
