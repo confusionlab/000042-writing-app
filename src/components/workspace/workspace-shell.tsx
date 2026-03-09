@@ -413,13 +413,14 @@ function BlockLabelField({
         autosize
         baseClassName={cn(
           "min-h-0 font-semibold placeholder:font-semibold",
+          mode === "outline" && navigationRole === "beat" ? "font-normal placeholder:font-normal" : undefined,
           mode === "outline" ? "py-0" : undefined,
           mode === "write" ? "px-0" : undefined,
         )}
         baseStyle={{
           ...(omitBaseFontSize ? {} : { fontSize: "var(--beat-label-size)" }),
-          fontWeight: 600,
-          lineHeight: "var(--beat-label-line-height)",
+          fontWeight: mode === "outline" && navigationRole === "beat" ? 400 : 600,
+          lineHeight: mode === "outline" ? 1.4 : "var(--beat-label-line-height)",
         }}
         className={className}
         multiline
@@ -462,7 +463,8 @@ function HighlightedPointLabelField({
   const mergedStyle = {
     backgroundColor: "rgba(252, 211, 77, 0.7)",
     fontSize: mode === "outline" ? "var(--beat-label-size)" : "2.25rem",
-    lineHeight: "var(--beat-label-line-height)",
+    fontWeight: mode === "outline" ? 400 : 600,
+    lineHeight: mode === "outline" ? 1.4 : "var(--beat-label-line-height)",
     ...style,
   };
   const content = typeof value === "string" ? value : "";
@@ -490,6 +492,7 @@ function HighlightedPointLabelField({
       ref={pointLabelRef}
       className={cn(
         "editable-singleline-field inline px-1 font-semibold text-ink outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
+        mode === "outline" ? "font-normal" : undefined,
         mode === "outline" ? "py-0" : undefined,
         className,
       )}
@@ -550,7 +553,7 @@ function SectionLabelField({
         mode === "outline"
           ? {
               fontSize: "var(--beat-label-size)",
-              lineHeight: "var(--beat-label-line-height)",
+              lineHeight: 1.4,
               minHeight: "0",
               paddingTop: "0",
               paddingBottom: "0",
