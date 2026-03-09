@@ -61,6 +61,8 @@ import {
   DEFAULT_DOCUMENT_TITLE,
   type CommentThread,
   type EditorMode,
+  POINT_COLOR_ORDER,
+  type PointColor,
   type WritingDocument,
   createEmptyBeat,
   stampNow,
@@ -121,6 +123,18 @@ type SortableBlockProps = {
   }) => React.ReactNode;
   className?: string;
   id: string;
+};
+
+const POINT_COLOR_STYLES: Record<PointColor, { label: string; highlight: string; swatch: string }> = {
+  blue: { label: "Blue", highlight: "#bfdbfe", swatch: "#60a5fa" },
+  brown: { label: "Brown", highlight: "#d6c0ae", swatch: "#9a6d4d" },
+  gray: { label: "Gray", highlight: "#d4d4d8", swatch: "#71717a" },
+  green: { label: "Green", highlight: "#bbf7d0", swatch: "#4ade80" },
+  orange: { label: "Orange", highlight: "#fed7aa", swatch: "#fb923c" },
+  pink: { label: "Pink", highlight: "#fbcfe8", swatch: "#f472b6" },
+  purple: { label: "Purple", highlight: "#ddd6fe", swatch: "#a78bfa" },
+  red: { label: "Red", highlight: "#fecaca", swatch: "#f87171" },
+  yellow: { label: "Yellow", highlight: "#fde68a", swatch: "#facc15" },
 };
 
 const EDITOR_BLOCK_SELECTOR = "[data-editor-block]";
@@ -444,6 +458,7 @@ function BlockLabelField({
 function HighlightedPointLabelField({
   autoFocus,
   className,
+  color,
   mode,
   onBlur,
   onChange,
@@ -456,12 +471,13 @@ function HighlightedPointLabelField({
   value,
   ...props
 }: {
+  color: PointColor;
   mode: EditorMode;
   navigationId: string;
 } & Omit<ComponentProps<typeof Textarea>, "multiline">) {
   const pointLabelRef = useRef<HTMLElement | null>(null);
   const mergedStyle = {
-    backgroundColor: "rgba(252, 211, 77, 0.7)",
+    backgroundColor: POINT_COLOR_STYLES[color].highlight,
     fontSize: mode === "outline" ? "var(--beat-label-size)" : "2.25rem",
     fontWeight: mode === "outline" ? 400 : 600,
     lineHeight: mode === "outline" ? 1.6 : "var(--beat-label-line-height)",
@@ -526,11 +542,12 @@ function HighlightedPointLabelField({
 }
 
 function PointLabelField({
+  color,
   mode,
   navigationId,
   ...props
-}: { mode: EditorMode; navigationId: string } & ComponentProps<typeof Textarea>) {
-  return <HighlightedPointLabelField mode={mode} navigationId={navigationId} {...props} />;
+}: { color: PointColor; mode: EditorMode; navigationId: string } & ComponentProps<typeof Textarea>) {
+  return <HighlightedPointLabelField color={color} mode={mode} navigationId={navigationId} {...props} />;
 }
 
 function SectionLabelField({
@@ -843,6 +860,7 @@ export function WorkspaceShell({
   const updateDocumentMeta = useWorkspaceStore((state) => state.updateDocumentMeta);
   const updateSectionTitle = useWorkspaceStore((state) => state.updateSectionTitle);
   const updatePointLabel = useWorkspaceStore((state) => state.updatePointLabel);
+  const updatePointColor = useWorkspaceStore((state) => state.updatePointColor);
   const updateBeat = useWorkspaceStore((state) => state.updateBeat);
   const addSection = useWorkspaceStore((state) => state.addSection);
   const addPoint = useWorkspaceStore((state) => state.addPoint);
@@ -1950,13 +1968,51 @@ export function WorkspaceShell({
                                     }
                                     dragHandleProps={{
                                       attributes: pointAttributes,
-                                      listeners: pointListeners,
-                                    }}
-                                    menu={
+                                    listeners: pointListeners,
+                                  }}
+                                  menu={
+                                    <>
+                                      <div className="px-3 py-3">
+                                        <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                                          Point color
+                                        </div>
+                                        <div className="mt-3 grid grid-cols-3 gap-2">
+                                          {POINT_COLOR_ORDER.map((color) => {
+                                            const colorStyle = POINT_COLOR_STYLES[color];
+                                            const isActive = point.color === color;
+
+                                            return (
+                                              <button
+                                                key={color}
+                                                aria-label={colorStyle.label}
+                                                className={cn(
+                                                  "flex h-9 items-center justify-center border transition",
+                                                  isActive
+                                                    ? "border-ink"
+                                                    : "border-line hover:border-muted",
+                                                )}
+                                                onClick={() => {
+                                                  updatePointColor(selectedDocument.id, section.id, point.id, color);
+                                                  setOpenBlockMenu(null);
+                                                }}
+                                                type="button"
+                                              >
+                                                <span
+                                                  aria-hidden="true"
+                                                  className="h-4 w-4"
+                                                  style={{ backgroundColor: colorStyle.swatch }}
+                                                />
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                      <div className="border-t border-line" />
                                       <MenuAction destructive onClick={() => handleDeletePoint(section.id, point.id)}>
                                         Delete point
                                       </MenuAction>
-                                    }
+                                    </>
+                                  }
                                     menuOpen={
                                       openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
                                     }
@@ -1981,6 +2037,7 @@ export function WorkspaceShell({
                                       </span>
                                     ) : null}
                                     <PointLabelField
+                                      color={point.color}
                                       mode={mode}
                                       navigationId={point.id}
                                       onKeyDown={(event) => {

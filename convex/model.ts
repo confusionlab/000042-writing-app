@@ -10,6 +10,17 @@ export const beatValidator = v.object({
 
 export const pointValidator = v.object({
   beats: v.array(beatValidator),
+  color: v.union(
+    v.literal("brown"),
+    v.literal("orange"),
+    v.literal("yellow"),
+    v.literal("green"),
+    v.literal("blue"),
+    v.literal("purple"),
+    v.literal("pink"),
+    v.literal("red"),
+    v.literal("gray"),
+  ),
   id: v.string(),
   label: v.optional(v.string()),
   labelStatus: v.union(v.literal("fresh"), v.literal("stale")),

@@ -9,6 +9,8 @@ import {
   DEFAULT_DOCUMENT_TITLE,
   type CommentThread,
   type Folder,
+  type PointColor,
+  pickPointColor,
   type RevisionSettings,
   type Suggestion,
   type WritingDocument,
@@ -72,6 +74,20 @@ function findSection(document: WritingDocument, sectionId: string) {
 
 function findPoint(document: WritingDocument, sectionId: string, pointId: string) {
   return findSection(document, sectionId)?.points.find((point) => point.id === pointId);
+}
+
+function chooseNearbySafePointColor(
+  points: WritingDocument["sections"][number]["points"],
+  insertionIndex: number,
+): PointColor {
+  const nearbyColors = [
+    points[insertionIndex - 2]?.color,
+    points[insertionIndex - 1]?.color,
+    points[insertionIndex]?.color,
+    points[insertionIndex + 1]?.color,
+  ].filter((color): color is PointColor => Boolean(color));
+
+  return pickPointColor(nearbyColors);
 }
 
 function removeCommentsAndSuggestionsForPointIds(
@@ -185,6 +201,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   ) => void;
   updateDocumentMeta: (documentId: string, patch: DocumentMetaPatch) => void;
   updatePointLabel: (documentId: string, sectionId: string, pointId: string, label: string) => void;
+  updatePointColor: (documentId: string, sectionId: string, pointId: string, color: PointColor) => void;
   updateRevisionSettings: (patch: Partial<RevisionSettings>) => void;
   updateSectionTitle: (documentId: string, sectionId: string, title: string) => void;
 };
@@ -383,7 +400,9 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
               return;
             }
 
-            const nextPoint = createEmptyPoint();
+            const nextPoint = createEmptyPoint({
+              color: chooseNearbySafePointColor(section.points, section.points.length),
+            });
             section.points.push(nextPoint);
             nextPointId = nextPoint.id;
             touchDocument(document);
@@ -746,6 +765,20 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
             point.label = label;
             point.labelStatus = "fresh";
+            touchDocument(document);
+          }),
+        ),
+      updatePointColor: (documentId, sectionId, pointId, color) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const point = document ? findPoint(document, sectionId, pointId) : undefined;
+
+            if (!document || document.trashedAt || !point) {
+              return;
+            }
+
+            point.color = color;
             touchDocument(document);
           }),
         ),

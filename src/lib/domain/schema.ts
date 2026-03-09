@@ -14,6 +14,27 @@ export type EditorMode = z.infer<typeof editorModeSchema>;
 export const labelStatusSchema = z.enum(["fresh", "stale"]);
 export type LabelStatus = z.infer<typeof labelStatusSchema>;
 
+export const pointColorSchema = z.enum([
+  "brown",
+  "orange",
+  "yellow",
+  "green",
+  "blue",
+  "purple",
+  "pink",
+  "red",
+  "gray",
+]);
+export type PointColor = z.infer<typeof pointColorSchema>;
+export const POINT_COLOR_ORDER = pointColorSchema.options;
+
+export function pickPointColor(excludedColors: PointColor[] = []): PointColor {
+  const available = POINT_COLOR_ORDER.filter((color) => !excludedColors.includes(color));
+  const pool = available.length > 0 ? available : POINT_COLOR_ORDER;
+
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 export const beatSchema = z.object({
   content: z.string(),
   id: z.string(),
@@ -25,6 +46,7 @@ export type Beat = z.infer<typeof beatSchema>;
 
 export const pointSchema = z.object({
   beats: z.array(beatSchema).default([]),
+  color: pointColorSchema.default("yellow"),
   id: z.string(),
   label: z.string().trim().max(80).optional(),
   labelStatus: labelStatusSchema.default("fresh"),
@@ -141,6 +163,7 @@ export function createEmptyBeat(partial?: Partial<Beat>): Beat {
 export function createEmptyPoint(partial?: Partial<Point>): Point {
   return pointSchema.parse({
     beats: [createEmptyBeat()],
+    color: pickPointColor(),
     id: createId("point"),
     labelStatus: "fresh",
     ...partial,
