@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "convex:dev": "convex dev --once --typecheck disable",
+    "convex:dev": "convex dev --typecheck disable",
     "dev": "next dev",
     "lint": "eslint .",
     "start": "next start",
