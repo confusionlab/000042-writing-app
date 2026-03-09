@@ -35,7 +35,7 @@ function createInitialWorkspace(): WorkspaceSnapshot {
       settings: {
         autoGenerateSuggestions: true,
         optionsPerComment: 4,
-        preferredModel: "openai/gpt-4.1-mini",
+        preferredModel: "google/gemini-2.5-flash-lite",
       },
       suggestions: [],
       version: WORKSPACE_SNAPSHOT_VERSION,
@@ -51,7 +51,7 @@ function parseWorkspaceSnapshot(value: Partial<WorkspaceSnapshot> | undefined): 
     settings: value?.settings ?? {
       autoGenerateSuggestions: true,
       optionsPerComment: 4,
-      preferredModel: "openai/gpt-4.1-mini",
+      preferredModel: "google/gemini-2.5-flash-lite",
     },
     suggestions: value?.suggestions ?? [],
     version: WORKSPACE_SNAPSHOT_VERSION,

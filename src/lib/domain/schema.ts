@@ -106,7 +106,7 @@ export type Suggestion = z.infer<typeof suggestionSchema>;
 export const revisionSettingsSchema = z.object({
   autoGenerateSuggestions: z.boolean().default(true),
   optionsPerComment: z.number().int().min(3).max(5).default(3),
-  preferredModel: z.string().default("openai/gpt-4.1-mini"),
+  preferredModel: z.string().default("google/gemini-2.5-flash-lite"),
 });
 export type RevisionSettings = z.infer<typeof revisionSettingsSchema>;
 
@@ -117,7 +117,7 @@ export const workspaceSnapshotSchema = z.object({
   settings: revisionSettingsSchema.default({
     autoGenerateSuggestions: true,
     optionsPerComment: 4,
-    preferredModel: "openai/gpt-4.1-mini",
+    preferredModel: "google/gemini-2.5-flash-lite",
   }),
   suggestions: z.array(suggestionSchema).default([]),
   version: z.literal(WORKSPACE_SNAPSHOT_VERSION).default(WORKSPACE_SNAPSHOT_VERSION),

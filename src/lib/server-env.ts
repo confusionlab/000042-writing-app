@@ -6,7 +6,7 @@ const serverEnvSchema = z.object({
   CLERK_SECRET_KEY: z.string().optional(),
   OPENROUTER_API_KEY: z.string().optional(),
   OPENROUTER_APP_NAME: z.string().default("Writing App"),
-  OPENROUTER_MODEL: z.string().default("openai/gpt-4.1-mini"),
+  OPENROUTER_MODEL: z.string().default("google/gemini-2.5-flash-lite"),
   SENTRY_AUTH_TOKEN: z.string().optional(),
 });
 

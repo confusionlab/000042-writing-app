@@ -30,7 +30,7 @@ export const get = query({
       settings: settings?.settings ?? {
         autoGenerateSuggestions: true,
         optionsPerComment: 4,
-        preferredModel: "openai/gpt-4.1-mini",
+        preferredModel: "google/gemini-2.5-flash-lite",
       },
       suggestions: suggestions.map(stripSystemFields),
       version: 3,

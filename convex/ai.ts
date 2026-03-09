@@ -98,7 +98,7 @@ async function callStructuredAction<TSchema extends z.ZodType>(
         { content: prompt, role: "system" },
         { content: JSON.stringify(input), role: "user" },
       ],
-      model: process.env.OPENROUTER_MODEL ?? "openai/gpt-4.1-mini",
+      model: process.env.OPENROUTER_MODEL ?? "google/gemini-2.5-flash-lite",
       response_format: {
         json_schema: {
           name,
