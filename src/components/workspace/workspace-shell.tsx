@@ -1058,7 +1058,7 @@ export function WorkspaceShell({
                         {activePointComment && activeCommentOverlay?.pointId === point.id ? (
                           <div
                             ref={commentPopoverRef}
-                            className="absolute z-10 w-[min(360px,calc(100%-2rem))] border border-line bg-paper-2 p-4 shadow-[0_14px_32px_rgba(15,23,42,0.08)]"
+                            className="absolute z-10 w-[min(640px,calc(100%-2rem))] border border-line bg-paper-2 p-4 shadow-[0_14px_32px_rgba(15,23,42,0.08)]"
                             style={{
                               left: `${activeCommentOverlay.overlayLeft}px`,
                               top: `${activeCommentOverlay.overlayTop}px`,

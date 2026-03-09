@@ -443,7 +443,7 @@ export function PolishPointEditor({
       return;
     }
 
-    const { overlayLeft, overlayTop } = getOverlayPosition(activeComment.rects, containerRef.current, 480);
+    const { overlayLeft, overlayTop } = getOverlayPosition(activeComment.rects, containerRef.current, 640);
     const roundedOverlayLeft = Math.round(overlayLeft);
     const roundedOverlayTop = Math.round(overlayTop);
     const positionKey = `${activeComment.id}:${roundedOverlayLeft}:${roundedOverlayTop}`;
@@ -662,7 +662,7 @@ export function PolishPointEditor({
             const { overlayLeft, overlayTop } = getOverlayPosition(
               hoveredComment.rects,
               containerRef.current,
-              480,
+              640,
             );
             window.getSelection()?.removeAllRanges();
             setHoveredSentence(null);
