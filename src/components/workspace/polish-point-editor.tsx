@@ -821,7 +821,7 @@ export function PolishPointEditor({
           {draftSelectionRects.map((rect, index) => (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-draft-${index}`}
-              className="absolute rounded-[4px] border-b-2 border-b-orange-700 bg-orange-200/70"
+              className="absolute rounded-[4px] border-b-2 border-b-orange-800 bg-orange-300/70"
               style={{
                 height: `${rect.height}px`,
                 left: `${rect.left}px`,
@@ -906,6 +906,11 @@ export function PolishPointEditor({
 
           if (!activeBeat) {
             setHoveredCommentId(null);
+            setHoverRects([]);
+            return;
+          }
+
+          if (activeBeat.beatId === activeBeatIdRef.current && (isFocused || activeDraftSelection)) {
             setHoverRects([]);
             return;
           }
