@@ -78,6 +78,7 @@ type HighlightRect = {
 
 type CommentOverlay = {
   end: number;
+  hitRects: HighlightRect[];
   id: string;
   rects: HighlightRect[];
   start: number;
@@ -251,6 +252,32 @@ function getRangeClientRects(
     }));
 }
 
+function getEditorLineHeight(editor: NonNullable<ReturnType<typeof useEditor>>) {
+  const editorElement = editor.view.dom as HTMLElement;
+  const lineHeight = Number.parseFloat(window.getComputedStyle(editorElement).lineHeight);
+
+  return Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : null;
+}
+
+function expandRectsToLineHeight(
+  rects: HighlightRect[],
+  lineHeight: number | null,
+) {
+  if (!lineHeight) {
+    return rects;
+  }
+
+  return rects.map((rect) => {
+    const verticalInset = Math.max(0, (lineHeight - rect.height) / 2);
+
+    return {
+      ...rect,
+      height: Math.max(rect.height, lineHeight),
+      top: Math.max(0, rect.top - verticalInset),
+    };
+  });
+}
+
 function getOverlayPosition(
   rects: HighlightRect[],
   container: HTMLDivElement | null,
@@ -283,6 +310,7 @@ export function PolishPointEditor({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [hoveredSentence, setHoveredSentence] = useState<SentenceSpan | null>(null);
   const [hoverRects, setHoverRects] = useState<HighlightRect[]>([]);
+  const [hoveredCommentId, setHoveredCommentId] = useState<string | null>(null);
   const [commentOverlays, setCommentOverlays] = useState<CommentOverlay[]>([]);
   const [draftSelectionRects, setDraftSelectionRects] = useState<HighlightRect[]>([]);
   const isPointerDownRef = useRef(false);
@@ -398,11 +426,13 @@ export function PolishPointEditor({
           .map((comment) => {
             const from = getDocPosForTextOffset(editor, comment.start);
             const to = getDocPosForTextOffset(editor, comment.end);
-            const rects =
-              to > from ? getRangeClientRects(editor, container, from, to) : [];
+            const lineHeight = getEditorLineHeight(editor);
+            const rects = to > from ? getRangeClientRects(editor, container, from, to) : [];
+            const hitRects = expandRectsToLineHeight(rects, lineHeight);
 
             return {
               ...comment,
+              hitRects,
               rects,
             };
           })
@@ -520,7 +550,7 @@ export function PolishPointEditor({
 
     return (
       overlays.find((comment) =>
-        comment.rects.some(
+        comment.hitRects.some(
           (rect) =>
             localX >= rect.left &&
             localX <= rect.left + rect.width &&
@@ -553,7 +583,7 @@ export function PolishPointEditor({
         <div className="pointer-events-none absolute inset-0">
           {commentOverlays.map((comment) =>
             comment.rects.map((rect, index) => {
-              const isActive = comment.id === activeCommentId;
+              const isActive = comment.id === activeCommentId || comment.id === hoveredCommentId;
 
               return (
                 <div
@@ -598,6 +628,7 @@ export function PolishPointEditor({
         }}
         onMouseLeave={() => {
           if (!isPointerDownRef.current) {
+            setHoveredCommentId(null);
             setHoveredSentence(null);
             setHoverRects([]);
           }
@@ -607,12 +638,16 @@ export function PolishPointEditor({
             return;
           }
 
-          if (findCommentAtPointer(event.clientX, event.clientY)) {
+          const hoveredComment = findCommentAtPointer(event.clientX, event.clientY);
+
+          if (hoveredComment) {
+            setHoveredCommentId(hoveredComment.id);
             setHoveredSentence(null);
             setHoverRects([]);
             return;
           }
 
+          setHoveredCommentId(null);
           const domSelection = window.getSelection();
 
           if (domSelection && !domSelection.isCollapsed) {
@@ -627,6 +662,7 @@ export function PolishPointEditor({
           });
 
           if (!coordinates) {
+            setHoveredCommentId(null);
             setHoveredSentence(null);
             setHoverRects([]);
             return;
@@ -639,6 +675,7 @@ export function PolishPointEditor({
           );
 
           if (!sentence) {
+            setHoveredCommentId(null);
             setHoveredSentence(null);
             setHoverRects([]);
             return;
@@ -659,6 +696,7 @@ export function PolishPointEditor({
           const hoveredComment = findCommentAtPointer(event.clientX, event.clientY);
 
           if (hoveredComment) {
+            setHoveredCommentId(hoveredComment.id);
             const { overlayLeft, overlayTop } = getOverlayPosition(
               hoveredComment.rects,
               containerRef.current,
@@ -677,6 +715,7 @@ export function PolishPointEditor({
             return;
           }
 
+          setHoveredCommentId(null);
           if (!hoveredSentence) {
             return;
           }
