@@ -66,7 +66,7 @@ import {
   stampNow,
 } from "@/lib/domain/schema";
 import { useWorkspaceStore } from "@/lib/workspace-store";
-import { downloadTextFile, createId, cn } from "@/lib/utils";
+import { downloadTextFile, ensureClosingPunctuation, createId, cn } from "@/lib/utils";
 
 type WorkspaceShellProps = {
   activeDocumentId?: string;
@@ -1479,6 +1479,25 @@ export function WorkspaceShell({
                                               <BeatBodyField
                                                 autosize
                                                 mode={mode}
+                                                onBlur={(event) => {
+                                                  const nextContent = ensureClosingPunctuation(
+                                                    event.currentTarget.value,
+                                                  );
+
+                                                  if (nextContent === beat.content) {
+                                                    return;
+                                                  }
+
+                                                  updateBeat(
+                                                    selectedDocument.id,
+                                                    section.id,
+                                                    point.id,
+                                                    beat.id,
+                                                    {
+                                                      content: nextContent,
+                                                    },
+                                                  );
+                                                }}
                                                 onChange={(event) =>
                                                   updateBeat(
                                                     selectedDocument.id,

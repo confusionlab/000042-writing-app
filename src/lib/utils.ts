@@ -60,3 +60,15 @@ export function normalizeLabelText(value: string) {
     (_, prefix: string, initial: string) => `${prefix}${initial.toUpperCase()}`,
   );
 }
+
+const terminalPunctuationPattern = /[.!?…]["')\]}»”’]*$/u;
+
+export function ensureClosingPunctuation(value: string) {
+  const trimmed = value.trimEnd();
+
+  if (!trimmed || terminalPunctuationPattern.test(trimmed)) {
+    return value;
+  }
+
+  return `${trimmed}.`;
+}
