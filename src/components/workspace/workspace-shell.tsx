@@ -54,7 +54,6 @@ import {
   defaultBeatLabel,
   defaultPointLabel,
   pointToParagraph,
-  resegmentPoint,
   resolveSelectionAnchor,
 } from "@/lib/domain/editor";
 import { documentToJson, documentToMarkdown, documentToPlainText } from "@/lib/domain/export";
@@ -775,7 +774,6 @@ export function WorkspaceShell({
   const reorderSections = useWorkspaceStore((state) => state.reorderSections);
   const reorderPoints = useWorkspaceStore((state) => state.reorderPoints);
   const reorderBeats = useWorkspaceStore((state) => state.reorderBeats);
-  const replacePoint = useWorkspaceStore((state) => state.replacePoint);
   const replaceDocument = useWorkspaceStore((state) => state.replaceDocument);
   const saveComment = useWorkspaceStore((state) => state.saveComment);
   const saveSuggestions = useWorkspaceStore((state) => state.saveSuggestions);
@@ -1046,6 +1044,7 @@ export function WorkspaceShell({
 
   const handleSelectionChange = (nextSelection: ActiveSelection | null) => {
     if (!nextSelection) {
+      setSelection(null);
       return;
     }
 
@@ -1068,7 +1067,23 @@ export function WorkspaceShell({
       return;
     }
 
-    const anchor = expandSelectionToWordBounds(point.text, selection.start, selection.end);
+    const paragraph = pointToParagraph(selectedPoint);
+    const selectedBeatRange =
+      paragraph.ranges.find(
+        (range) => selection.start >= range.contentStart && selection.end <= range.contentEnd,
+      ) ?? null;
+    const expandedSelection = expandSelectionToWordBounds(point.text, selection.start, selection.end);
+    const anchor =
+      selectedBeatRange
+        ? {
+            end: Math.min(expandedSelection.end, selectedBeatRange.contentEnd),
+            selectedText: point.text.slice(
+              Math.max(expandedSelection.start, selectedBeatRange.contentStart),
+              Math.min(expandedSelection.end, selectedBeatRange.contentEnd),
+            ),
+            start: Math.max(expandedSelection.start, selectedBeatRange.contentStart),
+          }
+        : expandedSelection;
     const comment: CommentThread = {
       anchor: {
         ...resolveSelectionAnchor(selectedPoint, anchor.start, anchor.end),
@@ -1583,10 +1598,10 @@ export function WorkspaceShell({
                             id: comment.id,
                             start: comment.anchor.start,
                           }))}
-                          onChange={(nextText) => {
-                            replacePoint(selectedDocument.id, section.id, point.id, (currentPoint) =>
-                              resegmentPoint(currentPoint, nextText),
-                            );
+                          onBeatChange={({ beatId, content }) => {
+                            updateBeat(selectedDocument.id, section.id, point.id, beatId, {
+                              content,
+                            });
                           }}
                           onActiveCommentPositionChange={(position) => {
                             if (!position) {

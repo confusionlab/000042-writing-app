@@ -417,13 +417,61 @@ export function resegmentPoint(point: Point, paragraphText: string): Point {
   };
 }
 
+function replaceSingleBeatRange(
+  point: Point,
+  beatId: string,
+  start: number,
+  end: number,
+  replacement: string,
+) {
+  const { ranges } = pointToParagraph(point);
+  const targetRange = ranges.find((range) => range.beatId === beatId);
+
+  if (!targetRange) {
+    return point;
+  }
+
+  const nextBeats = point.beats.map((beat) => {
+    if (beat.id !== beatId) {
+      return beat;
+    }
+
+    const relativeStart = Math.max(0, start - targetRange.contentStart);
+    const relativeEnd = Math.max(relativeStart, end - targetRange.contentStart);
+    const nextContent = `${beat.content.slice(0, relativeStart)}${replacement}${beat.content.slice(relativeEnd)}`;
+    const contentChanged = nextContent !== beat.content;
+
+    return createEmptyBeat({
+      ...beat,
+      content: nextContent,
+      labelStatus: contentChanged && beat.label ? "stale" : beat.labelStatus,
+    });
+  });
+  const pointHasChanged = nextBeats.some((beat, index) => beat.content !== point.beats[index]?.content);
+
+  return {
+    ...point,
+    beats: nextBeats,
+    labelStatus: pointHasChanged && point.label ? "stale" : point.labelStatus,
+  };
+}
+
 export function replaceParagraphRange(
   point: Point,
   start: number,
   end: number,
   replacement: string,
 ) {
-  const { text } = pointToParagraph(point);
+  const paragraph = pointToParagraph(point);
+  const touchedRanges = paragraph.ranges.filter(
+    (range) => range.contentEnd > start && range.contentStart < end,
+  );
+
+  if (touchedRanges.length === 1) {
+    return replaceSingleBeatRange(point, touchedRanges[0].beatId, start, end, replacement);
+  }
+
+  const { text } = paragraph;
   const overlap = resolveReplacementOverlap(text, end, replacement);
   const nextText = `${text.slice(0, start)}${replacement}${text.slice(end + overlap)}`;
   return resegmentPoint(point, nextText.trim());

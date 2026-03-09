@@ -708,7 +708,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
             Object.assign(beat, patch);
 
-            if (patch.content && beat.label) {
+            if (Object.prototype.hasOwnProperty.call(patch, "content") && beat.label) {
               beat.labelStatus = "stale";
             }
 
