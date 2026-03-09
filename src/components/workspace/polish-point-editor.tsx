@@ -19,6 +19,10 @@ type SelectionPayload = {
 };
 
 type PolishPointEditorProps = {
+  activeDraftSelection?: {
+    end: number;
+    start: number;
+  } | null;
   className?: string;
   comments?: Array<{
     end: number;
@@ -263,6 +267,7 @@ function getOverlayPosition(
 }
 
 export function PolishPointEditor({
+  activeDraftSelection,
   activeCommentId,
   className,
   comments = [],
@@ -279,6 +284,7 @@ export function PolishPointEditor({
   const [hoveredSentence, setHoveredSentence] = useState<SentenceSpan | null>(null);
   const [hoverRects, setHoverRects] = useState<HighlightRect[]>([]);
   const [commentOverlays, setCommentOverlays] = useState<CommentOverlay[]>([]);
+  const [draftSelectionRects, setDraftSelectionRects] = useState<HighlightRect[]>([]);
   const isPointerDownRef = useRef(false);
   const editor = useEditor({
     content: textToEditorHtml(text),
@@ -436,6 +442,43 @@ export function PolishPointEditor({
     });
   }, [activeCommentId, commentOverlays, onActiveCommentPositionChange]);
 
+  useEffect(() => {
+    if (!editor || !activeDraftSelection) {
+      return;
+    }
+
+    const updateDraftSelectionRects = () => {
+      const container = containerRef.current;
+
+      if (!container) {
+        return;
+      }
+
+      const from = getDocPosForTextOffset(editor, activeDraftSelection.start);
+      const to = getDocPosForTextOffset(editor, activeDraftSelection.end);
+      setDraftSelectionRects(
+        to > from ? getRangeClientRects(editor, container, from, to) : [],
+      );
+    };
+
+    const frame = window.requestAnimationFrame(updateDraftSelectionRects);
+    const resizeObserver = new ResizeObserver(() => {
+      updateDraftSelectionRects();
+    });
+
+    if (containerRef.current) {
+      resizeObserver.observe(containerRef.current);
+    }
+
+    window.addEventListener("resize", updateDraftSelectionRects);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", updateDraftSelectionRects);
+    };
+  }, [activeDraftSelection, editor, text]);
+
   const findCommentAtPointer = (clientX: number, clientY: number) => {
     const containerRect = containerRef.current?.getBoundingClientRect();
 
@@ -472,6 +515,22 @@ export function PolishPointEditor({
 
   return (
     <div ref={containerRef} className={cn("relative bg-transparent px-0 py-4", className)}>
+      {activeDraftSelection && draftSelectionRects.length > 0 ? (
+        <div className="pointer-events-none absolute inset-0">
+          {draftSelectionRects.map((rect, index) => (
+            <div
+              key={`${rect.left}-${rect.top}-${rect.width}-draft-${index}`}
+              className="absolute rounded-[4px] border-b-2 border-b-amber-700 bg-amber-200/70"
+              style={{
+                height: `${rect.height}px`,
+                left: `${rect.left}px`,
+                top: `${rect.top}px`,
+                width: `${rect.width}px`,
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
       {commentOverlays.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
           {commentOverlays.map((comment) =>

@@ -964,6 +964,14 @@ export function WorkspaceShell({
                     <div key={point.id}>
                       <div className="relative">
                         <PolishPointEditor
+                          activeDraftSelection={
+                            selection?.pointId === point.id
+                              ? {
+                                  end: selection.end,
+                                  start: selection.start,
+                                }
+                              : null
+                          }
                           activeCommentId={activeCommentOverlay?.commentId ?? null}
                           comments={pointComments.map((comment) => ({
                             end: comment.anchor.end,
