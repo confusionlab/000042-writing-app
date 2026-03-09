@@ -1,6 +1,4 @@
-import { RequireSignIn } from "@/components/workspace/require-sign-in";
-import { WorkspaceShell } from "@/components/workspace/workspace-shell";
-import { getAppServiceStatus } from "@/lib/service-status";
+import { redirect } from "next/navigation";
 
 export default async function DocumentPage({
   params,
@@ -8,11 +6,5 @@ export default async function DocumentPage({
   params: Promise<{ documentId: string }>;
 }) {
   const { documentId } = await params;
-  const serviceStatus = getAppServiceStatus();
-
-  return (
-    <RequireSignIn clerkEnabled={serviceStatus.clerk}>
-      <WorkspaceShell activeDocumentId={documentId} />
-    </RequireSignIn>
-  );
+  redirect(`/documents/${documentId}`);
 }

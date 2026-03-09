@@ -11,7 +11,7 @@ const clerkEnabled = Boolean(
 );
 const clerkClientEnabled = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
-const isProtectedRoute = createRouteMatcher(["/app(.*)"]);
+const isProtectedRoute = createRouteMatcher(["/documents(.*)"]);
 
 const guardedProxy = clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {

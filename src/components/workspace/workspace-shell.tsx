@@ -493,7 +493,7 @@ export function WorkspaceShell({
 
     if (selectedDocument.id !== activeDocumentId) {
       startNavigation(() => {
-        router.replace(`/${selectedDocument.id}`);
+        router.replace(`/documents/${selectedDocument.id}`);
       });
     }
   }, [

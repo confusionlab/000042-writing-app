@@ -859,7 +859,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     const newDocumentId = createDocument(currentFolder.id, {
       title: `Untitled draft ${currentDocuments.length + 1}`,
     });
-    router.push(`/${newDocumentId}`);
+    router.push(`/documents/${newDocumentId}`);
   };
 
   const createDraftFromText = async () => {
@@ -900,7 +900,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       setCreateFromTextOpen(false);
       setCreateMenuOpen(false);
       setImportText("");
-      router.push(`/${newDocumentId}`);
+      router.push(`/documents/${newDocumentId}`);
     } catch (error) {
       setCreateError(error instanceof Error ? error.message : "Draft generation failed.");
     } finally {
@@ -914,7 +914,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
 
   const openDocument = useCallback(
     (documentId: string) => {
-      router.push(`/${documentId}`);
+      router.push(`/documents/${documentId}`);
     },
     [router],
   );
