@@ -476,10 +476,9 @@ function SectionLabelField({
       mode={mode}
       navigationId={navigationId}
       navigationRole="section"
-      className={className}
+      className={cn("text-3xl sm:text-4xl lg:text-5xl", className)}
       onKeyDown={onKeyDown}
       style={{
-        fontSize: "clamp(2.75rem, 5vw, 4rem)",
         lineHeight: 1,
         ...style,
       }}
