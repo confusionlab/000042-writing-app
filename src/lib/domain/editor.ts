@@ -229,8 +229,8 @@ export function resegmentPoint(point: Point, paragraphText: string): Point {
 
     return createEmptyBeat({
       content: group.text,
-      id: previousBeat?.id,
-      label: previousBeat?.label,
+      ...(previousBeat?.id ? { id: previousBeat.id } : {}),
+      ...(previousBeat?.label ? { label: previousBeat.label } : {}),
       labelStatus:
         previousBeat && contentChanged && previousBeat.label ? "stale" : previousBeat?.labelStatus ?? "fresh",
       leadingBreak: group.leadingBreak,
