@@ -404,6 +404,29 @@ function findSelectionBounds(text: string, selectedText: string) {
   };
 }
 
+function isWordCharacter(character: string | undefined) {
+  return character ? /[\p{L}\p{N}\p{M}'’_-]/u.test(character) : false;
+}
+
+function expandSelectionToWordBounds(text: string, start: number, end: number) {
+  let nextStart = Math.max(0, Math.min(start, text.length));
+  let nextEnd = Math.max(nextStart, Math.min(end, text.length));
+
+  while (nextStart > 0 && isWordCharacter(text[nextStart - 1]) && isWordCharacter(text[nextStart])) {
+    nextStart -= 1;
+  }
+
+  while (nextEnd < text.length && isWordCharacter(text[nextEnd - 1]) && isWordCharacter(text[nextEnd])) {
+    nextEnd += 1;
+  }
+
+  return {
+    end: nextEnd,
+    selectedText: text.slice(nextStart, nextEnd),
+    start: nextStart,
+  };
+}
+
 function DocumentMetaPanel({
   documentId,
   thesis,
@@ -783,21 +806,18 @@ export function WorkspaceShell({
     }
 
     const point = currentPointSnapshots.find((snapshot) => snapshot.id === selection.pointId);
+    const selectedPoint = selectedDocument.sections
+      .find((section) => section.id === selection.sectionId)
+      ?.points.find((candidate) => candidate.id === selection.pointId);
 
-    if (!point) {
+    if (!point || !selectedPoint) {
       return;
     }
 
-    const anchor = findSelectionBounds(point.text, selection.text);
+    const anchor = expandSelectionToWordBounds(point.text, selection.start, selection.end);
     const comment: CommentThread = {
       anchor: {
-        ...resolveSelectionAnchor(
-          selectedDocument.sections
-            .find((section) => section.id === selection.sectionId)!
-            .points.find((candidate) => candidate.id === selection.pointId)!,
-          anchor.start,
-          anchor.end,
-        ),
+        ...resolveSelectionAnchor(selectedPoint, anchor.start, anchor.end),
       },
       createdAt: stampNow(),
       diagnosis: "",
