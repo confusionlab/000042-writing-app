@@ -1490,7 +1490,7 @@ export function WorkspaceShell({
       <div className="flex min-h-0 flex-1 flex-col pt-[76px]">
         <section className="flex flex-1 flex-col min-h-0">
           <div className="editorial-grid min-h-0 flex-1 overflow-y-auto px-5 py-6 scrollbar-thin">
-            <div className="mx-auto max-w-[720px] space-y-8 pb-32">
+            <div className="mx-auto max-w-[720px] space-y-8 pb-64">
               <DocumentMetaPanel
                 documentId={selectedDocument.id}
                 onThesisChange={(value) => updateDocumentMeta(selectedDocument.id, { thesis: value })}
