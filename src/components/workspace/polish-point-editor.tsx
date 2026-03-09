@@ -364,6 +364,28 @@ export function PolishPointEditor({
     setCaretBeatRects(to > from ? getRangeClientRects(activeEditor, container, from, to) : []);
   };
 
+  const publishSelection = (
+    activeEditor: NonNullable<ReturnType<typeof useEditor>>,
+    start: number,
+    end: number,
+  ) => {
+    const from = getDocPosForTextOffset(activeEditor, start);
+    const to = getDocPosForTextOffset(activeEditor, end);
+    const rects = getRangeClientRects(activeEditor, containerRef.current, from, to);
+    const { overlayLeft, overlayTop } = getOverlayPosition(rects, containerRef.current);
+
+    setDraftSelectionRects(rects);
+    onSelectionChange({
+      end,
+      overlayLeft,
+      overlayTop,
+      pointId,
+      sectionId,
+      start,
+      text: activeEditor.state.doc.textBetween(from, to, "\n", "\n").replace(/\s+/g, " ").trim(),
+    });
+  };
+
   const editor = useEditor({
     content: textToEditorHtml(text),
     editorProps: {
@@ -473,9 +495,15 @@ export function PolishPointEditor({
       updateCaretBeatRects(activeEditor, clampedSelection.beat);
 
       if (clampedSelection.start !== start || clampedSelection.end !== end) {
-        setIsCorrectingSelection(true);
-        setDraftSelectionRects([]);
-        onSelectionChange(null);
+        if (isPointerDownRef.current) {
+          setIsCorrectingSelection(false);
+          publishSelection(activeEditor, clampedSelection.start, clampedSelection.end);
+        } else {
+          setIsCorrectingSelection(true);
+          setDraftSelectionRects([]);
+          onSelectionChange(null);
+        }
+
         activeEditor.commands.setTextSelection({
           from: getDocPosForTextOffset(activeEditor, clampedSelection.start),
           to: getDocPosForTextOffset(activeEditor, clampedSelection.end),
@@ -494,18 +522,7 @@ export function PolishPointEditor({
         return;
       }
 
-      const rects = getRangeClientRects(activeEditor, containerRef.current, selection.from, selection.to);
-      const { overlayLeft, overlayTop } = getOverlayPosition(rects, containerRef.current);
-
-      onSelectionChange({
-        end,
-        overlayLeft,
-        overlayTop,
-        pointId,
-        sectionId,
-        start,
-        text: selectedText,
-      });
+      publishSelection(activeEditor, start, end);
     },
     onUpdate: ({ editor: activeEditor }) => {
       const previousText = previousTextRef.current;
