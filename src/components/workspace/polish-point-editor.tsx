@@ -257,6 +257,18 @@ function mergeCharacterRects(rects: HighlightRect[]) {
   return merged;
 }
 
+function expandHighlightRect(
+  rect: HighlightRect,
+  verticalPaddingTop = 3,
+  verticalPaddingBottom = 1,
+): HighlightRect {
+  return {
+    ...rect,
+    height: rect.height + verticalPaddingTop + verticalPaddingBottom,
+    top: Math.max(0, rect.top - verticalPaddingTop),
+  };
+}
+
 function getEditorLineHeight(editor: NonNullable<ReturnType<typeof useEditor>>) {
   const editorElement = editor.view.dom as HTMLElement;
   const lineHeight = Number.parseFloat(window.getComputedStyle(editorElement).lineHeight);
@@ -786,50 +798,62 @@ export function PolishPointEditor({
     <div ref={containerRef} className={cn("relative bg-transparent px-0 py-4", className)}>
       {hoverRects.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
-          {hoverRects.map((rect, index) => (
+          {hoverRects.map((rect, index) => {
+            const expandedRect = expandHighlightRect(rect);
+
+            return (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-${index}`}
               className="absolute rounded-[3px] bg-paper-3"
               style={{
-                height: `${rect.height}px`,
-                left: `${rect.left}px`,
-                top: `${rect.top}px`,
-                width: `${rect.width}px`,
+                height: `${expandedRect.height}px`,
+                left: `${expandedRect.left}px`,
+                top: `${expandedRect.top}px`,
+                width: `${expandedRect.width}px`,
               }}
             />
-          ))}
+            );
+          })}
         </div>
       ) : null}
       {(isFocused || activeDraftSelection) && caretBeatRects.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
-          {caretBeatRects.map((rect, index) => (
+          {caretBeatRects.map((rect, index) => {
+            const expandedRect = expandHighlightRect(rect);
+
+            return (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-caret-${index}`}
               className="absolute rounded-[4px] bg-amber-200/70"
               style={{
-                height: `${rect.height}px`,
-                left: `${rect.left}px`,
-                top: `${rect.top}px`,
-                width: `${rect.width}px`,
+                height: `${expandedRect.height}px`,
+                left: `${expandedRect.left}px`,
+                top: `${expandedRect.top}px`,
+                width: `${expandedRect.width}px`,
               }}
             />
-          ))}
+            );
+          })}
         </div>
       ) : null}
       {activeDraftSelection && !isCorrectingSelection && draftSelectionRects.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
-          {draftSelectionRects.map((rect, index) => (
+          {draftSelectionRects.map((rect, index) => {
+            const expandedRect = expandHighlightRect(rect);
+
+            return (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-draft-${index}`}
               className="absolute rounded-[4px] border-b-2 border-b-orange-800 bg-orange-300/70"
               style={{
-                height: `${rect.height}px`,
-                left: `${rect.left}px`,
-                top: `${rect.top}px`,
-                width: `${rect.width}px`,
+                height: `${expandedRect.height}px`,
+                left: `${expandedRect.left}px`,
+                top: `${expandedRect.top}px`,
+                width: `${expandedRect.width}px`,
               }}
             />
-          ))}
+            );
+          })}
         </div>
       ) : null}
       {commentOverlays.length > 0 ? (
