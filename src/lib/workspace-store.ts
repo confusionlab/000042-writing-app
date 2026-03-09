@@ -90,6 +90,29 @@ function isDescendantFolder(folders: Folder[], folderId: string, candidateParent
   return false;
 }
 
+function collectFolderTreeIds(folders: Folder[], folderId: string) {
+  const folderIds = new Set<string>();
+  const queue = [folderId];
+
+  while (queue.length > 0) {
+    const currentFolderId = queue.shift();
+
+    if (!currentFolderId || folderIds.has(currentFolderId)) {
+      continue;
+    }
+
+    folderIds.add(currentFolderId);
+
+    for (const folder of folders) {
+      if (folder.parentId === currentFolderId) {
+        queue.push(folder.id);
+      }
+    }
+  }
+
+  return folderIds;
+}
+
 type WorkspaceStore = WorkspaceSnapshot & {
   acceptSuggestion: (suggestionId: string) => void;
   addBeat: (documentId: string, sectionId: string, pointId: string) => void;
@@ -271,14 +294,19 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
               return;
             }
 
-            const hasChildFolders = state.folders.some((item) => item.parentId === folderId);
-            const hasDocuments = state.documents.some((document) => document.folderId === folderId);
+            const folderIdsToDelete = collectFolderTreeIds(state.folders, folderId);
+            const documentIdsToDelete = new Set(
+              state.documents
+                .filter((document) => folderIdsToDelete.has(document.folderId))
+                .map((document) => document.id),
+            );
 
-            if (hasChildFolders || hasDocuments) {
-              return;
-            }
-
-            state.folders = state.folders.filter((item) => item.id !== folderId);
+            state.folders = state.folders.filter((item) => !folderIdsToDelete.has(item.id));
+            state.documents = state.documents.filter((document) => !documentIdsToDelete.has(document.id));
+            state.comments = state.comments.filter((comment) => !documentIdsToDelete.has(comment.documentId));
+            state.suggestions = state.suggestions.filter(
+              (suggestion) => !documentIdsToDelete.has(suggestion.documentId),
+            );
           }),
         ),
       hydrated: false,

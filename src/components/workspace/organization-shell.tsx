@@ -35,8 +35,8 @@ type OrganizationShellProps = {
 
 type ExplorerItem =
   | {
-      canDelete: boolean;
       description?: string;
+      hasContent: boolean;
       id: string;
       key: string;
       kind: "folder";
@@ -91,17 +91,17 @@ function FolderRowPreview({
 }
 
 const FolderRow = memo(function FolderRow({
-  canDelete,
   description,
   deleteFolderById,
+  hasContent,
   id,
   label,
   onOpenFolder,
   updatedLabel,
 }: {
-  canDelete: boolean;
   description?: string;
-  deleteFolderById: (folderId: string) => void;
+  deleteFolderById: (folderId: string, options: { hasContent: boolean; label: string }) => void;
+  hasContent: boolean;
   id: string;
   label: string;
   onOpenFolder: (folderId: string) => void;
@@ -152,8 +152,8 @@ const FolderRow = memo(function FolderRow({
   }, [id, onOpenFolder]);
 
   const handleDelete = useCallback(() => {
-    deleteFolderById(id);
-  }, [deleteFolderById, id]);
+    deleteFolderById(id, { hasContent, label });
+  }, [deleteFolderById, hasContent, id, label]);
 
   return (
     <div
@@ -197,26 +197,18 @@ const FolderRow = memo(function FolderRow({
           {menuOpen ? (
             <div className="absolute right-0 top-full z-20 mt-2 min-w-40 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
               <button
-                className={cn(
-                  "flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em]",
-                  canDelete ? "text-ink hover:bg-paper-2" : "cursor-not-allowed text-muted",
-                )}
-                disabled={!canDelete}
+                className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
 
-                  if (!canDelete) {
-                    return;
-                  }
-
                   setMenuOpen(false);
                   handleDelete();
                 }}
-                title={canDelete ? "Delete folder" : "Only empty folders can be deleted."}
+                title={hasContent ? "Delete folder and everything inside it" : "Delete empty folder"}
                 type="button"
               >
-                {canDelete ? "Delete folder" : "Empty folder only"}
+                {hasContent ? "Delete folder..." : "Delete folder"}
               </button>
             </div>
           ) : null}
@@ -534,6 +526,12 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [busyTask, setBusyTask] = useState<"fromText" | null>(null);
   const [activeDragKey, setActiveDragKey] = useState<string | null>(null);
   const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTab>("ai");
+  const [pendingFolderDeletion, setPendingFolderDeletion] = useState<{
+    folderId: string;
+    folderName: string;
+    nestedDocumentCount: number;
+    nestedFolderCount: number;
+  } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const createMenuRef = useRef<HTMLDivElement | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
@@ -548,6 +546,24 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       setActiveSettingsTab(settingsTabs[0] ?? "ai");
     }
   }, [activeSettingsTab, settingsTabs]);
+
+  useEffect(() => {
+    if (!pendingFolderDeletion) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPendingFolderDeletion(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [pendingFolderDeletion]);
 
   useEffect(() => {
     if (!settingsOpen) {
@@ -587,6 +603,21 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
 
   const rootFolder = useMemo(() => findRootFolder(folders), [folders]);
   const foldersById = useMemo(() => new Map(folders.map((folder) => [folder.id, folder])), [folders]);
+  const childFolderIdsByParent = useMemo(() => {
+    const map = new Map<string, string[]>();
+
+    for (const folder of folders) {
+      if (!folder.parentId) {
+        continue;
+      }
+
+      const childIds = map.get(folder.parentId) ?? [];
+      childIds.push(folder.id);
+      map.set(folder.parentId, childIds);
+    }
+
+    return map;
+  }, [folders]);
   const activeFolderId =
     currentFolderId && foldersById.has(currentFolderId) ? currentFolderId : rootFolder?.id ?? null;
   const currentFolder = (activeFolderId ? foldersById.get(activeFolderId) : undefined) ?? rootFolder ?? null;
@@ -633,10 +664,10 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const explorerItems = useMemo<ExplorerItem[]>(
     () => [
       ...childFolders.map((folder) => ({
-        canDelete:
-          !folders.some((item) => item.parentId === folder.id) &&
-          !documents.some((document) => document.folderId === folder.id),
         description: folder.description,
+        hasContent:
+          (childFolderIdsByParent.get(folder.id)?.length ?? 0) > 0 ||
+          documents.some((document) => document.folderId === folder.id),
         id: folder.id,
         key: `folder:${folder.id}`,
         kind: "folder" as const,
@@ -651,7 +682,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         updatedLabel: formatTimestamp(document.updatedAt),
       })),
     ],
-    [childFolders, currentDocuments, documents, folders],
+    [childFolderIdsByParent, childFolders, currentDocuments, documents],
   );
   const explorerItemsByKey = useMemo(
     () => new Map(explorerItems.map((item) => [item.key, item])),
@@ -743,12 +774,103 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     [deleteDocument],
   );
 
-  const removeFolder = useCallback(
+  const getFolderDeletionImpact = useCallback(
     (folderId: string) => {
-      deleteFolder(folderId);
+      const visited = new Set<string>();
+      const queue = [folderId];
+      let nestedFolderCount = 0;
+
+      while (queue.length > 0) {
+        const currentId = queue.shift();
+
+        if (!currentId || visited.has(currentId)) {
+          continue;
+        }
+
+        visited.add(currentId);
+
+        const childIds = childFolderIdsByParent.get(currentId) ?? [];
+        nestedFolderCount += childIds.length;
+        queue.push(...childIds);
+      }
+
+      let nestedDocumentCount = 0;
+
+      for (const document of documents) {
+        if (visited.has(document.folderId)) {
+          nestedDocumentCount += 1;
+        }
+      }
+
+      return {
+        nestedDocumentCount,
+        nestedFolderCount,
+      };
     },
-    [deleteFolder],
+    [childFolderIdsByParent, documents],
   );
+
+  const removeFolder = useCallback(
+    (folderId: string, options: { hasContent: boolean; label: string }) => {
+      if (!options.hasContent) {
+        deleteFolder(folderId);
+        return;
+      }
+
+      const impact = getFolderDeletionImpact(folderId);
+
+      setPendingFolderDeletion({
+        folderId,
+        folderName: options.label,
+        nestedDocumentCount: impact.nestedDocumentCount,
+        nestedFolderCount: impact.nestedFolderCount,
+      });
+    },
+    [deleteFolder, getFolderDeletionImpact],
+  );
+
+  const confirmFolderDeletion = useCallback(() => {
+    if (!pendingFolderDeletion) {
+      return;
+    }
+
+    deleteFolder(pendingFolderDeletion.folderId);
+    setPendingFolderDeletion(null);
+  }, [deleteFolder, pendingFolderDeletion]);
+
+  const deletionSummary = useMemo(() => {
+    if (!pendingFolderDeletion) {
+      return null;
+    }
+
+    const parts = [];
+
+    if (pendingFolderDeletion.nestedFolderCount > 0) {
+      parts.push(
+        `${pendingFolderDeletion.nestedFolderCount} subfolder${pendingFolderDeletion.nestedFolderCount === 1 ? "" : "s"}`,
+      );
+    }
+
+    if (pendingFolderDeletion.nestedDocumentCount > 0) {
+      parts.push(
+        `${pendingFolderDeletion.nestedDocumentCount} document${pendingFolderDeletion.nestedDocumentCount === 1 ? "" : "s"}`,
+      );
+    }
+
+    if (!parts.length) {
+      return "items inside it";
+    }
+
+    return parts.join(" and ");
+  }, [pendingFolderDeletion]);
+
+  const handleDeleteModalClose = useCallback(() => {
+    setPendingFolderDeletion(null);
+  }, []);
+
+  const handleDeleteModalBackdrop = useCallback(() => {
+    setPendingFolderDeletion(null);
+  }, []);
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
     setActiveDragKey(String(event.active.id));
@@ -940,10 +1062,10 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               {explorerItems.map((item) =>
                 item.kind === "folder" ? (
                   <FolderRow
-                    canDelete={item.canDelete}
                     key={item.id}
                     description={item.description}
                     deleteFolderById={removeFolder}
+                    hasContent={item.hasContent}
                     id={item.id}
                     label={item.label}
                     onOpenFolder={openFolder}
@@ -1030,6 +1152,37 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   <AccountSettingsPanel clerkEnabled={serviceStatus.clerk} />
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {pendingFolderDeletion ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 px-4"
+          onClick={handleDeleteModalBackdrop}
+        >
+          <div
+            className="w-full max-w-lg border border-line bg-paper shadow-[0_24px_80px_rgba(15,23,42,0.2)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="border-b border-line bg-paper-2 px-6 py-5">
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Delete folder</div>
+              <div className="mt-2 text-xl font-medium text-ink">
+                Delete &ldquo;{pendingFolderDeletion.folderName}&rdquo; and everything inside it?
+              </div>
+            </div>
+            <div className="px-6 py-5 text-sm leading-6 text-muted">
+              This will permanently remove this folder plus {deletionSummary}. This action cannot
+              be undone.
+            </div>
+            <div className="flex flex-wrap justify-end gap-3 border-t border-line bg-paper-2 px-6 py-4">
+              <Button onClick={handleDeleteModalClose} type="button" variant="line">
+                Cancel
+              </Button>
+              <Button onClick={confirmFolderDeletion} type="button" variant="ink">
+                Confirm
+              </Button>
             </div>
           </div>
         </div>
