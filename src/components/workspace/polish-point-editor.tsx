@@ -123,8 +123,11 @@ function clampSelectionToBeat(
   anchorOffset: number,
   start: number,
   end: number,
+  preferredBeatId?: string | null,
 ): BeatSelection | null {
-  const anchorBeat = getBeatAtOffset(beatRanges, anchorOffset);
+  const anchorBeat =
+    (preferredBeatId ? beatRanges.find((range) => range.beatId === preferredBeatId) ?? null : null) ??
+    getBeatAtOffset(beatRanges, anchorOffset);
 
   if (!anchorBeat) {
     return null;
@@ -428,11 +431,11 @@ export function PolishPointEditor({
       const anchorOffset = getTextOffsetAtDocPos(activeEditor, selection.anchor);
       const activeBeat = getBeatAtOffset(beatRangesRef.current, anchorOffset);
 
-      if (activeBeat) {
-        activeBeatIdRef.current = activeBeat.beatId;
-      }
-
       if (selection.empty) {
+        if (activeBeat) {
+          activeBeatIdRef.current = activeBeat.beatId;
+        }
+
         updateCaretBeatRects(activeEditor, activeBeat);
         onSelectionChange(null);
         return;
@@ -442,7 +445,16 @@ export function PolishPointEditor({
 
       const start = getTextOffsetAtDocPos(activeEditor, selection.from);
       const end = getTextOffsetAtDocPos(activeEditor, selection.to);
-      const clampedSelection = clampSelectionToBeat(beatRangesRef.current, anchorOffset, start, end);
+      const touchedBeats = beatRangesRef.current.filter(
+        (range) => end > range.contentStart && start < range.contentEnd,
+      );
+      const clampedSelection = clampSelectionToBeat(
+        beatRangesRef.current,
+        anchorOffset,
+        start,
+        end,
+        touchedBeats.length > 1 ? activeBeatIdRef.current : null,
+      );
 
       if (!clampedSelection) {
         activeEditor.commands.setTextSelection({
