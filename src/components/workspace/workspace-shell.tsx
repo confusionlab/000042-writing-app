@@ -486,7 +486,7 @@ function HighlightedPointLabelField({
     <mark
       ref={pointLabelRef}
       className={cn(
-        "editable-singleline-field inline px-[2px] font-semibold text-ink outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
+        "editable-singleline-field inline px-1 font-semibold text-ink outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
         className,
       )}
       contentEditable
