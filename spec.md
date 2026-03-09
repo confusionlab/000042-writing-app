@@ -96,7 +96,7 @@ Users should be able to:
 
 - Create and edit sections, points, and beats
 - Name each section, point, and beat
-- Write prose at the beat level
+- Draft prose at the beat level
 - Rearrange sections, points, and beats via drag-and-drop
 - View the same document in multiple editing modes
 
@@ -267,7 +267,7 @@ Behavior:
 
 This mode should make it easy to understand the logic and movement of the document without reading full prose.
 
-## 5.2 Write Mode
+## 5.2 Draft Mode
 
 Purpose:
 
@@ -339,9 +339,9 @@ This mode should support both:
 
 ## 6. Writing and Layout Behavior
 
-## 6.1 Block Model in Outline and Write Modes
+## 6.1 Block Model in Outline and Draft Modes
 
-In outline mode and write mode:
+In outline mode and draft mode:
 
 - Sections, points, and beats behave like blocks
 - Beats are individually movable
@@ -388,7 +388,7 @@ Suggested model:
 Rendering by mode:
 
 - Outline mode: show the beat as a normal outline item, optionally with a subtle marker if needed
-- Write mode: show the break explicitly between beats so the writer can understand pacing
+- Draft mode: show the break explicitly between beats so the writer can understand pacing
 - Polish mode: render the line break in the prose view while keeping the content inside the same point
 
 Export semantics:
@@ -757,7 +757,7 @@ An MVP could include:
 4. Title, thesis, and tone metadata
 5. Section / point / beat document model
 6. Outline mode
-7. Write mode
+7. Draft mode
 8. Polish mode
 9. Drag-and-drop reordering
 10. AI import from freeform text into structure

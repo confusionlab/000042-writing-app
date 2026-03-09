@@ -22,7 +22,7 @@ const principles = [
 
 const surfaces = [
   "Outline mode for fast structural thinking",
-  "Write mode for drafting with the hierarchy visible",
+  "Draft mode for drafting with the hierarchy visible",
   "Polish mode for paragraph editing and rewrite selection",
   "Folders, exports, billing, analytics, and service-ready wiring",
 ];

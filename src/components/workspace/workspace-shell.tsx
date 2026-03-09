@@ -232,7 +232,7 @@ function ModeToggle({
 }) {
   const options: Array<{ icon: React.ReactNode; label: string; value: EditorMode }> = [
     { icon: <ListTree className="size-4" />, label: "Outline", value: "outline" },
-    { icon: <PenSquare className="size-4" />, label: "Write", value: "write" },
+    { icon: <PenSquare className="size-4" />, label: "Draft", value: "draft" },
     { icon: <Layers3 className="size-4" />, label: "Polish", value: "polish" },
   ];
 
@@ -415,7 +415,7 @@ function BlockLabelField({
           "min-h-0 font-semibold placeholder:font-semibold",
           mode === "outline" && navigationRole === "beat" ? "font-normal placeholder:font-normal" : undefined,
           mode === "outline" ? "py-0" : undefined,
-          mode === "write" ? "px-0" : undefined,
+          mode === "draft" ? "px-0" : undefined,
         )}
         baseStyle={{
           ...(omitBaseFontSize ? {} : { fontSize: "var(--beat-label-size)" }),
@@ -580,7 +580,7 @@ function BeatBodyField({
         multiline
         baseClassName={cn(
           "min-h-0 font-normal placeholder:font-normal",
-          mode === "write" ? "px-0" : undefined,
+          mode === "draft" ? "px-0" : undefined,
         )}
         baseStyle={{
           fontSize: "var(--beat-label-size)",
@@ -816,7 +816,7 @@ export function WorkspaceShell({
   const refreshLabelsAction = useAction(api.ai.refreshLabels);
   const router = useRouter();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
-  const [mode, setMode] = useState<EditorMode>("write");
+  const [mode, setMode] = useState<EditorMode>("draft");
   const [selection, setSelection] = useState<ActiveSelection | null>(null);
   const [selectionInstruction, setSelectionInstruction] = useState("");
   const [activeCommentOverlay, setActiveCommentOverlay] = useState<ActiveCommentOverlay | null>(null);
@@ -1931,7 +1931,7 @@ export function WorkspaceShell({
                           key={point.id}
                           className={cn(
                             "point-block bg-paper",
-                            mode === "outline" ? "pl-6 py-0" : mode === "write" ? "py-0" : "px-4 py-0",
+                            mode === "outline" ? "pl-6 py-0" : mode === "draft" ? "py-0" : "px-4 py-0",
                           )}
                           id={point.id}
                         >
@@ -2052,7 +2052,7 @@ export function WorkspaceShell({
                                       key={beat.id}
                                       className={cn(
                                         "beat-block bg-paper",
-                                        mode === "outline" ? "pl-12 py-0" : mode === "write" ? "py-0" : "px-3 py-0",
+                                        mode === "outline" ? "pl-12 py-0" : mode === "draft" ? "py-0" : "px-3 py-0",
                                       )}
                                       id={beat.id}
                                     >
@@ -2062,7 +2062,7 @@ export function WorkspaceShell({
                                             "beat-shell relative",
                                             mode === "outline"
                                               ? "py-0 space-y-0"
-                                              : mode === "write"
+                                              : mode === "draft"
                                                 ? "py-3 space-y-0"
                                                 : "py-3 space-y-3",
                                           )}
@@ -2171,7 +2171,7 @@ export function WorkspaceShell({
                                             />
                                           </div>
 
-                                          {mode === "write" ? (
+                                          {mode === "draft" ? (
                                             <div className="beat-body-row relative">
                                               <BeatBodyField
                                                 autosize
@@ -2378,7 +2378,7 @@ export function WorkspaceShell({
         </div>
       ) : null}
 
-      {(mode === "outline" || mode === "write") ? (
+      {(mode === "outline" || mode === "draft") ? (
         <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2">
           <Button
             className="gap-2 shadow-[0_14px_32px_rgba(15,23,42,0.12)]"

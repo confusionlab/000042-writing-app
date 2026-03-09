@@ -8,7 +8,7 @@ export const TRASH_RETENTION_DAYS = 30 as const;
 const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 export const DEFAULT_DOCUMENT_TITLE = "Untitled draft";
 
-export const editorModeSchema = z.enum(["outline", "write", "polish"]);
+export const editorModeSchema = z.enum(["outline", "draft", "polish"]);
 export type EditorMode = z.infer<typeof editorModeSchema>;
 
 export const labelStatusSchema = z.enum(["fresh", "stale"]);
