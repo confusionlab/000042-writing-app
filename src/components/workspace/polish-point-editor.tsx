@@ -314,6 +314,7 @@ export function PolishPointEditor({
   const onSelectionChangeRef = useRef(onSelectionChange);
   const previousTextRef = useRef(text);
   const activeBeatIdRef = useRef<string | null>(beatRanges[0]?.beatId ?? null);
+  const [isFocused, setIsFocused] = useState(false);
   const [caretBeatRects, setCaretBeatRects] = useState<HighlightRect[]>([]);
   const [hoverRects, setHoverRects] = useState<HighlightRect[]>([]);
   const [hoveredCommentId, setHoveredCommentId] = useState<string | null>(null);
@@ -527,6 +528,12 @@ export function PolishPointEditor({
         content: nextText.slice(prefix.length, nextText.length - suffix.length),
       });
     },
+    onBlur: () => {
+      setIsFocused(false);
+    },
+    onFocus: () => {
+      setIsFocused(true);
+    },
   });
 
   useEffect(() => {
@@ -724,12 +731,12 @@ export function PolishPointEditor({
 
   return (
     <div ref={containerRef} className={cn("relative bg-transparent px-0 py-4", className)}>
-      {caretBeatRects.length > 0 ? (
+      {(isFocused || activeDraftSelection) && caretBeatRects.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
           {caretBeatRects.map((rect, index) => (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-caret-${index}`}
-              className="absolute rounded-[3px] bg-paper-3/80"
+              className="absolute rounded-[3px] bg-paper-3"
               style={{
                 height: `${rect.height}px`,
                 left: `${rect.left}px`,
