@@ -1919,7 +1919,7 @@ export function WorkspaceShell({
                         >
                           {({ attributes: pointAttributes, listeners: pointListeners }) => (
                             <>
-                              <div className="point-label-row relative">
+                              <div className="point-label-row relative pt-4">
                                 <BlockControls
                                   addLabel="Add point"
                                   containerRef={
