@@ -22,7 +22,6 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
-  pointerWithin,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
@@ -154,11 +153,15 @@ const POINT_COLOR_STYLES: Record<PointColor, { label: string; highlight: string;
 };
 
 const EDITOR_BLOCK_SELECTOR = "[data-editor-block]";
+const SECTION_GAP_PREFIX = "section-gap:";
 const SECTION_END_DROP_ID = "section-drop:end";
+const POINT_GAP_PREFIX = "point-gap:";
 const POINT_END_DROP_PREFIX = "point-drop:end:";
+const BEAT_GAP_PREFIX = "beat-gap:";
 const BEAT_END_DROP_PREFIX = "beat-drop:end:";
 const EDITOR_SCROLL_TARGET_SELECTOR = ".section-block, .point-block, .beat-block";
 const DRAG_PREVIEW_ATTR = "data-drag-preview-id";
+const DOCUMENT_SECTIONS_BODY_ATTR = "data-document-sections-body";
 const SECTION_POINTS_BODY_ATTR = "data-section-points-body";
 const POINT_BEATS_BODY_ATTR = "data-point-beats-body";
 type EditorBlockRole = "section" | "point" | "beat" | "beat-body";
@@ -243,10 +246,7 @@ function SortableBlock({ children, className, data, id }: SortableBlockProps) {
   });
 
   return (
-    <div
-      ref={setNodeRef}
-      className={cn(className, isDragging && "pointer-events-none opacity-0")}
-    >
+    <div ref={setNodeRef} className={cn(className, isDragging && "pointer-events-none")}>
       {children({
         attributes: attributes as unknown as Record<string, unknown>,
         isDragging,
@@ -281,8 +281,8 @@ function DropIndicator({ active }: { active: boolean }) {
     <div
       aria-hidden="true"
       className={cn(
-        "pointer-events-none my-1 h-0 border-t border-transparent opacity-0 transition-opacity",
-        active && "border-ink/50 opacity-100",
+        "pointer-events-none my-1 h-px bg-transparent opacity-0 transition-opacity",
+        active && "bg-[#6f8fb8] opacity-100",
       )}
     />
   );
@@ -309,7 +309,7 @@ function DragPreview({ height, html, width }: { height: number; html: string; wi
   return (
     <div
       ref={previewRef}
-      className="pointer-events-none"
+      className="pointer-events-none opacity-60"
       style={{ height, width }}
       dangerouslySetInnerHTML={{ __html: html }}
     />
@@ -737,6 +737,30 @@ function beatEndDropId(pointId: string) {
   return `${BEAT_END_DROP_PREFIX}${pointId}`;
 }
 
+function sectionGapId(sectionId: string) {
+  return `${SECTION_GAP_PREFIX}${sectionId}`;
+}
+
+function pointGapId(pointId: string) {
+  return `${POINT_GAP_PREFIX}${pointId}`;
+}
+
+function beatGapId(beatId: string) {
+  return `${BEAT_GAP_PREFIX}${beatId}`;
+}
+
+function parseSectionGapId(id: string) {
+  return id.startsWith(SECTION_GAP_PREFIX) ? id.slice(SECTION_GAP_PREFIX.length) : null;
+}
+
+function parsePointGapId(id: string) {
+  return id.startsWith(POINT_GAP_PREFIX) ? id.slice(POINT_GAP_PREFIX.length) : null;
+}
+
+function parseBeatGapId(id: string) {
+  return id.startsWith(BEAT_GAP_PREFIX) ? id.slice(BEAT_GAP_PREFIX.length) : null;
+}
+
 function parsePointEndDropSectionId(id: string) {
   return id.startsWith(POINT_END_DROP_PREFIX) ? id.slice(POINT_END_DROP_PREFIX.length) : null;
 }
@@ -810,43 +834,35 @@ function isPointWithinRect(
   );
 }
 
-function getClippingRectForEndZone(endZoneId: string) {
-  const sectionId = parsePointEndDropSectionId(endZoneId);
-
-  if (sectionId) {
-    return document
-      .querySelector<HTMLElement>(`[${SECTION_POINTS_BODY_ATTR}="${sectionId}"]`)
-      ?.getBoundingClientRect();
+function getClippingRectForDropTarget(bodyAttr: string | undefined, bodyId: string | undefined) {
+  if (!bodyAttr || !bodyId) {
+    return null;
   }
 
-  const pointId = parseBeatEndDropPointId(endZoneId);
-
-  if (pointId) {
-    return document
-      .querySelector<HTMLElement>(`[${POINT_BEATS_BODY_ATTR}="${pointId}"]`)
-      ?.getBoundingClientRect();
-  }
-
-  return null;
+  return document
+    .querySelector<HTMLElement>(`[${bodyAttr}="${bodyId}"]`)
+    ?.getBoundingClientRect();
 }
 
 const collisionDetection: CollisionDetection = (args) => {
   const activeKind = args.active.data.current?.kind;
   const droppableContainers = args.droppableContainers.filter((container) => {
     if (activeKind === "section") {
-      return container.id === SECTION_END_DROP_ID || container.data.current?.kind === "section";
+      return (
+        container.id === SECTION_END_DROP_ID || String(container.id).startsWith(SECTION_GAP_PREFIX)
+      );
     }
 
     if (activeKind === "point") {
       return (
-        container.data.current?.kind === "point" ||
+        String(container.id).startsWith(POINT_GAP_PREFIX) ||
         String(container.id).startsWith(POINT_END_DROP_PREFIX)
       );
     }
 
     if (activeKind === "beat") {
       return (
-        container.data.current?.kind === "beat" ||
+        String(container.id).startsWith(BEAT_GAP_PREFIX) ||
         String(container.id).startsWith(BEAT_END_DROP_PREFIX)
       );
     }
@@ -854,26 +870,11 @@ const collisionDetection: CollisionDetection = (args) => {
     return false;
   });
 
-  const collisions = pointerWithin({
-    ...args,
-    droppableContainers,
-  });
-
-  if (collisions.length > 0 || !args.pointerCoordinates) {
-    return collisions;
+  if (!args.pointerCoordinates || !activeKind) {
+    return [];
   }
 
-  if (activeKind !== "point" && activeKind !== "beat") {
-    return collisions;
-  }
-
-  const expansion = activeKind === "point" ? 56 : 40;
-  const endZoneCollisions = droppableContainers
-    .filter((container) =>
-      activeKind === "point"
-        ? String(container.id).startsWith(POINT_END_DROP_PREFIX)
-        : String(container.id).startsWith(BEAT_END_DROP_PREFIX),
-    )
+  const gapCollisions = droppableContainers
     .map((container) => {
       const rect = args.droppableRects.get(container.id);
 
@@ -881,32 +882,22 @@ const collisionDetection: CollisionDetection = (args) => {
         return null;
       }
 
-      const clippingRect = getClippingRectForEndZone(String(container.id));
+      const clippingRect = getClippingRectForDropTarget(
+        container.data.current?.bodyAttr as string | undefined,
+        container.data.current?.bodyId as string | undefined,
+      );
 
-      const expandedRect = {
-        bottom: clippingRect ? Math.min(rect.bottom + expansion, clippingRect.bottom) : rect.bottom + expansion,
-        left: clippingRect ? Math.max(rect.left, clippingRect.left) : rect.left,
-        right: clippingRect ? Math.min(rect.right, clippingRect.right) : rect.right,
-        top: clippingRect ? Math.max(rect.top - expansion, clippingRect.top) : rect.top - expansion,
-      };
-
-      if (expandedRect.left > expandedRect.right || expandedRect.top > expandedRect.bottom) {
+      if (!clippingRect || !isPointWithinRect(args.pointerCoordinates, clippingRect)) {
         return null;
       }
 
-      if (!isPointWithinRect(args.pointerCoordinates, expandedRect)) {
-        return null;
-      }
-
-      const centerY = (expandedRect.top + expandedRect.bottom) / 2;
-      const centerX = (expandedRect.left + expandedRect.right) / 2;
-      const dx = args.pointerCoordinates.x - centerX;
+      const centerY = (rect.top + rect.bottom) / 2;
       const dy = args.pointerCoordinates.y - centerY;
 
       return {
         data: {
           droppableContainer: container,
-          value: dx * dx + dy * dy,
+          value: dy * dy,
         },
         id: container.id,
       };
@@ -914,7 +905,7 @@ const collisionDetection: CollisionDetection = (args) => {
     .filter((collision): collision is NonNullable<typeof collision> => Boolean(collision))
     .sort((left, right) => left.data.value - right.data.value);
 
-  return endZoneCollisions;
+  return gapCollisions;
 };
 
 function outlineToDocument(result: OutlineResult, existing: WritingDocument): WritingDocument {
@@ -1759,6 +1750,8 @@ export function WorkspaceShell({
         return;
       }
 
+      const targetSectionId = parseSectionGapId(overId);
+
       if (overId === SECTION_END_DROP_ID) {
         const endIndex = selectedDocument.sections.length - 1;
 
@@ -1769,11 +1762,12 @@ export function WorkspaceShell({
         return;
       }
 
-      if (activeId === overId) {
+      if (!targetSectionId || activeId === targetSectionId) {
         return;
       }
 
-      const overIndex = selectedDocument.sections.findIndex((section) => section.id === overId);
+      const rawTargetIndex = selectedDocument.sections.findIndex((section) => section.id === targetSectionId);
+      const overIndex = rawTargetIndex > activeIndex ? rawTargetIndex - 1 : rawTargetIndex;
 
       if (activeIndex >= 0 && overIndex >= 0 && activeIndex !== overIndex) {
         reorderSections(selectedDocument.id, activeIndex, overIndex);
@@ -1789,7 +1783,8 @@ export function WorkspaceShell({
         return;
       }
 
-      const overLocation = findPointLocation(selectedDocument, overId);
+      const overPointId = parsePointGapId(overId);
+      const overLocation = overPointId ? findPointLocation(selectedDocument, overPointId) : null;
       const targetSectionId = overLocation?.section.id ?? parsePointEndDropSectionId(overId);
 
       if (!targetSectionId) {
@@ -1802,11 +1797,17 @@ export function WorkspaceShell({
         return;
       }
 
-      const targetIndex = overLocation ? overLocation.pointIndex : targetSection.points.length;
+      const targetIndex = overLocation
+        ? overLocation.pointIndex > activeLocation.pointIndex && activeLocation.section.id === targetSectionId
+          ? overLocation.pointIndex - 1
+          : overLocation.pointIndex
+        : targetSection.points.length;
 
       if (activeLocation.section.id === targetSectionId) {
-        if (activeLocation.pointIndex !== targetIndex) {
-          reorderPoints(selectedDocument.id, activeLocation.section.id, activeLocation.pointIndex, targetIndex);
+        const reorderIndex = Math.min(targetIndex, targetSection.points.length - 1);
+
+        if (activeLocation.pointIndex !== reorderIndex) {
+          reorderPoints(selectedDocument.id, activeLocation.section.id, activeLocation.pointIndex, reorderIndex);
         }
 
         return;
@@ -1829,7 +1830,8 @@ export function WorkspaceShell({
       return;
     }
 
-    const overLocation = findBeatLocation(selectedDocument, overId);
+    const overBeatId = parseBeatGapId(overId);
+    const overLocation = overBeatId ? findBeatLocation(selectedDocument, overBeatId) : null;
     const targetPointId = overLocation?.point.id ?? parseBeatEndDropPointId(overId);
 
     if (!targetPointId) {
@@ -1846,16 +1848,22 @@ export function WorkspaceShell({
       return;
     }
 
-    const targetIndex = overLocation ? overLocation.beatIndex : targetPointLocation.point.beats.length;
+    const targetIndex = overLocation
+      ? overLocation.beatIndex > activeLocation.beatIndex && activeLocation.point.id === targetPointLocation.point.id
+        ? overLocation.beatIndex - 1
+        : overLocation.beatIndex
+      : targetPointLocation.point.beats.length;
 
     if (activeLocation.point.id === targetPointLocation.point.id) {
-      if (activeLocation.beatIndex !== targetIndex) {
+      const reorderIndex = Math.min(targetIndex, targetPointLocation.point.beats.length - 1);
+
+      if (activeLocation.beatIndex !== reorderIndex) {
         reorderBeats(
           selectedDocument.id,
           activeLocation.section.id,
           activeLocation.point.id,
           activeLocation.beatIndex,
-          targetIndex,
+          reorderIndex,
         );
       }
 
@@ -2286,9 +2294,15 @@ export function WorkspaceShell({
           items={selectedDocument.sections.map((section) => section.id)}
           strategy={verticalListSortingStrategy}
         >
+          <div {...{ [DOCUMENT_SECTIONS_BODY_ATTR]: "document" }}>
           {selectedDocument.sections.map((section) => (
             <div key={section.id}>
-              <DropIndicator active={activeDrag?.kind === "section" && activeDropId === section.id} />
+              <DroppableZone
+                data={{ bodyAttr: DOCUMENT_SECTIONS_BODY_ATTR, bodyId: "document" }}
+                id={sectionGapId(section.id)}
+              >
+                <DropIndicator active={activeDrag?.kind === "section" && activeDropId === sectionGapId(section.id)} />
+              </DroppableZone>
               <SortableBlock
                 className="section-block bg-paper"
                 data={{ kind: "section" }}
@@ -2346,7 +2360,10 @@ export function WorkspaceShell({
                           strategy={verticalListSortingStrategy}
                         >
                           {section.points.length === 0 ? (
-                            <DroppableZone id={pointEndDropId(section.id)}>
+                            <DroppableZone
+                              data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
+                              id={pointEndDropId(section.id)}
+                            >
                               <div className="min-h-6 py-1">
                                 <DropIndicator
                                   active={activeDrag?.kind === "point" && activeDropId === pointEndDropId(section.id)}
@@ -2357,7 +2374,14 @@ export function WorkspaceShell({
                             <>
                               {section.points.map((point, pointIndex) => (
                         <div key={point.id}>
-                          <DropIndicator active={activeDrag?.kind === "point" && activeDropId === point.id} />
+                          <DroppableZone
+                            data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
+                            id={pointGapId(point.id)}
+                          >
+                            <DropIndicator
+                              active={activeDrag?.kind === "point" && activeDropId === pointGapId(point.id)}
+                            />
+                          </DroppableZone>
                         <SortableBlock
                           className={cn(
                             "point-block bg-paper",
@@ -2479,7 +2503,10 @@ export function WorkspaceShell({
                                   strategy={verticalListSortingStrategy}
                                 >
                                   {point.beats.length === 0 ? (
-                                    <DroppableZone id={beatEndDropId(point.id)}>
+                                    <DroppableZone
+                                      data={{ bodyAttr: POINT_BEATS_BODY_ATTR, bodyId: point.id }}
+                                      id={beatEndDropId(point.id)}
+                                    >
                                       <div className="min-h-6 py-1">
                                         <DropIndicator
                                           active={activeDrag?.kind === "beat" && activeDropId === beatEndDropId(point.id)}
@@ -2494,9 +2521,14 @@ export function WorkspaceShell({
 
                                         return (
                                     <div key={beat.id}>
-                                      <DropIndicator
-                                        active={activeDrag?.kind === "beat" && activeDropId === beat.id}
-                                      />
+                                      <DroppableZone
+                                        data={{ bodyAttr: POINT_BEATS_BODY_ATTR, bodyId: point.id }}
+                                        id={beatGapId(beat.id)}
+                                      >
+                                        <DropIndicator
+                                          active={activeDrag?.kind === "beat" && activeDropId === beatGapId(beat.id)}
+                                        />
+                                      </DroppableZone>
                                     <SortableBlock
                                       className={cn(
                                         "beat-block bg-paper",
@@ -2680,7 +2712,10 @@ export function WorkspaceShell({
                                     </div>
                                         );
                                       })}
-                                      <DroppableZone id={beatEndDropId(point.id)}>
+                                      <DroppableZone
+                                        data={{ bodyAttr: POINT_BEATS_BODY_ATTR, bodyId: point.id }}
+                                        id={beatEndDropId(point.id)}
+                                      >
                                         <DropIndicator
                                           active={
                                             activeDrag?.kind === "beat" &&
@@ -2697,7 +2732,10 @@ export function WorkspaceShell({
                         </SortableBlock>
                         </div>
                           ))}
-                              <DroppableZone id={pointEndDropId(section.id)}>
+                              <DroppableZone
+                                data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
+                                id={pointEndDropId(section.id)}
+                              >
                                 <DropIndicator
                                   active={
                                     activeDrag?.kind === "point" &&
@@ -2714,9 +2752,13 @@ export function WorkspaceShell({
                 </SortableBlock>
             </div>
           ))}
-          <DroppableZone id={SECTION_END_DROP_ID}>
+          <DroppableZone
+            data={{ bodyAttr: DOCUMENT_SECTIONS_BODY_ATTR, bodyId: "document" }}
+            id={SECTION_END_DROP_ID}
+          >
             <DropIndicator active={activeDrag?.kind === "section" && activeDropId === SECTION_END_DROP_ID} />
           </DroppableZone>
+          </div>
         </SortableContext>
         <DragOverlay dropAnimation={null}>
           {activeDrag ? (
