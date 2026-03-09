@@ -159,6 +159,8 @@ const POINT_END_DROP_PREFIX = "point-drop:end:";
 const BEAT_END_DROP_PREFIX = "beat-drop:end:";
 const EDITOR_SCROLL_TARGET_SELECTOR = ".section-block, .point-block, .beat-block";
 const DRAG_PREVIEW_ATTR = "data-drag-preview-id";
+const SECTION_POINTS_BODY_ATTR = "data-section-points-body";
+const POINT_BEATS_BODY_ATTR = "data-point-beats-body";
 type EditorBlockRole = "section" | "point" | "beat" | "beat-body";
 
 function isVisibleEditorBlock(element: HTMLElement) {
@@ -796,6 +798,38 @@ function createActiveDragState(id: string, kind: DragKind): ActiveDragState | nu
   };
 }
 
+function isPointWithinRect(
+  point: { x: number; y: number },
+  rect: { top: number; bottom: number; left: number; right: number },
+) {
+  return (
+    point.x >= rect.left &&
+    point.x <= rect.right &&
+    point.y >= rect.top &&
+    point.y <= rect.bottom
+  );
+}
+
+function getClippingRectForEndZone(endZoneId: string) {
+  const sectionId = parsePointEndDropSectionId(endZoneId);
+
+  if (sectionId) {
+    return document
+      .querySelector<HTMLElement>(`[${SECTION_POINTS_BODY_ATTR}="${sectionId}"]`)
+      ?.getBoundingClientRect();
+  }
+
+  const pointId = parseBeatEndDropPointId(endZoneId);
+
+  if (pointId) {
+    return document
+      .querySelector<HTMLElement>(`[${POINT_BEATS_BODY_ATTR}="${pointId}"]`)
+      ?.getBoundingClientRect();
+  }
+
+  return null;
+}
+
 const collisionDetection: CollisionDetection = (args) => {
   const activeKind = args.active.data.current?.kind;
   const droppableContainers = args.droppableContainers.filter((container) => {
@@ -820,10 +854,67 @@ const collisionDetection: CollisionDetection = (args) => {
     return false;
   });
 
-  return pointerWithin({
+  const collisions = pointerWithin({
     ...args,
     droppableContainers,
   });
+
+  if (collisions.length > 0 || !args.pointerCoordinates) {
+    return collisions;
+  }
+
+  if (activeKind !== "point" && activeKind !== "beat") {
+    return collisions;
+  }
+
+  const expansion = activeKind === "point" ? 56 : 40;
+  const endZoneCollisions = droppableContainers
+    .filter((container) =>
+      activeKind === "point"
+        ? String(container.id).startsWith(POINT_END_DROP_PREFIX)
+        : String(container.id).startsWith(BEAT_END_DROP_PREFIX),
+    )
+    .map((container) => {
+      const rect = args.droppableRects.get(container.id);
+
+      if (!rect) {
+        return null;
+      }
+
+      const clippingRect = getClippingRectForEndZone(String(container.id));
+
+      const expandedRect = {
+        bottom: clippingRect ? Math.min(rect.bottom + expansion, clippingRect.bottom) : rect.bottom + expansion,
+        left: clippingRect ? Math.max(rect.left, clippingRect.left) : rect.left,
+        right: clippingRect ? Math.min(rect.right, clippingRect.right) : rect.right,
+        top: clippingRect ? Math.max(rect.top - expansion, clippingRect.top) : rect.top - expansion,
+      };
+
+      if (expandedRect.left > expandedRect.right || expandedRect.top > expandedRect.bottom) {
+        return null;
+      }
+
+      if (!isPointWithinRect(args.pointerCoordinates, expandedRect)) {
+        return null;
+      }
+
+      const centerY = (expandedRect.top + expandedRect.bottom) / 2;
+      const centerX = (expandedRect.left + expandedRect.right) / 2;
+      const dx = args.pointerCoordinates.x - centerX;
+      const dy = args.pointerCoordinates.y - centerY;
+
+      return {
+        data: {
+          droppableContainer: container,
+          value: dx * dx + dy * dy,
+        },
+        id: container.id,
+      };
+    })
+    .filter((collision): collision is NonNullable<typeof collision> => Boolean(collision))
+    .sort((left, right) => left.data.value - right.data.value);
+
+  return endZoneCollisions;
 };
 
 function outlineToDocument(result: OutlineResult, existing: WritingDocument): WritingDocument {
@@ -2246,7 +2337,10 @@ export function WorkspaceShell({
                         </div>
                       </div>
 
-                      <div className={cn(mode === "outline" ? "pt-0" : "pt-6")}>
+                      <div
+                        {...{ [SECTION_POINTS_BODY_ATTR]: section.id }}
+                        className={cn(mode === "outline" ? "pt-0" : "pt-6")}
+                      >
                         <SortableContext
                           items={section.points.map((point) => point.id)}
                           strategy={verticalListSortingStrategy}
@@ -2376,7 +2470,10 @@ export function WorkspaceShell({
                                 </div>
                               </div>
 
-                              <div className={cn(mode === "outline" ? "pt-0" : "pt-4")}>
+                              <div
+                                {...{ [POINT_BEATS_BODY_ATTR]: point.id }}
+                                className={cn(mode === "outline" ? "pt-0" : "pt-4")}
+                              >
                                 <SortableContext
                                   items={point.beats.map((beat) => beat.id)}
                                   strategy={verticalListSortingStrategy}
