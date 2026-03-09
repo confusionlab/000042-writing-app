@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { useAction } from "convex/react";
 import {
   closestCenter,
   DndContext,
@@ -32,6 +33,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 
+import { api } from "../../../convex/_generated/api";
 import { PolishPointEditor } from "@/components/workspace/polish-point-editor";
 import { Button } from "@/components/ui/button";
 import { EditableField } from "@/components/ui/editable-field";
@@ -393,26 +395,13 @@ function findSelectionBounds(text: string, selectedText: string) {
   };
 }
 
-async function runAiTask<T>(task: string, payload: unknown) {
-  const response = await fetch("/api/ai", {
-    body: JSON.stringify({ payload, task }),
-    headers: {
-      "Content-Type": "application/json",
-    },
-    method: "POST",
-  });
-
-  if (!response.ok) {
-    const details = await response.text();
-    throw new Error(details || "AI request failed.");
-  }
-
-  return (await response.json()) as T;
-}
-
 export function WorkspaceShell({
   activeDocumentId,
 }: WorkspaceShellProps) {
+  const rewriteSelection = useAction(api.ai.rewriteSelection);
+  const reviewDocument = useAction(api.ai.reviewDocument);
+  const structureDocument = useAction(api.ai.structureDocument);
+  const refreshLabelsAction = useAction(api.ai.refreshLabels);
   const router = useRouter();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const [mode, setMode] = useState<EditorMode>("write");
@@ -656,7 +645,7 @@ export function WorkspaceShell({
 
     setBusyTask(comment.id);
     try {
-      const result = await runAiTask<RewriteResult>("rewriteSelection", {
+      const result: RewriteResult = await rewriteSelection({
         documentTitle: selectedDocument.title,
         instruction: comment.instruction,
         optionCount: settings.optionsPerComment,
@@ -702,7 +691,7 @@ export function WorkspaceShell({
 
     setBusyTask(comment.id);
     try {
-      const result = await runAiTask<RewriteResult>("rewriteSelection", {
+      const result: RewriteResult = await rewriteSelection({
         documentTitle: selectedDocument.title,
         instruction: comment.instruction,
         optionCount: comment.optionCount,
@@ -739,7 +728,7 @@ export function WorkspaceShell({
   const reviewWholeDocument = async () => {
     setBusyTask("review");
     try {
-      const result = await runAiTask<ReviewResult>("reviewDocument", {
+      const result: ReviewResult = await reviewDocument({
         documentTitle: selectedDocument.title,
         optionCount: settings.optionsPerComment,
         points: currentPointSnapshots,
@@ -809,7 +798,7 @@ export function WorkspaceShell({
   const refineStructure = async () => {
     setBusyTask("structure");
     try {
-      const result = await runAiTask<StructureResult>("structureDocument", {
+      const result: StructureResult = await structureDocument({
         documentTitle: selectedDocument.title,
         points: currentPointSnapshots,
         thesis: selectedDocument.thesis,
@@ -838,7 +827,7 @@ export function WorkspaceShell({
   const refreshLabels = async () => {
     setBusyTask("labels");
     try {
-      const result = await runAiTask<RefreshLabelsResult>("refreshLabels", {
+      const result: RefreshLabelsResult = await refreshLabelsAction({
         points: currentPointSnapshots,
       });
 

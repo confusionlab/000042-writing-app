@@ -51,7 +51,7 @@ export const rewriteInputSchema = z.object({
   optionCount: z.number().int().min(3).max(5),
   point: pointSnapshotSchema,
   selectedText: z.string().trim().min(1),
-  thesis: z.string().trim().min(1),
+  thesis: z.string().trim().max(280),
   tone: z.array(z.string().trim().min(1).max(48)).default([]),
 });
 
@@ -69,7 +69,7 @@ export const reviewInputSchema = z.object({
   documentTitle: z.string().trim().min(1),
   optionCount: z.number().int().min(3).max(5),
   points: z.array(pointSnapshotSchema).min(1),
-  thesis: z.string().trim().min(1),
+  thesis: z.string().trim().max(280),
   tone: z.array(z.string().trim().min(1).max(48)).default([]),
 });
 
@@ -95,7 +95,7 @@ export const reviewResultSchema = z.object({
 export const structureInputSchema = z.object({
   documentTitle: z.string().trim().min(1),
   points: z.array(pointSnapshotSchema).min(1),
-  thesis: z.string().trim().min(1),
+  thesis: z.string().trim().max(280),
   tone: z.array(z.string().trim().min(1).max(48)).default([]),
 });
 

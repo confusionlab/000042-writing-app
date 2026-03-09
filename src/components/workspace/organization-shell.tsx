@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { UserProfile, useAuth } from "@clerk/nextjs";
+import { useAction } from "convex/react";
 import {
   DndContext,
   DragOverlay,
@@ -18,6 +19,7 @@ import {
 } from "@dnd-kit/core";
 import { ChevronLeft, ChevronRight, Cog, Ellipsis, FileText, FolderOpen, Plus, RotateCcw, Trash2, X } from "lucide-react";
 
+import { api } from "../../../convex/_generated/api";
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,23 +71,6 @@ type TrashItem =
       retentionLabel: string;
       sublabel?: string;
     };
-
-async function runAiTask<T>(task: string, payload: unknown) {
-  const response = await fetch("/api/ai", {
-    body: JSON.stringify({ payload, task }),
-    headers: {
-      "Content-Type": "application/json",
-    },
-    method: "POST",
-  });
-
-  if (!response.ok) {
-    const details = await response.text();
-    throw new Error(details || "AI request failed.");
-  }
-
-  return (await response.json()) as T;
-}
 
 function FolderRowPreview({
   description,
@@ -623,6 +608,7 @@ function AccountSettingsPanel({ clerkEnabled }: { clerkEnabled: boolean }) {
 }
 
 export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
+  const generateOutline = useAction(api.ai.generateOutline);
   const router = useRouter();
   const hydrated = useWorkspaceStore((state) => state.hydrated);
   const folders = useWorkspaceStore((state) => state.folders);
@@ -871,7 +857,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     setCreateError(null);
 
     try {
-      const result = await runAiTask<OutlineResult>("outline", {
+      const result: OutlineResult = await generateOutline({
         freeform: importText,
         preferredTone: ["Precise", "Reflective", "Calm"],
       });

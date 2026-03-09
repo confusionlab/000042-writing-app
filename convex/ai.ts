@@ -1,4 +1,5 @@
 import { action } from "./_generated/server";
+import { v } from "convex/values";
 
 import {
   outlinePrompt,
@@ -20,6 +21,48 @@ import {
   structureResultSchema,
 } from "../src/lib/ai/schemas";
 import { z } from "zod";
+
+const pointSnapshotValidator = v.object({
+  id: v.string(),
+  label: v.optional(v.string()),
+  sectionId: v.string(),
+  sectionTitle: v.string(),
+  text: v.string(),
+});
+
+const rewriteInputValidator = v.object({
+  documentTitle: v.string(),
+  instruction: v.string(),
+  optionCount: v.number(),
+  point: pointSnapshotValidator,
+  selectedText: v.string(),
+  thesis: v.string(),
+  tone: v.array(v.string()),
+});
+
+const reviewInputValidator = v.object({
+  documentTitle: v.string(),
+  optionCount: v.number(),
+  points: v.array(pointSnapshotValidator),
+  thesis: v.string(),
+  tone: v.array(v.string()),
+});
+
+const structureInputValidator = v.object({
+  documentTitle: v.string(),
+  points: v.array(pointSnapshotValidator),
+  thesis: v.string(),
+  tone: v.array(v.string()),
+});
+
+const refreshLabelsInputValidator = v.object({
+  points: v.array(pointSnapshotValidator),
+});
+
+const outlineInputValidator = v.object({
+  freeform: v.string(),
+  preferredTone: v.array(v.string()),
+});
 
 async function callStructuredAction<TSchema extends z.ZodType>(
   input: unknown,
@@ -75,7 +118,7 @@ async function callStructuredAction<TSchema extends z.ZodType>(
 }
 
 export const generateOutline = action({
-  args: {},
+  args: outlineInputValidator,
   handler: async (_, payload) => {
     const input = outlineInputSchema.parse(payload);
     return callStructuredAction(input, outlinePrompt, outlineResultSchema, "convex_outline");
@@ -83,7 +126,7 @@ export const generateOutline = action({
 });
 
 export const rewriteSelection = action({
-  args: {},
+  args: rewriteInputValidator,
   handler: async (_, payload) => {
     const input = rewriteInputSchema.parse(payload);
     return callStructuredAction(input, rewritePrompt, rewriteResultSchema, "convex_rewrite");
@@ -91,7 +134,7 @@ export const rewriteSelection = action({
 });
 
 export const reviewDocument = action({
-  args: {},
+  args: reviewInputValidator,
   handler: async (_, payload) => {
     const input = reviewInputSchema.parse(payload);
     return callStructuredAction(input, reviewPrompt, reviewResultSchema, "convex_review");
@@ -99,7 +142,7 @@ export const reviewDocument = action({
 });
 
 export const structureDocument = action({
-  args: {},
+  args: structureInputValidator,
   handler: async (_, payload) => {
     const input = structureInputSchema.parse(payload);
     return callStructuredAction(input, structurePrompt, structureResultSchema, "convex_structure");
@@ -107,7 +150,7 @@ export const structureDocument = action({
 });
 
 export const refreshLabels = action({
-  args: {},
+  args: refreshLabelsInputValidator,
   handler: async (_, payload) => {
     const input = refreshLabelsInputSchema.parse(payload);
     return callStructuredAction(input, refreshLabelsPrompt, refreshLabelsResultSchema, "convex_labels");
