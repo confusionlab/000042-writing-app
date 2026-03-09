@@ -88,6 +88,18 @@ textarea {
   pointer-events: none;
 }
 
+.polish-point-editor-content::selection,
+.polish-point-editor-content *::selection {
+  background: transparent !important;
+  color: inherit !important;
+}
+
+.polish-point-editor-content::-moz-selection,
+.polish-point-editor-content *::-moz-selection {
+  background: transparent !important;
+  color: inherit !important;
+}
+
 .editable-singleline-field:empty::before {
   color: var(--muted);
   content: attr(data-placeholder);
