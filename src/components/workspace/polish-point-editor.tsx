@@ -315,6 +315,7 @@ export function PolishPointEditor({
   const previousTextRef = useRef(text);
   const activeBeatIdRef = useRef<string | null>(beatRanges[0]?.beatId ?? null);
   const [hoveredBeat, setHoveredBeat] = useState<BeatRange | null>(null);
+  const [caretBeatRects, setCaretBeatRects] = useState<HighlightRect[]>([]);
   const [hoverRects, setHoverRects] = useState<HighlightRect[]>([]);
   const [hoveredCommentId, setHoveredCommentId] = useState<string | null>(null);
   const [commentOverlays, setCommentOverlays] = useState<CommentOverlay[]>([]);
@@ -342,6 +343,22 @@ export function PolishPointEditor({
       activeBeatIdRef.current = beatRanges[0]?.beatId ?? null;
     }
   }, [beatRanges, text]);
+
+  const updateCaretBeatRects = (
+    activeEditor: NonNullable<ReturnType<typeof useEditor>>,
+    beat: BeatRange | null,
+  ) => {
+    const container = containerRef.current;
+
+    if (!container || !beat) {
+      setCaretBeatRects([]);
+      return;
+    }
+
+    const from = getDocPosForTextOffset(activeEditor, beat.contentStart);
+    const to = getDocPosForTextOffset(activeEditor, beat.contentEnd);
+    setCaretBeatRects(to > from ? getRangeClientRects(activeEditor, container, from, to) : []);
+  };
 
   const editor = useEditor({
     content: textToEditorHtml(text),
@@ -416,10 +433,12 @@ export function PolishPointEditor({
       }
 
       if (selection.empty) {
+        updateCaretBeatRects(activeEditor, activeBeat);
         onSelectionChange(null);
         return;
       }
 
+      setCaretBeatRects([]);
       setHoveredBeat(null);
       setHoverRects([]);
 
@@ -525,6 +544,27 @@ export function PolishPointEditor({
       });
     }
   }, [editor, text]);
+
+  useEffect(() => {
+    if (!editor) {
+      return;
+    }
+
+    const selection = editor.state.selection;
+
+    if (!selection.empty) {
+      return;
+    }
+
+    const frame = window.requestAnimationFrame(() => {
+      const anchorOffset = getTextOffsetAtDocPos(editor, selection.anchor);
+      updateCaretBeatRects(editor, getBeatAtOffset(beatRanges, anchorOffset));
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [beatRanges, editor, text]);
 
   useEffect(() => {
     return () => {
@@ -702,6 +742,22 @@ export function PolishPointEditor({
           ))}
         </div>
       ) : null}
+      {!activeDraftSelection && caretBeatRects.length > 0 ? (
+        <div className="pointer-events-none absolute inset-0">
+          {caretBeatRects.map((rect, index) => (
+            <div
+              key={`${rect.left}-${rect.top}-${rect.width}-caret-${index}`}
+              className="absolute rounded-[3px] bg-paper-3/60"
+              style={{
+                height: `${rect.height}px`,
+                left: `${rect.left}px`,
+                top: `${rect.top}px`,
+                width: `${rect.width}px`,
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
       {commentOverlays.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
           {commentOverlays.map((comment) =>
@@ -714,8 +770,8 @@ export function PolishPointEditor({
                   className={cn(
                     "absolute rounded-[4px] border-b-2 transition-colors",
                     isActive
-                      ? "border-b-amber-700 bg-amber-200/80"
-                      : "border-b-amber-600/80 bg-amber-200/45",
+                      ? "border-b-muted/80 bg-paper-3/80"
+                      : "border-b-line/90 bg-paper-3/55",
                   )}
                   style={{
                     height: `${rect.height}px`,
@@ -734,7 +790,7 @@ export function PolishPointEditor({
           {hoverRects.map((rect, index) => (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-${index}`}
-              className="absolute rounded-[3px] bg-amber-200/45"
+              className="absolute rounded-[3px] bg-paper-3/60"
               style={{
                 height: `${rect.height}px`,
                 left: `${rect.left}px`,
