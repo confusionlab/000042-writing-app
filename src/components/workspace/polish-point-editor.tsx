@@ -27,7 +27,19 @@ type PolishPointEditorProps = {
   }>;
   activeCommentId?: string | null;
   onChange: (nextText: string) => void;
-  onCommentClick?: (commentId: string) => void;
+  onActiveCommentPositionChange?: (
+    position: {
+      commentId: string;
+      overlayLeft: number;
+      overlayTop: number;
+    } | null,
+  ) => void;
+  onCommentClick?: (comment: {
+    commentId: string;
+    overlayLeft: number;
+    overlayTop: number;
+    pointId: string;
+  }) => void;
   onSelectionChange: (selection: SelectionPayload | null) => void;
   placeholder?: string;
   pointId: string;
@@ -235,13 +247,17 @@ function getRangeClientRects(
     }));
 }
 
-function getOverlayPosition(rects: HighlightRect[], container: HTMLDivElement | null) {
+function getOverlayPosition(
+  rects: HighlightRect[],
+  container: HTMLDivElement | null,
+  overlayWidth = 272,
+) {
   const wrapperRect = container?.getBoundingClientRect();
   const lastRect = rects.at(-1);
 
   return {
     overlayLeft:
-      wrapperRect && lastRect ? Math.max(16, Math.min(lastRect.left, wrapperRect.width - 272)) : 16,
+      wrapperRect && lastRect ? Math.max(16, Math.min(lastRect.left, wrapperRect.width - overlayWidth)) : 16,
     overlayTop: lastRect ? lastRect.top + lastRect.height + 12 : 16,
   };
 }
@@ -251,6 +267,7 @@ export function PolishPointEditor({
   className,
   comments = [],
   onChange,
+  onActiveCommentPositionChange,
   onCommentClick,
   onSelectionChange,
   placeholder = "Refine the paragraph without breaking the point boundary.",
@@ -399,6 +416,26 @@ export function PolishPointEditor({
     };
   }, [comments, editor, text]);
 
+  useEffect(() => {
+    if (!activeCommentId) {
+      onActiveCommentPositionChange?.(null);
+      return;
+    }
+
+    const activeComment = commentOverlays.find((comment) => comment.id === activeCommentId);
+
+    if (!activeComment) {
+      return;
+    }
+
+    const { overlayLeft, overlayTop } = getOverlayPosition(activeComment.rects, containerRef.current, 360);
+    onActiveCommentPositionChange?.({
+      commentId: activeComment.id,
+      overlayLeft,
+      overlayTop,
+    });
+  }, [activeCommentId, commentOverlays, onActiveCommentPositionChange]);
+
   const findCommentAtPointer = (clientX: number, clientY: number) => {
     const containerRect = containerRef.current?.getBoundingClientRect();
 
@@ -545,11 +582,21 @@ export function PolishPointEditor({
           const hoveredComment = findCommentAtPointer(event.clientX, event.clientY);
 
           if (hoveredComment) {
+            const { overlayLeft, overlayTop } = getOverlayPosition(
+              hoveredComment.rects,
+              containerRef.current,
+              360,
+            );
             window.getSelection()?.removeAllRanges();
             setHoveredSentence(null);
             setHoverRects([]);
             onSelectionChange(null);
-            onCommentClick?.(hoveredComment.id);
+            onCommentClick?.({
+              commentId: hoveredComment.id,
+              overlayLeft,
+              overlayTop,
+              pointId,
+            });
             return;
           }
 

@@ -95,9 +95,9 @@ export const suggestionSchema = z.object({
   documentId: z.string(),
   id: z.string(),
   index: z.number().int().min(0),
-  label: z.string().trim().min(1).max(80),
+  label: z.string().trim().min(1).max(80).optional(),
   pointId: z.string(),
-  rationale: z.string().trim().min(1).max(240),
+  rationale: z.string().trim().min(1).max(240).optional(),
   sectionId: z.string(),
   status: z.enum(["accepted", "ready", "rejected"]).default("ready"),
 });

@@ -15,6 +15,7 @@ Rules:
 - Stay inside the local paragraph context.
 - Keep the tone aligned with the document guidance.
 - Generate distinct options, not minor variants.
+- Return rewrite options only. Do not include labels, headings, explanations, or rationales.
 - Do not mention that you are an AI model.
 - Return valid JSON only.`;
 
@@ -25,6 +26,7 @@ Rules:
 - Focus on clarity, compression, specificity, flow, and thesis alignment.
 - Keep diagnosis and instruction concrete.
 - Provide rewrite options attached to each comment.
+- Each rewrite option should contain only the rewritten text, with no labels or rationale.
 - Return valid JSON only.`;
 
 export const structurePrompt = `You refine structure for a writing document with sections, points, and beats.

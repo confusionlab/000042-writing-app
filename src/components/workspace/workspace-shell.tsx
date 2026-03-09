@@ -24,6 +24,7 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  Check,
   GripVertical,
   Layers3,
   ListTree,
@@ -77,6 +78,13 @@ type ActiveSelection = {
   sectionId: string;
   start: number;
   text: string;
+};
+
+type ActiveCommentOverlay = {
+  commentId: string;
+  overlayLeft: number;
+  overlayTop: number;
+  pointId: string;
 };
 
 type PointSnapshot = {
@@ -407,7 +415,7 @@ export function WorkspaceShell({
   const [mode, setMode] = useState<EditorMode>("write");
   const [selection, setSelection] = useState<ActiveSelection | null>(null);
   const [selectionInstruction, setSelectionInstruction] = useState("");
-  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  const [activeCommentOverlay, setActiveCommentOverlay] = useState<ActiveCommentOverlay | null>(null);
   const [structurePreview, setStructurePreview] = useState<StructureResult | null>(null);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<string | null>(null);
@@ -416,6 +424,7 @@ export function WorkspaceShell({
   const [isNavigating, startNavigation] = useTransition();
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const selectionComposerRef = useRef<HTMLDivElement | null>(null);
+  const commentPopoverRef = useRef<HTMLDivElement | null>(null);
 
   const hydrated = useWorkspaceStore((state) => state.hydrated);
   const documents = useWorkspaceStore((state) => state.documents);
@@ -537,10 +546,13 @@ export function WorkspaceShell({
   }, [mode, selection]);
 
   useEffect(() => {
-    if (activeCommentId && !deferredComments.some((comment) => comment.id === activeCommentId)) {
-      setActiveCommentId(null);
+    if (
+      activeCommentOverlay &&
+      !deferredComments.some((comment) => comment.id === activeCommentOverlay.commentId)
+    ) {
+      setActiveCommentOverlay(null);
     }
-  }, [activeCommentId, deferredComments]);
+  }, [activeCommentOverlay, deferredComments]);
 
   useEffect(() => {
     setTitleDraft(null);
@@ -566,6 +578,26 @@ export function WorkspaceShell({
       window.removeEventListener("pointerdown", handlePointerDown);
     };
   }, [selection]);
+
+  useEffect(() => {
+    if (!activeCommentOverlay) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (commentPopoverRef.current?.contains(event.target as Node)) {
+        return;
+      }
+
+      setActiveCommentOverlay(null);
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [activeCommentOverlay]);
 
   const currentPointSnapshots = useMemo(
     () => (selectedDocument ? emptyPointSnapshot(selectedDocument) : []),
@@ -630,7 +662,7 @@ export function WorkspaceShell({
       return;
     }
 
-    setActiveCommentId(null);
+    setActiveCommentOverlay(null);
     setSelectionInstruction("");
     setSelection(nextSelection);
   };
@@ -658,7 +690,7 @@ export function WorkspaceShell({
         ),
       },
       createdAt: stampNow(),
-      diagnosis: "User-authored revision request.",
+      diagnosis: "",
       documentId: selectedDocument.id,
       id: createId("comment"),
       instruction: selectionInstruction.trim(),
@@ -677,7 +709,7 @@ export function WorkspaceShell({
     if (!settings.autoGenerateSuggestions) {
       setSelectionInstruction("");
       setSelection(null);
-      setActiveCommentId(null);
+      setActiveCommentOverlay(null);
       return;
     }
 
@@ -702,9 +734,7 @@ export function WorkspaceShell({
           documentId: selectedDocument.id,
           id: createId("suggestion"),
           index,
-          label: option.label,
           pointId: comment.pointId,
-          rationale: option.rationale,
           sectionId: comment.sectionId,
           status: "ready",
         })),
@@ -712,7 +742,7 @@ export function WorkspaceShell({
       captureClientEvent("rewrite_suggestion_generated", { source: "selection" });
       setSelectionInstruction("");
       setSelection(null);
-      setActiveCommentId(null);
+      setActiveCommentOverlay(null);
       setAiMessage("Rewrite options generated.");
     } catch (error) {
       setAiMessage(error instanceof Error ? error.message : "Rewrite generation failed.");
@@ -749,9 +779,7 @@ export function WorkspaceShell({
           documentId: selectedDocument.id,
           id: createId("suggestion"),
           index,
-          label: option.label,
           pointId: comment.pointId,
-          rationale: option.rationale,
           sectionId: comment.sectionId,
           status: "ready",
         })),
@@ -816,9 +844,7 @@ export function WorkspaceShell({
             documentId: selectedDocument.id,
             id: createId("suggestion"),
             index,
-            label: option.label,
             pointId: entry.pointId,
-            rationale: option.rationale,
             sectionId: entry.sectionId,
             status: "ready",
           })),
@@ -932,13 +958,13 @@ export function WorkspaceShell({
                   const paragraph = pointToParagraph(point);
                   const pointComments = commentsByPointId[point.id] ?? [];
                   const activePointComment =
-                    pointComments.find((comment) => comment.id === activeCommentId) ?? null;
+                    pointComments.find((comment) => comment.id === activeCommentOverlay?.commentId) ?? null;
 
                   return (
                     <div key={point.id}>
                       <div className="relative">
                         <PolishPointEditor
-                          activeCommentId={activePointComment?.id ?? null}
+                          activeCommentId={activeCommentOverlay?.commentId ?? null}
                           comments={pointComments.map((comment) => ({
                             end: comment.anchor.end,
                             id: comment.id,
@@ -949,11 +975,33 @@ export function WorkspaceShell({
                               resegmentPoint(currentPoint, nextText),
                             );
                           }}
-                          onCommentClick={(commentId) => {
+                          onActiveCommentPositionChange={(position) => {
+                            if (!position) {
+                              return;
+                            }
+
+                            setActiveCommentOverlay((current) =>
+                              current && current.commentId === position.commentId
+                                ? {
+                                    ...current,
+                                    overlayLeft: position.overlayLeft,
+                                    overlayTop: position.overlayTop,
+                                  }
+                                : current,
+                            );
+                          }}
+                          onCommentClick={({ commentId, overlayLeft, overlayTop, pointId }) => {
                             setSelection(null);
                             setSelectionInstruction("");
-                            setActiveCommentId((currentId) =>
-                              currentId === commentId ? null : commentId,
+                            setActiveCommentOverlay((current) =>
+                              current?.commentId === commentId
+                                ? null
+                                : {
+                                    commentId,
+                                    overlayLeft,
+                                    overlayTop,
+                                    pointId,
+                                  },
                             );
                           }}
                           onSelectionChange={handleSelectionChange}
@@ -996,9 +1044,15 @@ export function WorkspaceShell({
                             </div>
                           </div>
                         ) : null}
-                      </div>
-                      {activePointComment ? (
-                        <div className="space-y-3 pt-2">
+                        {activePointComment && activeCommentOverlay?.pointId === point.id ? (
+                          <div
+                            ref={commentPopoverRef}
+                            className="absolute z-10 w-[min(360px,calc(100%-2rem))] border border-line bg-paper-2 p-4 shadow-[0_14px_32px_rgba(15,23,42,0.08)]"
+                            style={{
+                              left: `${activeCommentOverlay.overlayLeft}px`,
+                              top: `${activeCommentOverlay.overlayTop}px`,
+                            }}
+                          >
                           {(() => {
                             const comment = activePointComment;
                             const commentSuggestions = (suggestionsByCommentId[comment.id] ?? []).sort(
@@ -1006,38 +1060,25 @@ export function WorkspaceShell({
                             );
 
                             return (
-                              <article className="border border-line bg-paper-2 p-4">
-                                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                                  {comment.origin === "ai" ? "AI review" : "User comment"}
-                                </div>
-                                <div className="mt-2 border border-dashed border-line bg-paper px-3 py-3 text-sm leading-7">
-                                  {comment.anchor.selectedText}
-                                </div>
-                                <div className="mt-3 text-sm leading-7 text-muted">{comment.instruction}</div>
-                                {comment.diagnosis ? (
-                                  <div className="mt-2 text-sm leading-7 text-muted">{comment.diagnosis}</div>
-                                ) : null}
+                              <article>
+                                <div className="text-sm leading-7 text-muted">{comment.instruction}</div>
 
                                 <div className="mt-4 space-y-3">
                                   {commentSuggestions.length ? (
                                     commentSuggestions.map((suggestion) => (
                                       <div key={suggestion.id} className="border border-line bg-paper p-3">
-                                        <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
-                                          {suggestion.label}
-                                        </div>
-                                        <div className="mt-3 font-serif text-[18px] leading-8">
+                                        <div className="font-serif text-[18px] leading-8">
                                           {suggestion.content}
                                         </div>
-                                        <div className="mt-3 text-sm leading-7 text-muted">
-                                          {suggestion.rationale}
-                                        </div>
-                                        <div className="mt-4">
+                                        <div className="mt-4 flex justify-end">
                                           <Button
+                                            aria-label="Accept suggestion"
+                                            className="h-9 w-9 px-0"
                                             onClick={() => acceptSuggestion(suggestion.id)}
                                             type="button"
                                             variant="ink"
                                           >
-                                            Accept
+                                            <Check className="size-4" />
                                           </Button>
                                         </div>
                                       </div>
@@ -1056,8 +1097,9 @@ export function WorkspaceShell({
                               </article>
                             );
                           })()}
-                        </div>
-                      ) : null}
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   );
                 })}

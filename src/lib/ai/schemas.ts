@@ -59,8 +59,6 @@ export const rewriteResultSchema = z.object({
   options: z.array(
     z.object({
       content: z.string().min(1),
-      label: z.string().trim().min(1).max(80),
-      rationale: z.string().trim().min(1).max(240),
     }),
   ),
 });
@@ -84,8 +82,6 @@ export const reviewResultSchema = z.object({
       suggestions: z.array(
         z.object({
           content: z.string().min(1),
-          label: z.string().trim().min(1).max(80),
-          rationale: z.string().trim().min(1).max(240),
         }),
       ),
     }),

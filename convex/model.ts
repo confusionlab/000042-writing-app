@@ -74,9 +74,9 @@ export const suggestionValidator = v.object({
   documentId: v.string(),
   id: v.string(),
   index: v.number(),
-  label: v.string(),
+  label: v.optional(v.string()),
   pointId: v.string(),
-  rationale: v.string(),
+  rationale: v.optional(v.string()),
   sectionId: v.string(),
   status: v.union(v.literal("accepted"), v.literal("ready"), v.literal("rejected")),
 });
