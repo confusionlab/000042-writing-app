@@ -784,12 +784,28 @@ export function PolishPointEditor({
 
   return (
     <div ref={containerRef} className={cn("relative bg-transparent px-0 py-4", className)}>
+      {hoverRects.length > 0 ? (
+        <div className="pointer-events-none absolute inset-0">
+          {hoverRects.map((rect, index) => (
+            <div
+              key={`${rect.left}-${rect.top}-${rect.width}-${index}`}
+              className="absolute rounded-[3px] bg-paper-3"
+              style={{
+                height: `${rect.height}px`,
+                left: `${rect.left}px`,
+                top: `${rect.top}px`,
+                width: `${rect.width}px`,
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
       {(isFocused || activeDraftSelection) && caretBeatRects.length > 0 ? (
         <div className="pointer-events-none absolute inset-0">
           {caretBeatRects.map((rect, index) => (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-caret-${index}`}
-              className="absolute rounded-[3px] bg-paper-3"
+              className="absolute rounded-[4px] bg-amber-200/70"
               style={{
                 height: `${rect.height}px`,
                 left: `${rect.left}px`,
@@ -805,7 +821,7 @@ export function PolishPointEditor({
           {draftSelectionRects.map((rect, index) => (
             <div
               key={`${rect.left}-${rect.top}-${rect.width}-draft-${index}`}
-              className="absolute rounded-[4px] border-b-2 border-b-amber-700 bg-amber-200/70"
+              className="absolute rounded-[4px] border-b-2 border-b-orange-700 bg-orange-200/70"
               style={{
                 height: `${rect.height}px`,
                 left: `${rect.left}px`,
@@ -841,22 +857,6 @@ export function PolishPointEditor({
               );
             }),
           )}
-        </div>
-      ) : null}
-      {hoverRects.length > 0 ? (
-        <div className="pointer-events-none absolute inset-0">
-          {hoverRects.map((rect, index) => (
-            <div
-              key={`${rect.left}-${rect.top}-${rect.width}-${index}`}
-              className="absolute rounded-[3px] bg-paper-3/50"
-              style={{
-                height: `${rect.height}px`,
-                left: `${rect.left}px`,
-                top: `${rect.top}px`,
-                width: `${rect.width}px`,
-              }}
-            />
-          ))}
         </div>
       ) : null}
       <div
