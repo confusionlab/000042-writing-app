@@ -314,7 +314,6 @@ export function PolishPointEditor({
   const onSelectionChangeRef = useRef(onSelectionChange);
   const previousTextRef = useRef(text);
   const activeBeatIdRef = useRef<string | null>(beatRanges[0]?.beatId ?? null);
-  const [hoveredBeat, setHoveredBeat] = useState<BeatRange | null>(null);
   const [caretBeatRects, setCaretBeatRects] = useState<HighlightRect[]>([]);
   const [hoverRects, setHoverRects] = useState<HighlightRect[]>([]);
   const [hoveredCommentId, setHoveredCommentId] = useState<string | null>(null);
@@ -439,7 +438,6 @@ export function PolishPointEditor({
       }
 
       setCaretBeatRects([]);
-      setHoveredBeat(null);
       setHoverRects([]);
 
       const start = getTextOffsetAtDocPos(activeEditor, selection.from);
@@ -808,7 +806,6 @@ export function PolishPointEditor({
         onMouseLeave={() => {
           if (!isPointerDownRef.current) {
             setHoveredCommentId(null);
-            setHoveredBeat(null);
             setHoverRects([]);
           }
         }}
@@ -821,7 +818,6 @@ export function PolishPointEditor({
 
           if (hoveredComment) {
             setHoveredCommentId(hoveredComment.id);
-            setHoveredBeat(null);
             setHoverRects([]);
             return;
           }
@@ -830,7 +826,6 @@ export function PolishPointEditor({
           const domSelection = window.getSelection();
 
           if (domSelection && !domSelection.isCollapsed) {
-            setHoveredBeat(null);
             setHoverRects([]);
             return;
           }
@@ -842,7 +837,6 @@ export function PolishPointEditor({
 
           if (!coordinates) {
             setHoveredCommentId(null);
-            setHoveredBeat(null);
             setHoverRects([]);
             return;
           }
@@ -852,14 +846,12 @@ export function PolishPointEditor({
 
           if (!activeBeat) {
             setHoveredCommentId(null);
-            setHoveredBeat(null);
             setHoverRects([]);
             return;
           }
 
           const from = getDocPosForTextOffset(editor, activeBeat.contentStart);
           const to = getDocPosForTextOffset(editor, activeBeat.contentEnd);
-          setHoveredBeat(activeBeat);
           setHoverRects(getRangeClientRects(editor, containerRef.current, from, to));
         }}
         onMouseUp={(event) => {
@@ -879,7 +871,6 @@ export function PolishPointEditor({
               640,
             );
             window.getSelection()?.removeAllRanges();
-            setHoveredBeat(null);
             setHoverRects([]);
             onSelectionChange(null);
             onCommentClick?.({
@@ -892,47 +883,6 @@ export function PolishPointEditor({
           }
 
           setHoveredCommentId(null);
-          if (!hoveredBeat) {
-            return;
-          }
-
-          const domSelection = window.getSelection();
-
-          if (domSelection && !domSelection.isCollapsed) {
-            return;
-          }
-
-          const { selection } = editor.state;
-
-          if (!selection.empty) {
-            return;
-          }
-
-          editor.commands.setTextSelection({
-            from: getDocPosForTextOffset(editor, hoveredBeat.contentStart),
-            to: getDocPosForTextOffset(editor, hoveredBeat.contentEnd),
-          });
-          activeBeatIdRef.current = hoveredBeat.beatId;
-          const rects =
-            hoverRects.length > 0
-              ? hoverRects
-              : getRangeClientRects(
-                  editor,
-                  containerRef.current,
-                  getDocPosForTextOffset(editor, hoveredBeat.contentStart),
-                  getDocPosForTextOffset(editor, hoveredBeat.contentEnd),
-                );
-          const { overlayLeft, overlayTop } = getOverlayPosition(rects, containerRef.current);
-
-          onSelectionChange({
-            end: hoveredBeat.contentEnd,
-            overlayLeft,
-            overlayTop,
-            pointId,
-            sectionId,
-            start: hoveredBeat.contentStart,
-            text: text.slice(hoveredBeat.contentStart, hoveredBeat.contentEnd).trim(),
-          });
         }}
       >
         <EditorContent editor={editor} />
