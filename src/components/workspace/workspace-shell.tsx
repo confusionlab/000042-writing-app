@@ -507,21 +507,59 @@ function resolveRangeSelection(document: WritingDocument, anchor: BlockReference
   );
 }
 
-function createActiveDragState(id: string, kind: DragKind, selectedIds: string[]): ActiveDragState | null {
-  const element = document.querySelector<HTMLElement>(`[${DRAG_PREVIEW_ATTR}="${id}"]`);
+function escapeAttributeSelectorValue(value: string) {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return CSS.escape(value);
+  }
 
-  if (!element) {
+  return value.replace(/["\\]/g, "\\$&");
+}
+
+function getDragPreviewElement(id: string) {
+  return document.querySelector<HTMLElement>(
+    `[${DRAG_PREVIEW_ATTR}="${escapeAttributeSelectorValue(id)}"]`,
+  );
+}
+
+function createActiveDragState(id: string, kind: DragKind, selectedIds: string[]): ActiveDragState | null {
+  const orderedIds = selectedIds.length > 0 ? selectedIds : [id];
+  const elements = orderedIds
+    .map((selectedId) => getDragPreviewElement(selectedId))
+    .filter((element): element is HTMLElement => element !== null);
+
+  if (elements.length === 0) {
     return null;
   }
 
-  const { height, width } = element.getBoundingClientRect();
+  const rects = elements.map((element) => element.getBoundingClientRect());
+  const width = Math.max(...rects.map((rect) => rect.width));
+  let height = 0;
+  const htmlParts: string[] = [];
+
+  rects.forEach((rect, index) => {
+    if (index > 0) {
+      const previousRect = rects[index - 1];
+      const gap = Math.max(0, rect.top - previousRect.bottom);
+
+      if (gap > 0) {
+        htmlParts.push(`<div aria-hidden="true" style="height:${gap}px"></div>`);
+        height += gap;
+      }
+    }
+
+    htmlParts.push(elements[index].outerHTML);
+    height += rect.height;
+  });
 
   return {
     height,
-    html: element.outerHTML,
+    html:
+      elements.length === 1
+        ? elements[0].outerHTML
+        : `<div class="drag-preview-stack">${htmlParts.join("")}</div>`,
     id,
     kind,
-    selectedIds,
+    selectedIds: orderedIds,
     width,
   };
 }
