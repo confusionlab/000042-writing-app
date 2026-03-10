@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { DOCUMENT_THESIS_MAX_LENGTH } from "@/lib/domain/limits";
+import {
+  DOCUMENT_THESIS_MAX_LENGTH,
+  STRUCTURE_LABEL_MAX_LENGTH,
+} from "@/lib/domain/limits";
 import { createId, slugify } from "@/lib/utils";
 
 export const WORKSPACE_ROOT_NAME = "Workspace";
@@ -39,7 +42,7 @@ export function pickPointColor(excludedColors: PointColor[] = []): PointColor {
 export const beatSchema = z.object({
   content: z.string(),
   id: z.string(),
-  label: z.string().trim().max(80).optional(),
+  label: z.string().trim().max(STRUCTURE_LABEL_MAX_LENGTH).optional(),
   labelStatus: labelStatusSchema.default("fresh"),
   leadingBreak: z.boolean().default(false),
 });
@@ -49,7 +52,7 @@ export const pointSchema = z.object({
   beats: z.array(beatSchema).default([]),
   color: pointColorSchema.default("yellow"),
   id: z.string(),
-  label: z.string().trim().max(80).optional(),
+  label: z.string().trim().max(STRUCTURE_LABEL_MAX_LENGTH).optional(),
   labelStatus: labelStatusSchema.default("fresh"),
 });
 export type Point = z.infer<typeof pointSchema>;

@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { DOCUMENT_THESIS_MAX_LENGTH } from "@/lib/domain/limits";
+import {
+  DOCUMENT_THESIS_MAX_LENGTH,
+  STRUCTURE_LABEL_MAX_LENGTH,
+} from "@/lib/domain/limits";
 
 export const aiTaskSchema = z.enum([
   "outline",
@@ -29,11 +32,11 @@ export const outlineResultSchema = z.object({
           beats: z.array(
             z.object({
               content: z.string().min(1),
-              label: z.string().trim().min(1).max(80),
+              label: z.string().trim().min(1).max(STRUCTURE_LABEL_MAX_LENGTH),
               leadingBreak: z.boolean().default(false),
             }),
           ),
-          label: z.string().trim().min(1).max(80),
+          label: z.string().trim().min(1).max(STRUCTURE_LABEL_MAX_LENGTH),
         }),
       ),
       title: z.string().trim().min(1).max(120),
@@ -128,10 +131,10 @@ export const refreshLabelsResultSchema = z.object({
       beats: z.array(
         z.object({
           beatId: z.string(),
-          label: z.string().trim().min(1).max(80),
+          label: z.string().trim().min(1).max(STRUCTURE_LABEL_MAX_LENGTH),
         }),
       ),
-      label: z.string().trim().min(1).max(80),
+      label: z.string().trim().min(1).max(STRUCTURE_LABEL_MAX_LENGTH),
       pointId: z.string(),
     }),
   ),
