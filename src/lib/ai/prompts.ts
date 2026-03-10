@@ -1,13 +1,43 @@
-export const outlinePrompt = `You convert rough writing material into a strict writing structure.
-
-Rules:
+function sharedOutlineRules() {
+  return `Shared rules:
 - Output concise section titles that can become final headings.
-- Output point and beat labels that describe intent, not polished prose.
+- Output point and beat labels that are easy-to-read, compact, and functional.
 - Each point is one paragraph-level idea.
-- Each beat is one sentence or a very small sentence cluster.
-- Keep the structure compact and readable.
+- Each beat must read like real body prose, not like an outline note or summary fragment.
+- Treat a beat as a short contiguous prose unit, usually 1 to 3 sentences.
+- Adjacent beats inside the same point should read naturally as continuous writing when read in order.
+- Avoid abstracting, flattening, or summarizing concrete language from the source unless the mode explicitly requires rewriting.
 - Respect the tone guidance if provided.
+- If the input includes a custom prompt, use it to guide style and tone.
 - Return valid JSON only.`;
+}
+
+export function buildOutlinePrompt(mode: "organize" | "yap") {
+  if (mode === "organize") {
+    return `You organize an existing piece of writing into sections, points, and beats while preserving the original writing as much as possible.
+
+${sharedOutlineRules()}
+
+Organize mode rules:
+- Assume the user pasted prose that already exists and wants it organized, not rewritten from scratch.
+- Preserve the source's diction, cadence, sentence shape, and order as much as possible.
+- Prefer light cleanup only when needed for coherence.
+- Beat content should feel like contiguous excerpts from the original essay, not freshly summarized replacements.
+- Do not collapse rich passages into shorter abstract summaries.
+- Prefer fewer, fuller beats over many tiny fragments.`;
+  }
+
+  return `You turn rough, unstructured writing material into a coherent structured essay.
+
+${sharedOutlineRules()}
+
+Yap mode rules:
+- Assume the user may have pasted messy notes, fragments, transcript-like material, or overlong raw writing.
+- You may rewrite and shape the material into a coherent essay, but the prose should still feel natural and continuous.
+- Beat content should sound like body paragraphs in progress, not standalone captions, bullets, or summaries.
+- Prefer fuller beats over choppy one-line fragments.
+- Preserve strong phrases and ideas from the source when they help the final voice.`;
+}
 
 export const rewritePrompt = `You rewrite a selected passage inside an existing paragraph.
 

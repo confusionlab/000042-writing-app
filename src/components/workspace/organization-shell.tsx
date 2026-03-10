@@ -24,7 +24,7 @@ import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { type OutlineResult } from "@/lib/ai/schemas";
+import { type OutlineMode, type OutlineResult } from "@/lib/ai/schemas";
 import {
   createEmptyBeat,
   createEmptyPoint,
@@ -61,6 +61,13 @@ type ExplorerItem =
 
 type SettingsTab = "account" | "ai";
 type ExplorerView = "folders" | "trash";
+type DraftFromTextModeOption = {
+  description: string;
+  helper: string;
+  id: OutlineMode;
+  label: string;
+  placeholder: string;
+};
 type TrashItem =
   | {
       deletedLabel: string;
@@ -78,6 +85,23 @@ type TrashItem =
       retentionLabel: string;
       sublabel?: string;
     };
+
+const DRAFT_FROM_TEXT_MODE_OPTIONS: DraftFromTextModeOption[] = [
+  {
+    description: "Shape raw notes or messy source material into a coherent essay.",
+    helper: "AI can write and reshape, but the beat bodies should still read like flowing prose.",
+    id: "yap",
+    label: "Yap Mode",
+    placeholder: "Paste notes, fragments, voice-memo transcript, or an overlong brain dump.",
+  },
+  {
+    description: "Preserve an existing essay and impose structure with minimal rewriting.",
+    helper: "AI should mostly organize what is already there and avoid summary-style prose.",
+    id: "organize",
+    label: "Organize Mode",
+    placeholder: "Paste an existing essay or draft you want organized without changing the writing much.",
+  },
+];
 
 function FolderRowPreview({
   description,
@@ -635,6 +659,8 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [explorerView, setExplorerView] = useState<ExplorerView>("folders");
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [createFromTextOpen, setCreateFromTextOpen] = useState(false);
+  const [createFromTextMode, setCreateFromTextMode] = useState<OutlineMode>("yap");
+  const [createFromTextPrompt, setCreateFromTextPrompt] = useState("");
   const [importText, setImportText] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<"fromText" | null>(null);
@@ -835,6 +861,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const activeDragItem =
     activeDragKey && explorerItemsByKey.has(activeDragKey) ? explorerItemsByKey.get(activeDragKey) ?? null : null;
   const trashCount = trashItems.length;
+  const selectedCreateFromTextMode =
+    DRAFT_FROM_TEXT_MODE_OPTIONS.find((option) => option.id === createFromTextMode) ??
+    DRAFT_FROM_TEXT_MODE_OPTIONS[0];
 
   const createNewFolder = () => {
     if (!currentFolder) {
@@ -855,6 +884,22 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     router.push(`/documents/${newDocumentId}`);
   };
 
+  const resetCreateFromText = useCallback(() => {
+    setCreateFromTextOpen(false);
+    setCreateFromTextMode("yap");
+    setCreateFromTextPrompt("");
+    setImportText("");
+    setCreateError(null);
+  }, []);
+
+  const openCreateFromText = useCallback(() => {
+    setCreateFromTextMode("yap");
+    setCreateFromTextPrompt("");
+    setImportText("");
+    setCreateError(null);
+    setCreateFromTextOpen(true);
+  }, []);
+
   const createDraftFromText = async () => {
     if (!currentFolder || !importText.trim()) {
       return;
@@ -865,7 +910,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
 
     try {
       const result: OutlineResult = await generateOutline({
+        customPrompt: createFromTextPrompt.trim() || undefined,
         freeform: importText,
+        mode: createFromTextMode,
         preferredTone: ["Precise", "Reflective", "Calm"],
       });
       const newDocumentId = createDocument(currentFolder.id, {
@@ -892,9 +939,8 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         tone: result.tone,
       });
 
-      setCreateFromTextOpen(false);
       setCreateMenuOpen(false);
-      setImportText("");
+      resetCreateFromText();
       router.push(`/documents/${newDocumentId}`);
     } catch (error) {
       setCreateError(error instanceof Error ? error.message : "Draft generation failed.");
@@ -1097,15 +1143,11 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               <div>
                 <div className="text-[11px] uppercase tracking-[0.18em] text-muted">From a text</div>
                 <div className="mt-1 text-sm text-muted">
-                  Paste rough notes, a transcript, or a loose draft and create a structured document.
+                  Choose whether AI should draft from raw material or mostly preserve an existing essay.
                 </div>
               </div>
               <Button
-                onClick={() => {
-                  setCreateFromTextOpen(false);
-                  setImportText("");
-                  setCreateError(null);
-                }}
+                onClick={resetCreateFromText}
                 type="button"
                 variant="ghost"
               >
@@ -1113,22 +1155,84 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               </Button>
             </div>
 
-            <div className="mt-4 space-y-3">
+            <div className="mt-4 space-y-4">
+              <div className="grid gap-3 md:grid-cols-2">
+                {DRAFT_FROM_TEXT_MODE_OPTIONS.map((option) => {
+                  const active = option.id === createFromTextMode;
+
+                  return (
+                    <button
+                      className={cn(
+                        "border px-4 py-4 text-left transition",
+                        active
+                          ? "border-ink bg-ink text-paper"
+                          : "border-line bg-paper hover:bg-paper-2",
+                      )}
+                      key={option.id}
+                      onClick={() => setCreateFromTextMode(option.id)}
+                      type="button"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="text-[11px] uppercase tracking-[0.18em]">
+                            {option.label}
+                          </div>
+                          <div className={cn("mt-2 text-sm", active ? "text-paper/80" : "text-muted")}>
+                            {option.description}
+                          </div>
+                        </div>
+                        <div
+                          className={cn(
+                            "mt-0.5 h-3 w-3 rounded-full border",
+                            active ? "border-paper bg-paper" : "border-muted",
+                          )}
+                        />
+                      </div>
+                      <div className={cn("mt-4 text-xs leading-5", active ? "text-paper/70" : "text-muted")}>
+                        {option.helper}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid gap-2">
+                <label className="text-[11px] uppercase tracking-[0.18em] text-muted" htmlFor="draft-from-text-prompt">
+                  Add-on Prompt
+                </label>
+                <Input
+                  id="draft-from-text-prompt"
+                  onChange={(event) => setCreateFromTextPrompt(event.target.value)}
+                  placeholder="Optional: academic essay, personal blog, restrained editorial voice..."
+                  value={createFromTextPrompt}
+                />
+                <div className="text-xs text-muted">
+                  Use this to steer style and tone. The generated tone metadata will follow it when possible.
+                </div>
+              </div>
               <Textarea
                 className="min-h-40"
                 onChange={(event) => setImportText(event.target.value)}
-                placeholder="Paste rough notes, a transcript, or a loose draft."
+                placeholder={selectedCreateFromTextMode.placeholder}
                 value={importText}
               />
               {createError ? <div className="text-sm text-muted">{createError}</div> : null}
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="max-w-2xl text-xs leading-5 text-muted">
+                  {createFromTextMode === "yap"
+                    ? "Yap Mode writes a fresh structured essay from loose material while keeping the prose flowing naturally."
+                    : "Organize Mode tries to keep the original writing intact and mainly adds structure, titles, and compact labels."}
+                </div>
                 <Button
                   disabled={!importText.trim() || busyTask === "fromText"}
                   onClick={createDraftFromText}
                   type="button"
                   variant="ink"
                 >
-                  {busyTask === "fromText" ? "Creating..." : "Create draft"}
+                  {busyTask === "fromText"
+                    ? "Creating..."
+                    : createFromTextMode === "yap"
+                    ? "Create draft"
+                    : "Organize draft"}
                 </Button>
               </div>
             </div>
@@ -1214,7 +1318,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                         <button
                           className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
                           onClick={() => {
-                            setCreateFromTextOpen(true);
+                            openCreateFromText();
                             setCreateMenuOpen(false);
                           }}
                           type="button"

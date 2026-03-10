@@ -3,7 +3,7 @@ import "server-only";
 import { callStructuredAi } from "@/lib/ai/openrouter";
 import { validateRefreshLabelsResult } from "@/lib/ai/refresh-labels";
 import {
-  outlinePrompt,
+  buildOutlinePrompt,
   refreshLabelsPrompt,
   reviewPrompt,
   rewritePrompt,
@@ -33,7 +33,7 @@ export async function runServerAiTask(task: unknown, payload: unknown) {
       return callStructuredAi(
         {
           name: "structured_outline",
-          prompt: outlinePrompt,
+          prompt: buildOutlinePrompt(input.mode),
           schema: outlineResultSchema,
         },
         input,

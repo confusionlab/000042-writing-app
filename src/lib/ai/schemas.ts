@@ -9,8 +9,13 @@ export const aiTaskSchema = z.enum([
 ]);
 export type AiTask = z.infer<typeof aiTaskSchema>;
 
+export const outlineModeSchema = z.enum(["organize", "yap"]);
+export type OutlineMode = z.infer<typeof outlineModeSchema>;
+
 export const outlineInputSchema = z.object({
+  customPrompt: z.string().trim().max(280).optional(),
   freeform: z.string().trim().min(20),
+  mode: outlineModeSchema.default("yap"),
   preferredTone: z.array(z.string()).default([]),
 });
 

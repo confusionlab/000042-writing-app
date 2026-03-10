@@ -2,7 +2,7 @@ import { action } from "./_generated/server";
 import { v } from "convex/values";
 
 import {
-  outlinePrompt,
+  buildOutlinePrompt,
   refreshLabelsPrompt,
   reviewPrompt,
   rewritePrompt,
@@ -76,7 +76,9 @@ const refreshLabelsInputValidator = v.object({
 });
 
 const outlineInputValidator = v.object({
+  customPrompt: v.optional(v.string()),
   freeform: v.string(),
+  mode: v.union(v.literal("organize"), v.literal("yap")),
   preferredTone: v.array(v.string()),
 });
 
@@ -137,7 +139,12 @@ export const generateOutline = action({
   args: outlineInputValidator,
   handler: async (_, payload) => {
     const input = outlineInputSchema.parse(payload);
-    return callStructuredAction(input, outlinePrompt, outlineResultSchema, "convex_outline");
+    return callStructuredAction(
+      input,
+      buildOutlinePrompt(input.mode),
+      outlineResultSchema,
+      "convex_outline",
+    );
   },
 });
 
