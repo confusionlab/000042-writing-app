@@ -2,6 +2,7 @@ function sharedOutlineRules() {
   return `Shared rules:
 - Output concise section titles that can become final headings.
 - Output point and beat labels that are easy-to-read, compact, and functional.
+- Every point and every beat must have a label. Do not leave labels blank or omit them.
 - Each point is one paragraph-level idea.
 - Each beat must read like real body prose, not like an outline note or summary fragment.
 - Treat a beat as a short contiguous prose unit, usually 1 to 3 sentences.

@@ -29,11 +29,11 @@ export const outlineResultSchema = z.object({
           beats: z.array(
             z.object({
               content: z.string().min(1),
-              label: z.string().trim().min(1).max(80).optional(),
+              label: z.string().trim().min(1).max(80),
               leadingBreak: z.boolean().default(false),
             }),
           ),
-          label: z.string().trim().min(1).max(80).optional(),
+          label: z.string().trim().min(1).max(80),
         }),
       ),
       title: z.string().trim().min(1).max(120),
