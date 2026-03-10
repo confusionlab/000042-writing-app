@@ -811,7 +811,6 @@ function BlockControls({
       data-menu-open={menuOpen ? "true" : undefined}
       className={cn(
         "block-controls absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 pointer-events-none transition",
-        selected && "opacity-100 pointer-events-auto",
         menuOpen && "z-50 opacity-100 pointer-events-auto",
         dragging && "opacity-0 pointer-events-none",
         scopeClass,
