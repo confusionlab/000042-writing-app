@@ -101,9 +101,9 @@ textarea {
 .selected-structured-block {
   --selected-block-bg: #d8e6fb;
   --selected-block-radius: 6px;
-  --selected-block-inset-top: 0.125rem;
+  --selected-block-inset-top: 0;
   --selected-block-inset-right: -0.5rem;
-  --selected-block-inset-bottom: 0.125rem;
+  --selected-block-inset-bottom: 0;
   --selected-block-inset-left: -0.5rem;
   isolation: isolate;
   position: relative;
@@ -123,11 +123,6 @@ textarea {
 .selected-structured-block > * {
   position: relative;
   z-index: 1;
-}
-
-.section-block.selected-structured-block {
-  --selected-block-inset-top: 0.25rem;
-  --selected-block-inset-bottom: 0.25rem;
 }
 
 .point-block.selected-structured-block-outline {
