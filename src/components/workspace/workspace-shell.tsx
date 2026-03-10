@@ -2872,7 +2872,12 @@ export function WorkspaceShell({
                 data={{ bodyAttr: DOCUMENT_SECTIONS_BODY_ATTR, bodyId: "document" }}
                 id={sectionGapId(section.id)}
               >
-                <DropIndicator active={activeDrag?.kind === "section" && activeDropId === sectionGapId(section.id)} />
+                <div aria-hidden="true" className={cn(mode === "outline" ? "py-2" : "py-8")}>
+                  <DropIndicator
+                    active={activeDrag?.kind === "section" && activeDropId === sectionGapId(section.id)}
+                  />
+                  <div className="border-t border-line" />
+                </div>
               </DroppableZone>
               <SortableBlock
                 className={cn(
@@ -2884,9 +2889,6 @@ export function WorkspaceShell({
               >
                   {({ attributes, listeners }) => (
                     <section {...{ [DRAG_PREVIEW_ATTR]: section.id }}>
-                      <div aria-hidden="true" className={cn(mode === "outline" ? "py-2" : "py-8")}>
-                        <div className="border-t border-line" />
-                      </div>
                       <div className="section-label-row relative">
                         <div
                           className="section-label-anchor relative"
