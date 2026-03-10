@@ -55,10 +55,52 @@ export function normalizeLabelText(value: string) {
     return "";
   }
 
-  return normalized.replace(
+  const sentenceCased = normalized
+    .split(" ")
+    .map((token, index) => normalizeLabelToken(token, index === 0))
+    .join(" ");
+
+  return sentenceCased.replace(
     /^([^\p{L}]*)((?:\p{L}))/u,
     (_, prefix: string, initial: string) => `${prefix}${initial.toUpperCase()}`,
   );
+}
+
+function normalizeLabelToken(token: string, isFirstToken: boolean) {
+  const match = token.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}'’-]+)(.*)$/u);
+
+  if (!match) {
+    return token;
+  }
+
+  const [, leading, core, trailing] = match;
+  const normalizedCore = normalizeLabelCore(core, isFirstToken);
+
+  return `${leading}${normalizedCore}${trailing}`;
+}
+
+function normalizeLabelCore(core: string, isFirstToken: boolean) {
+  if (!/[\p{L}]/u.test(core)) {
+    return core;
+  }
+
+  if (/^[A-Z]{2,4}$/.test(core) || /[a-z].*[A-Z]|[A-Z].*[a-z].*[A-Z]/.test(core)) {
+    return core;
+  }
+
+  if (/^[A-Z][a-z]+(?:[-'][A-Z][a-z]+)*$/u.test(core)) {
+    const lower = core.toLowerCase();
+    return isFirstToken ? lower.replace(/^\p{L}/u, (char) => char.toUpperCase()) : lower;
+  }
+
+  if (/^[A-Z]+$/u.test(core) && core.length > 4) {
+    const lower = core.toLowerCase();
+    return isFirstToken ? lower.replace(/^\p{L}/u, (char) => char.toUpperCase()) : lower;
+  }
+
+  return isFirstToken
+    ? core.replace(/^\p{L}/u, (char) => char.toUpperCase())
+    : core;
 }
 
 const terminalPunctuationPattern = /[.!?…]["')\]}»”’]*$/u;

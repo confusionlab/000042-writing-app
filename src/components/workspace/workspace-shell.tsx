@@ -78,7 +78,7 @@ import {
   stampNow,
 } from "@/lib/domain/schema";
 import { useWorkspaceStore } from "@/lib/workspace-store";
-import { downloadTextFile, ensureClosingPunctuation, createId, cn } from "@/lib/utils";
+import { downloadTextFile, ensureClosingPunctuation, createId, cn, normalizeLabelText } from "@/lib/utils";
 
 type WorkspaceShellProps = {
   activeDocumentId?: string;
@@ -1325,12 +1325,12 @@ function outlineToDocument(result: OutlineResult, existing: WritingDocument): Wr
           beats: point.beats.map((beat) =>
             createEmptyBeat({
               content: beat.content,
-              label: beat.label,
+              label: normalizeLabelText(beat.label),
               leadingBreak: beat.leadingBreak,
             }),
           ),
           id: createId("point"),
-          label: point.label,
+          label: normalizeLabelText(point.label),
           labelStatus: "fresh",
         }),
       ),

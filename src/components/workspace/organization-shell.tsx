@@ -35,7 +35,7 @@ import {
 } from "@/lib/domain/schema";
 import { type AppServiceStatus } from "@/lib/service-status";
 import { useWorkspaceStore } from "@/lib/workspace-store";
-import { cn, createId, formatTimestamp } from "@/lib/utils";
+import { cn, createId, formatTimestamp, normalizeLabelText } from "@/lib/utils";
 
 type OrganizationShellProps = {
   serviceStatus: AppServiceStatus;
@@ -923,12 +923,12 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               beats: point.beats.map((beat) =>
                 createEmptyBeat({
                   content: beat.content,
-                  label: beat.label,
+                  label: normalizeLabelText(beat.label),
                   leadingBreak: beat.leadingBreak,
                 }),
               ),
               id: createId("point"),
-              label: point.label,
+              label: normalizeLabelText(point.label),
               labelStatus: "fresh" as const,
             }),
           ),

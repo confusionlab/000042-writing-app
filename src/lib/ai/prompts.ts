@@ -3,6 +3,7 @@ function sharedOutlineRules() {
 - Output concise section titles that can become final headings.
 - Output point and beat labels that are easy-to-read, compact, and functional.
 - Every point and every beat must have a label. Do not leave labels blank or omit them.
+- Sections, points, and beats should organize how the writing moves, develops, and advances, not just what topic it mentions.
 - Each point is one paragraph-level idea.
 - Each beat must read like real body prose, not like an outline note or summary fragment.
 - Treat a beat as a short contiguous prose unit, usually 1 to 3 sentences.
@@ -11,6 +12,7 @@ function sharedOutlineRules() {
 - Adjacent beats inside the same point should read naturally as continuous writing when read in order.
 - Beat labels should feel like guide-phrases for the flow, not miniature section headings.
 - Prefer phrase-like labels that suggest motion, relation, or rhetorical function over stacks of bare nouns.
+- Do not label beats mainly by subject matter alone. Label them by what they are doing in the flow of the paragraph or argument.
 - When someone reads the beat labels in order, they should get the gist of the paragraph's progression.
 - Use the leadingBreak flag sparingly and only when a beat should start after an intentional rhetorical pause within the same point.
 - Avoid abstracting, flattening, or summarizing concrete language from the source unless the mode explicitly requires rewriting.
@@ -74,8 +76,10 @@ export const structurePrompt = `You refine structure for a writing document with
 
 Rules:
 - Keep the argument intact while improving flow and labels.
+- Organize sections, points, and beats by how the writing progresses, not just by topic buckets.
 - Prefer minimal structural change unless a point is clearly overloaded.
 - Keep point and beat labels concise and functional.
+- Beat labels should read like flow cues or guide-phrases, not miniature title headings.
 - Return one coherent proposal, not multiple alternatives.
 - Return valid JSON only.`;
 
@@ -84,7 +88,8 @@ export const refreshLabelsPrompt = `You rename point and beat labels for a struc
 Rules:
 - Labels should describe intent, not sound polished.
 - Keep labels short, skimmable, and functional.
-- Capitalize each label.
+- Make labels track how the paragraph or argument moves and progresses, not just what it is about.
+- Beat labels should feel like flow cues or guide-phrases, not noun-only mini-headings.
 - Do not rewrite prose.
 - Return exactly one point entry for every input point.
 - Preserve every pointId and beatId exactly as provided.
