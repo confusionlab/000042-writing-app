@@ -2536,7 +2536,6 @@ export function WorkspaceShell({
         setActiveCommentOverlay(null);
       },
       source: "selection",
-      successMessage: "Rewrite options generated.",
     });
   };
 
