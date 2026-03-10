@@ -99,11 +99,9 @@ textarea {
 }
 
 .selected-structured-block {
-  --selected-block-bg: #eef4fb;
+  --selected-block-bg: #d8e6fb;
 }
 
-.selected-structured-block .block-controls button,
-.selected-structured-block .block-controls .bg-paper,
 .selected-structured-block .section-label-anchor,
 .selected-structured-block .point-label-anchor,
 .selected-structured-block .point-label-row,
@@ -121,8 +119,6 @@ textarea {
 .selected-structured-subtree .beat-block,
 .selected-structured-subtree .point-label-anchor,
 .selected-structured-subtree .beat-label-anchor,
-.selected-structured-subtree .block-controls button,
-.selected-structured-subtree .block-controls .bg-paper,
 .selected-structured-subtree .beat-shell,
 .selected-structured-subtree .beat-body-row {
   background-color: var(--selected-block-bg);

@@ -2877,7 +2877,7 @@ export function WorkspaceShell({
               <SortableBlock
                 className={cn(
                   "section-block bg-paper transition-colors",
-                  sectionSelected && "selected-structured-block selected-structured-subtree ring-1 ring-[#6f8fb8] bg-[#eef4fb]",
+                  sectionSelected && "selected-structured-block selected-structured-subtree bg-[#d8e6fb]",
                 )}
                 data={{ kind: "section" }}
                 id={section.id}
@@ -2938,7 +2938,7 @@ export function WorkspaceShell({
                         {...{ [SECTION_POINTS_BODY_ATTR]: section.id }}
                         className={cn(
                           mode === "outline" ? "pt-0" : "pt-6",
-                          sectionSelected && mode === "outline" && "bg-[#eef4fb]",
+                          sectionSelected && mode === "outline" && "bg-[#d8e6fb]",
                         )}
                       >
                         <SortableContext
@@ -2971,7 +2971,7 @@ export function WorkspaceShell({
                                 return (
                         <div
                           key={point.id}
-                          className={cn(sectionSelected && mode === "outline" && "bg-[#eef4fb]")}
+                          className={cn(sectionSelected && mode === "outline" && "bg-[#d8e6fb]")}
                         >
                           <DroppableZone
                             data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
@@ -2984,9 +2984,9 @@ export function WorkspaceShell({
                         <SortableBlock
                           className={cn(
                             "point-block bg-paper transition-colors",
-                            sectionSelected && mode === "outline" && "bg-[#eef4fb]",
+                            sectionSelected && mode === "outline" && "bg-[#d8e6fb]",
                             pointSelected &&
-                              "selected-structured-block selected-structured-subtree ring-1 ring-[#6f8fb8] bg-[#eef4fb]",
+                              "selected-structured-block selected-structured-subtree bg-[#d8e6fb]",
                             mode === "outline" ? "pl-6 py-0" : mode === "draft" ? "py-0" : "px-4 py-0",
                           )}
                           data={{ kind: "point", sectionId: section.id }}
@@ -3120,8 +3120,8 @@ export function WorkspaceShell({
                                 {...{ [POINT_BEATS_BODY_ATTR]: point.id }}
                                 className={cn(
                                   mode === "outline" ? "pt-0" : "pt-4",
-                                  sectionSelected && mode === "outline" && "bg-[#eef4fb]",
-                                  pointSelected && mode === "outline" && "bg-[#eef4fb]",
+                                  sectionSelected && mode === "outline" && "bg-[#d8e6fb]",
+                                  pointSelected && mode === "outline" && "bg-[#d8e6fb]",
                                 )}
                               >
                                 <SortableContext
@@ -3183,8 +3183,8 @@ export function WorkspaceShell({
                                     <div
                                       key={beat.id}
                                       className={cn(
-                                        sectionSelected && mode === "outline" && "bg-[#eef4fb]",
-                                        pointSelected && mode === "outline" && "bg-[#eef4fb]",
+                                        sectionSelected && mode === "outline" && "bg-[#d8e6fb]",
+                                        pointSelected && mode === "outline" && "bg-[#d8e6fb]",
                                       )}
                                     >
                                       <DroppableZone
@@ -3198,9 +3198,9 @@ export function WorkspaceShell({
                                     <SortableBlock
                                       className={cn(
                                         "beat-block bg-paper transition-colors",
-                                        sectionSelected && mode === "outline" && "bg-[#eef4fb]",
-                                        pointSelected && mode === "outline" && "bg-[#eef4fb]",
-                                        beatSelected && "selected-structured-block ring-1 ring-[#6f8fb8] bg-[#eef4fb]",
+                                        sectionSelected && mode === "outline" && "bg-[#d8e6fb]",
+                                        pointSelected && mode === "outline" && "bg-[#d8e6fb]",
+                                        beatSelected && "selected-structured-block bg-[#d8e6fb]",
                                         mode === "outline" ? "pl-12 py-0" : mode === "draft" ? "py-0" : "px-3 py-0",
                                       )}
                                       data={{ kind: "beat", pointId: point.id, sectionId: section.id }}
