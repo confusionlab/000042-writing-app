@@ -72,6 +72,7 @@ import {
   type EditorMode,
   POINT_COLOR_ORDER,
   type PointColor,
+  type Suggestion,
   type WritingDocument,
   createEmptyBeat,
   createEmptyPoint,
@@ -126,6 +127,10 @@ type ActiveCommentOverlay = {
   overlayTop: number;
   pointId: string;
 };
+
+type CommentPromptState =
+  | { commentId: string; mode: "retry" }
+  | { commentId: string; mode: "follow-up"; suggestionId: string };
 
 type PointSnapshot = {
   id: string;
@@ -1511,6 +1516,8 @@ export function WorkspaceShell({
   const [blockSelectionAnchor, setBlockSelectionAnchor] = useState<BlockReference | null>(null);
   const [selectionInstruction, setSelectionInstruction] = useState("");
   const [activeCommentOverlay, setActiveCommentOverlay] = useState<ActiveCommentOverlay | null>(null);
+  const [commentPromptDraft, setCommentPromptDraft] = useState("");
+  const [commentPromptState, setCommentPromptState] = useState<CommentPromptState | null>(null);
   const [structurePreview, setStructurePreview] = useState<StructureResult | null>(null);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<string | null>(null);
@@ -1577,6 +1584,7 @@ export function WorkspaceShell({
     activeDocuments.find((document) => document.id === activeDocumentId) ??
     activeDocuments[0] ??
     null;
+  const activeCommentId = activeCommentOverlay?.commentId ?? null;
   const selectedFolderId = selectedDocument?.folderId ?? null;
   const selectedBlockIds = useMemo(() => new Set(blockSelection?.ids ?? []), [blockSelection]);
 
@@ -1766,6 +1774,17 @@ export function WorkspaceShell({
   useEffect(() => {
     setTitleDraft(null);
   }, [selectedDocument?.id, selectedDocument?.title]);
+
+  useEffect(() => {
+    if (!activeCommentId) {
+      setCommentPromptDraft("");
+      setCommentPromptState(null);
+      return;
+    }
+
+    setCommentPromptDraft("");
+    setCommentPromptState({ commentId: activeCommentId, mode: "retry" });
+  }, [activeCommentId]);
 
   useEffect(() => {
     setBlockSelection(null);
@@ -2318,6 +2337,96 @@ export function WorkspaceShell({
     setSelection(nextSelection);
   };
 
+  const resetCommentPromptComposer = (commentId: string) => {
+    setCommentPromptDraft("");
+    setCommentPromptState({ commentId, mode: "retry" });
+  };
+
+  const openFollowUpComposer = (commentId: string, suggestionId: string) => {
+    setCommentPromptDraft("");
+    setCommentPromptState({ commentId, mode: "follow-up", suggestionId });
+  };
+
+  async function generateSuggestionsForComment(
+    comment: CommentThread,
+    options?: {
+      baseSuggestion?: string;
+      customPrompt?: string;
+      onSuccess?: () => void;
+      source?: "batch" | "follow_up" | "retry" | "selection";
+      successMessage?: string;
+    },
+  ) {
+    if (!selectedDocument) {
+      return;
+    }
+
+    const point = currentPointSnapshots.find((snapshot) => snapshot.id === comment.pointId);
+
+    if (!point) {
+      return;
+    }
+
+    setBusyTask(comment.id);
+    try {
+      const result: RewriteResult = await rewriteSelection({
+        baseSuggestion: options?.baseSuggestion,
+        customPrompt: options?.customPrompt,
+        documentTitle: selectedDocument.title,
+        instruction: comment.instruction,
+        optionCount: comment.optionCount,
+        point,
+        selectedText: comment.anchor.selectedText,
+        thesis: selectedDocument.thesis,
+        tone: selectedDocument.tone,
+      });
+
+      saveSuggestions(
+        comment.id,
+        result.options.map((option, index) => ({
+          commentId: comment.id,
+          content: option.content,
+          createdAt: stampNow(),
+          documentId: selectedDocument.id,
+          id: createId("suggestion"),
+          index,
+          pointId: comment.pointId,
+          sectionId: comment.sectionId,
+          status: "ready",
+        })),
+      );
+      captureClientEvent("rewrite_suggestion_generated", { source: options?.source ?? "batch" });
+      if (activeCommentId === comment.id) {
+        resetCommentPromptComposer(comment.id);
+      }
+      options?.onSuccess?.();
+      if (options?.successMessage) {
+        setAiMessage(options.successMessage);
+      }
+    } catch (error) {
+      setAiMessage(error instanceof Error ? error.message : "Suggestion generation failed.");
+    } finally {
+      setBusyTask(null);
+    }
+  }
+
+  const submitCommentPrompt = async (comment: CommentThread, baseSuggestion?: Suggestion | null) => {
+    const prompt = commentPromptDraft.trim();
+
+    if (!prompt) {
+      return;
+    }
+
+    await generateSuggestionsForComment(comment, {
+      baseSuggestion: baseSuggestion?.content,
+      customPrompt: prompt,
+      source: baseSuggestion ? "follow_up" : "retry",
+      successMessage: baseSuggestion
+        ? "Suggestions refined from the selected option."
+        : "Suggestions regenerated with your prompt.",
+    });
+  };
+
   const createCommentFromSelection = async () => {
     if (!selection || !selectionInstruction.trim()) {
       return;
@@ -2377,83 +2486,15 @@ export function WorkspaceShell({
       return;
     }
 
-    setBusyTask(comment.id);
-    try {
-      const result: RewriteResult = await rewriteSelection({
-        documentTitle: selectedDocument.title,
-        instruction: comment.instruction,
-        optionCount: settings.optionsPerComment,
-        point,
-        selectedText: comment.anchor.selectedText,
-        thesis: selectedDocument.thesis,
-        tone: selectedDocument.tone,
-      });
-
-      saveSuggestions(
-        comment.id,
-        result.options.map((option, index) => ({
-          commentId: comment.id,
-          content: option.content,
-          createdAt: stampNow(),
-          documentId: selectedDocument.id,
-          id: createId("suggestion"),
-          index,
-          pointId: comment.pointId,
-          sectionId: comment.sectionId,
-          status: "ready",
-        })),
-      );
-      captureClientEvent("rewrite_suggestion_generated", { source: "selection" });
-      setSelectionInstruction("");
-      setSelection(null);
-      setActiveCommentOverlay(null);
-      setAiMessage("Rewrite options generated.");
-    } catch (error) {
-      setAiMessage(error instanceof Error ? error.message : "Rewrite generation failed.");
-    } finally {
-      setBusyTask(null);
-    }
-  };
-
-  const generateSuggestionsForComment = async (comment: CommentThread) => {
-    const point = currentPointSnapshots.find((snapshot) => snapshot.id === comment.pointId);
-
-    if (!point) {
-      return;
-    }
-
-    setBusyTask(comment.id);
-    try {
-      const result: RewriteResult = await rewriteSelection({
-        documentTitle: selectedDocument.title,
-        instruction: comment.instruction,
-        optionCount: comment.optionCount,
-        point,
-        selectedText: comment.anchor.selectedText,
-        thesis: selectedDocument.thesis,
-        tone: selectedDocument.tone,
-      });
-
-      saveSuggestions(
-        comment.id,
-        result.options.map((option, index) => ({
-          commentId: comment.id,
-          content: option.content,
-          createdAt: stampNow(),
-          documentId: selectedDocument.id,
-          id: createId("suggestion"),
-          index,
-          pointId: comment.pointId,
-          sectionId: comment.sectionId,
-          status: "ready",
-        })),
-      );
-      captureClientEvent("rewrite_suggestion_generated", { source: "batch" });
-    } catch (error) {
-      setAiMessage(error instanceof Error ? error.message : "Suggestion generation failed.");
-    } finally {
-      setBusyTask(null);
-    }
+    await generateSuggestionsForComment(comment, {
+      onSuccess: () => {
+        setSelectionInstruction("");
+        setSelection(null);
+        setActiveCommentOverlay(null);
+      },
+      source: "selection",
+      successMessage: "Rewrite options generated.",
+    });
   };
 
   const reviewWholeDocument = async () => {
@@ -3296,51 +3337,132 @@ export function WorkspaceShell({
                               top: `${activeCommentOverlay.overlayTop}px`,
                             }}
                           >
-                          {(() => {
-                            const comment = activePointComment;
-                            const commentSuggestions = (suggestionsByCommentId[comment.id] ?? []).sort(
-                              (left, right) => left.index - right.index,
-                            );
+                            {(() => {
+                              const comment = activePointComment;
+                              const commentSuggestions = [...(suggestionsByCommentId[comment.id] ?? [])].sort(
+                                (left, right) => left.index - right.index,
+                              );
+                              const activePrompt =
+                                commentPromptState?.commentId === comment.id
+                                  ? commentPromptState
+                                  : { commentId: comment.id, mode: "retry" as const };
+                              const followUpSuggestion =
+                                activePrompt.mode === "follow-up"
+                                  ? commentSuggestions.find((suggestion) => suggestion.id === activePrompt.suggestionId) ?? null
+                                  : null;
 
-                            return (
-                              <article>
-                                <div className="text-sm leading-7 text-muted">{comment.instruction}</div>
+                              return (
+                                <article>
+                                  <div className="text-sm leading-7 text-muted">{comment.instruction}</div>
 
-                                <div className="mt-4 space-y-3">
-                                  {commentSuggestions.length ? (
-                                    commentSuggestions.map((suggestion) => (
-                                      <div
-                                        key={suggestion.id}
-                                        className="group relative border border-line bg-paper p-3 pr-14"
-                                      >
-                                        <div className="font-ui text-[18px] leading-8">
-                                          {suggestion.content}
-                                        </div>
-                                        <Button
-                                          aria-label="Accept suggestion"
-                                          className="absolute right-3 bottom-3 h-9 w-9 px-0 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100"
-                                          onClick={() => acceptSuggestion(suggestion.id)}
-                                          type="button"
-                                          variant="ink"
+                                  <div className="mt-4 space-y-3">
+                                    {commentSuggestions.length ? (
+                                      commentSuggestions.map((suggestion) => (
+                                        <div
+                                          key={suggestion.id}
+                                          className="group relative border border-line bg-paper p-3 pr-16"
                                         >
-                                          <Check className="size-4" />
-                                        </Button>
+                                          <div className="font-ui text-[18px] leading-8">
+                                            {suggestion.content}
+                                          </div>
+                                          <div className="absolute right-3 bottom-3 flex flex-col gap-2 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+                                            <Button
+                                              aria-label="Follow up on suggestion"
+                                              className="h-9 w-9 px-0"
+                                              onClick={() => openFollowUpComposer(comment.id, suggestion.id)}
+                                              type="button"
+                                              variant="soft"
+                                            >
+                                              <WandSparkles className="size-4" />
+                                            </Button>
+                                            <Button
+                                              aria-label="Accept suggestion"
+                                              className="h-9 w-9 px-0"
+                                              onClick={() => acceptSuggestion(suggestion.id)}
+                                              type="button"
+                                              variant="ink"
+                                            >
+                                              <Check className="size-4" />
+                                            </Button>
+                                          </div>
+                                        </div>
+                                      ))
+                                    ) : (
+                                      <Button
+                                        disabled={busyTask === comment.id}
+                                        onClick={() => void generateSuggestionsForComment(comment)}
+                                        type="button"
+                                        variant="soft"
+                                      >
+                                        Generate suggestions
+                                      </Button>
+                                    )}
+                                  </div>
+
+                                  <div className="mt-4 border border-line bg-paper px-3 py-3">
+                                    <div className="flex items-start justify-between gap-3">
+                                      <div>
+                                        <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                                          {followUpSuggestion ? "Follow-up prompt" : "Retry prompt"}
+                                        </div>
+                                        <div className="mt-1 text-sm leading-6 text-muted">
+                                          {followUpSuggestion
+                                            ? "Refine the selected option with a follow-up instruction."
+                                            : "Add a new prompt to regenerate another set of options."}
+                                        </div>
                                       </div>
-                                    ))
-                                  ) : (
-                                    <Button
+                                      {followUpSuggestion ? (
+                                        <Button
+                                          className="h-8 px-2 text-[11px]"
+                                          onClick={() => resetCommentPromptComposer(comment.id)}
+                                          type="button"
+                                          variant="ghost"
+                                        >
+                                          Cancel
+                                        </Button>
+                                      ) : null}
+                                    </div>
+                                    <Textarea
+                                      autosize
+                                      className="mt-3 min-h-[84px] border border-line bg-paper-2 px-3 py-2"
                                       disabled={busyTask === comment.id}
-                                      onClick={() => generateSuggestionsForComment(comment)}
-                                      type="button"
-                                      variant="soft"
-                                    >
-                                      Generate suggestions
-                                    </Button>
-                                  )}
-                                </div>
-                              </article>
-                            );
-                          })()}
+                                      onChange={(event) => setCommentPromptDraft(event.target.value)}
+                                      onKeyDown={(event) => {
+                                        if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                                          event.preventDefault();
+                                          void submitCommentPrompt(comment, followUpSuggestion);
+                                        }
+                                      }}
+                                      placeholder={
+                                        followUpSuggestion
+                                          ? "Keep the opening rhythm, but make the turn more concrete and less defensive."
+                                          : "Try a more direct version. Sharpen the claim. Cut the hedge."
+                                      }
+                                      value={commentPromptDraft}
+                                    />
+                                    <div className="mt-3 flex items-center justify-between gap-3">
+                                      <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                                        Cmd/Ctrl + Enter to submit
+                                      </div>
+                                      <Button
+                                        disabled={!commentPromptDraft.trim() || busyTask === comment.id}
+                                        onClick={() => void submitCommentPrompt(comment, followUpSuggestion)}
+                                        type="button"
+                                        variant="ink"
+                                      >
+                                        {busyTask === comment.id
+                                          ? "Generating..."
+                                          : followUpSuggestion
+                                            ? "Refine option"
+                                            : commentSuggestions.length
+                                              ? "Retry with prompt"
+                                              : "Generate with prompt"}
+                                      </Button>
+                                    </div>
+                                  </div>
+                                </article>
+                              );
+                            })()}
                           </div>
                         ) : null}
                       </div>

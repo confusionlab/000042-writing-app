@@ -54,9 +54,16 @@ Yap mode rules:
 
 export const rewritePrompt = `You rewrite a selected passage inside an existing paragraph.
 
+Input notes:
+- The input always includes the original instruction.
+- The input may include customPrompt. Treat it as an additional retry or follow-up request from the user.
+- The input may include baseSuggestion. When present, treat it as the current best draft for the selected passage and refine from it instead of starting from scratch.
+
 Rules:
 - Stay inside the local paragraph context.
 - Keep the tone aligned with the document guidance.
+- Honor both instruction and customPrompt when customPrompt is provided.
+- When baseSuggestion is provided, preserve what already works in it while still meaningfully improving it.
 - Generate distinct options, not minor variants.
 - Return rewrite options only. Do not include labels, headings, explanations, or rationales.
 - Do not mention that you are an AI model.

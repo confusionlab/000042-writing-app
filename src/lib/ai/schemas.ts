@@ -66,6 +66,8 @@ export const refreshLabelsPointSchema = pointSnapshotSchema.extend({
 });
 
 export const rewriteInputSchema = z.object({
+  baseSuggestion: z.string().trim().min(1).optional(),
+  customPrompt: z.string().trim().max(320).optional(),
   documentTitle: z.string().trim().min(1),
   instruction: z.string().trim().min(1).max(320),
   optionCount: z.number().int().min(3).max(5),

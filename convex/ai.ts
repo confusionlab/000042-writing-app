@@ -48,6 +48,8 @@ const beatSnapshotValidator = v.object({
 });
 
 const rewriteInputValidator = v.object({
+  baseSuggestion: v.optional(v.string()),
+  customPrompt: v.optional(v.string()),
   documentTitle: v.string(),
   instruction: v.string(),
   optionCount: v.number(),
