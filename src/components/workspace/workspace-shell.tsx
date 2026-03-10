@@ -964,7 +964,7 @@ function HighlightedPointLabelField({
       className={cn(
         "editable-singleline-field inline px-1 font-serif font-semibold text-ink outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
         mode === "outline" ? "font-normal" : undefined,
-        mode === "outline" ? "py-0" : undefined,
+        mode === "outline" ? "my-2" : undefined,
         className,
       )}
       contentEditable
@@ -1018,7 +1018,7 @@ function SectionLabelField({
       mode={mode}
       navigationId={navigationId}
       navigationRole="section"
-      className={cn(mode === "outline" ? "px-0" : "section-label-field px-0", className)}
+      className={cn(mode === "outline" ? "px-0 my-2" : "section-label-field px-0", className)}
       omitBaseFontSize
       onKeyDown={onKeyDown}
       style={
@@ -1027,8 +1027,6 @@ function SectionLabelField({
               fontSize: "var(--beat-label-size)",
               lineHeight: 1.6,
               minHeight: "0",
-              paddingTop: "0",
-              paddingBottom: "0",
               ...style,
             }
           : style
