@@ -546,6 +546,14 @@ function DropIndicator({ active, className }: { active: boolean; className?: str
   );
 }
 
+function getDropLineInsetClass(kind: "point" | "beat", mode: EditorMode) {
+  if (kind === "point") {
+    return mode === "outline" ? "left-6 right-0" : mode === "polish" ? "left-4 right-4" : "inset-x-0";
+  }
+
+  return mode === "outline" ? "left-12 right-0" : mode === "polish" ? "left-3 right-3" : "inset-x-0";
+}
+
 function DragPreview({ height, html, width }: { height: number; html: string; width: number }) {
   const previewRef = useRef<HTMLDivElement | null>(null);
 
@@ -2950,12 +2958,17 @@ export function WorkspaceShell({
                           {section.points.length === 0 ? (
                             <DroppableZone
                               className="relative"
-                              data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
-                              id={pointEndDropId(section.id)}
-                            >
+                                data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
+                                id={pointEndDropId(section.id)}
+                              >
                               <div className="relative min-h-6 py-1">
                                 {activeDrag?.kind === "point" && activeDropId === pointEndDropId(section.id) ? (
-                                  <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                                  <div
+                                    className={cn(
+                                      "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                      getDropLineInsetClass("point", mode),
+                                    )}
+                                  />
                                 ) : null}
                               </div>
                             </DroppableZone>
@@ -2982,7 +2995,12 @@ export function WorkspaceShell({
                             id={pointGapId(point.id)}
                           >
                             {activeDrag?.kind === "point" && activeDropId === pointGapId(point.id) ? (
-                              <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                              <div
+                                className={cn(
+                                  "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                  getDropLineInsetClass("point", mode),
+                                )}
+                              />
                             ) : null}
                           </DroppableZone>
                         <SortableBlock
@@ -3141,7 +3159,12 @@ export function WorkspaceShell({
                                     >
                                       <div className="relative min-h-6 py-1">
                                         {activeDrag?.kind === "beat" && activeDropId === beatEndDropId(point.id) ? (
-                                          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                                          <div
+                                            className={cn(
+                                              "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                              getDropLineInsetClass("beat", mode),
+                                            )}
+                                          />
                                         ) : null}
                                       </div>
                                     </DroppableZone>
@@ -3199,7 +3222,12 @@ export function WorkspaceShell({
                                         id={beatGapId(beat.id)}
                                       >
                                         {activeDrag?.kind === "beat" && activeDropId === beatGapId(beat.id) ? (
-                                          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                                          <div
+                                            className={cn(
+                                              "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                              getDropLineInsetClass("beat", mode),
+                                            )}
+                                          />
                                         ) : null}
                                       </DroppableZone>
                                     <SortableBlock
@@ -3411,7 +3439,12 @@ export function WorkspaceShell({
                                         id={beatEndDropId(point.id)}
                                       >
                                         {activeDrag?.kind === "beat" && activeDropId === beatEndDropId(point.id) ? (
-                                          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                                          <div
+                                            className={cn(
+                                              "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                              getDropLineInsetClass("beat", mode),
+                                            )}
+                                          />
                                         ) : null}
                                       </DroppableZone>
                                     </>
@@ -3429,7 +3462,12 @@ export function WorkspaceShell({
                                 id={pointEndDropId(section.id)}
                               >
                                 {activeDrag?.kind === "point" && activeDropId === pointEndDropId(section.id) ? (
-                                  <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                                  <div
+                                    className={cn(
+                                      "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                      getDropLineInsetClass("point", mode),
+                                    )}
+                                  />
                                 ) : null}
                               </DroppableZone>
                             </>
