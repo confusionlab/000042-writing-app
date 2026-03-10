@@ -3052,7 +3052,10 @@ export function WorkspaceShell({
           items={selectedDocument.sections.map((section) => section.id)}
           strategy={verticalListSortingStrategy}
         >
-          <div {...{ [DOCUMENT_SECTIONS_BODY_ATTR]: "document" }}>
+          <div
+            className={cn("editor-canvas", activeDrag && "is-dragging")}
+            {...{ [DOCUMENT_SECTIONS_BODY_ATTR]: "document" }}
+          >
           {selectedDocument.sections.map((section) => {
             const sectionReference: BlockReference = { id: section.id, kind: "section", sectionId: section.id };
             const sectionSelected = blockSelection?.kind === "section" && selectedBlockIds.has(section.id);

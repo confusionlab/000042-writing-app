@@ -352,3 +352,10 @@ textarea {
   opacity: 0;
   pointer-events: none;
 }
+
+.editor-canvas.is-dragging .section-controls,
+.editor-canvas.is-dragging .point-controls,
+.editor-canvas.is-dragging .beat-controls {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
