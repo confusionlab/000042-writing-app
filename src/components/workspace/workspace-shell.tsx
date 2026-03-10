@@ -3079,7 +3079,7 @@ export function WorkspaceShell({
                                     {mode === "outline" ? (
                                       <span
                                         aria-hidden="true"
-                                        className="pt-[0.2em] font-serif leading-none text-muted"
+                                        className="flex items-center self-stretch font-serif leading-none text-muted"
                                         style={{ fontSize: "var(--beat-label-size)" }}
                                       >
                                         •
@@ -3278,7 +3278,7 @@ export function WorkspaceShell({
                                               {mode === "outline" ? (
                                                 <span
                                                   aria-hidden="true"
-                                                  className="pt-[0.2em] font-serif leading-none text-muted"
+                                                  className="flex items-center self-stretch font-serif leading-none text-muted"
                                                   style={{ fontSize: "var(--beat-label-size)" }}
                                                 >
                                                   •
