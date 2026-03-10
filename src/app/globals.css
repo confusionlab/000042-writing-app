@@ -102,9 +102,9 @@ textarea {
   --selected-block-bg: #d8e6fb;
   --selected-block-radius: 6px;
   --selected-block-inset-top: 0.125rem;
-  --selected-block-inset-right: 0;
+  --selected-block-inset-right: -0.5rem;
   --selected-block-inset-bottom: 0.125rem;
-  --selected-block-inset-left: 0;
+  --selected-block-inset-left: -0.5rem;
   isolation: isolate;
   position: relative;
 }
