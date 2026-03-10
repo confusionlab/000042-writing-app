@@ -3081,8 +3081,8 @@ export function WorkspaceShell({
               </DroppableZone>
               <SortableBlock
                 className={cn(
-                  "section-block bg-paper",
-                  sectionSelectionVisible && "selected-structured-block selected-structured-subtree bg-[#d8e6fb]",
+                  "section-block bg-transparent",
+                  sectionSelectionVisible && "selected-structured-block selected-structured-subtree",
                 )}
                 data={{ kind: "section" }}
                 id={section.id}
@@ -3200,11 +3200,10 @@ export function WorkspaceShell({
                         <SortableBlock
                           className={cn(
                             "point-block",
-                            mode === "outline" ? "bg-transparent" : "bg-paper",
+                            "bg-transparent",
                             sectionSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
                             pointSelectionVisible &&
                               "selected-structured-block selected-structured-subtree",
-                            pointSelectionVisible && mode !== "outline" && "bg-[#d8e6fb]",
                             mode === "outline" ? "pl-6 py-0" : mode === "draft" ? "py-0" : "px-4 py-0",
                           )}
                           data={{ kind: "point", sectionId: section.id }}
@@ -3430,11 +3429,10 @@ export function WorkspaceShell({
                                     <SortableBlock
                                       className={cn(
                                         "beat-block",
-                                        mode === "outline" ? "bg-transparent" : "bg-paper",
+                                        "bg-transparent",
                                         sectionSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
                                         pointSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
                                         beatSelectionVisible && "selected-structured-block",
-                                        beatSelectionVisible && mode !== "outline" && "bg-[#d8e6fb]",
                                         mode === "outline" ? "pl-12 py-0" : mode === "draft" ? "py-0" : "px-3 py-0",
                                       )}
                                       data={{ kind: "beat", pointId: point.id, sectionId: section.id }}

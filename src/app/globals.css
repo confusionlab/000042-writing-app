@@ -115,8 +115,6 @@ textarea {
   background-color: transparent;
 }
 
-.selected-structured-subtree .point-block,
-.selected-structured-subtree .beat-block,
 .selected-structured-subtree .point-label-anchor,
 .selected-structured-subtree .beat-label-anchor,
 .selected-structured-subtree .beat-shell,
