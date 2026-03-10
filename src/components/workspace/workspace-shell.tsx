@@ -3462,12 +3462,12 @@ export function WorkspaceShell({
                                       {({ attributes: beatAttributes, listeners: beatListeners }) => (
                                         <div
                                           className={cn(
-                                            "beat-shell relative",
+                                            "beat-shell relative my-1",
                                             mode === "outline"
                                               ? "py-0 space-y-0"
                                               : mode === "draft"
-                                                ? "py-2 space-y-0"
-                                                : "py-2 space-y-3",
+                                              ? "py-2 space-y-0"
+                                              : "py-2 space-y-3",
                                           )}
                                         >
                                           <div className="beat-label-row relative">
