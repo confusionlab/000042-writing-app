@@ -524,10 +524,10 @@ function DroppableZone({
   data?: Record<string, unknown>;
   id: string;
 }) {
-  const { isOver, setNodeRef } = useDroppable({ data, id });
+  const { setNodeRef } = useDroppable({ data, id });
 
   return (
-    <div ref={setNodeRef} className={cn(className, isOver && "ring-1 ring-ink/20")}>
+    <div ref={setNodeRef} className={className}>
       {children}
     </div>
   );
@@ -653,7 +653,7 @@ function DragHandle({
       aria-expanded={active}
       aria-haspopup="menu"
       className={cn(
-        "inline-flex h-6 items-center justify-center bg-paper px-0 text-muted hover:text-ink",
+        "inline-flex h-6 items-center justify-center rounded-sm bg-transparent px-0 text-muted transition hover:bg-[rgba(205,191,174,0.5)] hover:text-ink",
         (active || selected) && "text-ink",
         className,
       )}
@@ -736,7 +736,7 @@ function BlockControls({
     >
       <button
         aria-label={addLabel}
-        className="inline-flex h-6 items-center justify-center bg-paper px-0 text-muted hover:text-ink"
+        className="inline-flex h-6 items-center justify-center rounded-sm bg-transparent px-0 text-muted transition hover:bg-[rgba(205,191,174,0.5)] hover:text-ink"
         onClick={onAdd}
         type="button"
       >
@@ -746,7 +746,6 @@ function BlockControls({
         <DragHandle
           active={menuOpen}
           attributes={dragHandleProps.attributes}
-          className="bg-paper"
           listeners={dragHandleProps.listeners}
           selected={selected}
           onClick={onMenuToggle}
