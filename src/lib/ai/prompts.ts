@@ -6,7 +6,13 @@ function sharedOutlineRules() {
 - Each point is one paragraph-level idea.
 - Each beat must read like real body prose, not like an outline note or summary fragment.
 - Treat a beat as a short contiguous prose unit, usually 1 to 3 sentences.
+- Keep beats modular and atomic. Each beat should usually carry one clear local move in the paragraph's progression.
+- If a beat starts turning into a long block, split it into smaller beats instead of letting it sprawl.
 - Adjacent beats inside the same point should read naturally as continuous writing when read in order.
+- Beat labels should feel like guide-phrases for the flow, not miniature section headings.
+- Prefer phrase-like labels that suggest motion, relation, or rhetorical function over stacks of bare nouns.
+- When someone reads the beat labels in order, they should get the gist of the paragraph's progression.
+- Use the leadingBreak flag sparingly and only when a beat should start after an intentional rhetorical pause within the same point.
 - Avoid abstracting, flattening, or summarizing concrete language from the source unless the mode explicitly requires rewriting.
 - Respect the tone guidance if provided.
 - If the input includes a custom prompt, use it to guide style and tone.
@@ -29,7 +35,7 @@ Organize mode rules:
 - Each point should gather beats that work together toward one local move in the section's flow.
 - Beat content should feel like contiguous excerpts from the original essay, not freshly summarized replacements.
 - Do not collapse rich passages into shorter abstract summaries.
-- Prefer fewer, fuller beats over many tiny fragments.`;
+- Prefer enough beats to preserve internal movement, but keep each beat compact and legible.`;
   }
 
   return `You turn rough, unstructured writing material into a coherent structured essay.
@@ -40,7 +46,7 @@ Yap mode rules:
 - Assume the user may have pasted messy notes, fragments, transcript-like material, or overlong raw writing.
 - You may rewrite and shape the material into a coherent essay, but the prose should still feel natural and continuous.
 - Beat content should sound like body paragraphs in progress, not standalone captions, bullets, or summaries.
-- Prefer fuller beats over choppy one-line fragments.
+- Prefer compact beats with real movement over either choppy one-line fragments or oversized multi-sentence blocks.
 - Preserve strong phrases and ideas from the source when they help the final voice.`;
 }
 
