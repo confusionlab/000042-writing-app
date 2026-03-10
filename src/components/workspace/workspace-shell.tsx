@@ -3242,7 +3242,7 @@ export function WorkspaceShell({
                           id={point.id}
                         >
                           {({ attributes: pointAttributes, listeners: pointListeners }) => (
-                            <div>
+                            <div className={cn(mode === "draft" ? "my-1" : undefined)}>
                               <div className={cn("point-label-row relative", mode === "outline" ? "py-0" : "py-2")}>
                                 <div
                                   className="point-label-anchor relative"
