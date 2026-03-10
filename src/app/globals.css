@@ -98,6 +98,36 @@ textarea {
   color: var(--ink);
 }
 
+.selected-structured-block {
+  --selected-block-bg: #eef4fb;
+}
+
+.selected-structured-block .block-controls button,
+.selected-structured-block .block-controls .bg-paper,
+.selected-structured-block .section-label-anchor,
+.selected-structured-block .point-label-anchor,
+.selected-structured-block .point-label-row,
+.selected-structured-block .beat-shell,
+.selected-structured-block .beat-body-row {
+  background-color: var(--selected-block-bg);
+}
+
+.selected-structured-block .editable-singleline-field,
+.selected-structured-block textarea {
+  background-color: transparent;
+}
+
+.selected-structured-subtree .point-block,
+.selected-structured-subtree .beat-block,
+.selected-structured-subtree .point-label-anchor,
+.selected-structured-subtree .beat-label-anchor,
+.selected-structured-subtree .block-controls button,
+.selected-structured-subtree .block-controls .bg-paper,
+.selected-structured-subtree .beat-shell,
+.selected-structured-subtree .beat-body-row {
+  background-color: var(--selected-block-bg);
+}
+
 .editor-mode-trigger.is-selected,
 .editor-mode-trigger.is-entering {
   color: var(--ink);
