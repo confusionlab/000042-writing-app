@@ -34,8 +34,10 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import {
   Check,
   GripVertical,
+  House,
   Plus,
   RefreshCw,
+  Upload,
   WandSparkles,
 } from "lucide-react";
 
@@ -596,9 +598,9 @@ function ModeToggle({
         <button
           key={option.value}
           className={cn(
-            "editor-mode-trigger inline-flex items-center justify-center border-none bg-transparent px-2 py-2 text-[13px] tracking-[0.02em]",
+            "editor-mode-trigger inline-flex items-center justify-center border-none bg-transparent px-1.5 py-1 text-[13px] tracking-[0.02em]",
             `editor-mode-trigger-${option.value}`,
-            mode === option.value ? "is-selected text-ink" : "text-muted",
+            mode === option.value ? "is-selected text-ink opacity-100" : "text-muted opacity-45 hover:opacity-100",
             enteringMode === option.value && "is-entering",
             exitingMode === option.value && "is-exiting",
           )}
@@ -3436,11 +3438,16 @@ export function WorkspaceShell({
 
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-paper text-ink">
-      <div className="fixed inset-x-0 top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
-        <div className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center gap-4 px-5">
+      <div className="z-40 shrink-0 border-b border-line bg-paper/90 backdrop-blur">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2">
           <div className="justify-self-start">
-            <Link href="/" className="text-[11px] uppercase tracking-[0.18em] text-muted hover:text-ink">
-              Home
+            <Link
+              aria-label="Home"
+              className="inline-flex h-8 w-8 items-center justify-center bg-transparent text-ink transition hover:bg-paper-2"
+              href="/"
+              title="Home"
+            >
+              <House className="size-4" />
             </Link>
           </div>
 
@@ -3453,10 +3460,13 @@ export function WorkspaceShell({
               <Button
                 aria-expanded={exportMenuOpen}
                 aria-haspopup="menu"
+                aria-label="Export"
+                className="h-8 w-8 px-0"
                 onClick={() => setExportMenuOpen((open) => !open)}
+                title="Export"
                 type="button"
               >
-                Export
+                <Upload className="size-4" />
               </Button>
               {exportMenuOpen ? (
                 <div className="absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
@@ -3482,7 +3492,7 @@ export function WorkspaceShell({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col pt-[76px]">
+      <div className="flex min-h-0 flex-1 flex-col">
         <section className="flex flex-1 flex-col min-h-0">
           <div
             ref={editorScrollAreaRef}

@@ -78,7 +78,9 @@ textarea {
   isolation: isolate;
   cursor: pointer;
   outline: none;
-  transition: color 180ms ease;
+  transition:
+    color 180ms ease,
+    opacity 180ms ease;
 }
 
 .editor-mode-trigger::before,
@@ -104,7 +106,7 @@ textarea {
 .editor-mode-trigger-outline::after {
   background:
     radial-gradient(circle, currentColor 1.15px, transparent 1.3px) left center / 0.42rem 0.18rem repeat-x;
-  bottom: 0.34rem;
+  bottom: 0.12rem;
   height: 0.18rem;
   opacity: 0;
   transform: none;
@@ -113,7 +115,7 @@ textarea {
 
 .editor-mode-trigger-draft::after {
   background: currentColor;
-  bottom: 0.38rem;
+  bottom: 0.12rem;
   height: 1.5px;
   right: 0;
 }
@@ -121,10 +123,10 @@ textarea {
 .editor-mode-trigger-polish::before {
   background: linear-gradient(90deg, rgba(215, 184, 175, 0.9), rgba(233, 214, 194, 0.92));
   border-radius: 0.15rem;
-  bottom: 0.18rem;
+  bottom: 0.1rem;
   left: -0.3rem;
   right: -0.3rem;
-  top: 0.18rem;
+  top: 0.08rem;
   z-index: 0;
 }
 
