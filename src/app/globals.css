@@ -368,3 +368,13 @@ textarea {
   opacity: 0 !important;
   pointer-events: none !important;
 }
+
+.editor-canvas[data-block-menu-open="true"] .block-controls {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.editor-canvas[data-block-menu-open="true"] .block-controls[data-menu-open="true"] {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}

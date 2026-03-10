@@ -808,9 +808,11 @@ function BlockControls({
   return (
     <div
       ref={containerRef}
+      data-menu-open={menuOpen ? "true" : undefined}
       className={cn(
         "block-controls absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 pointer-events-none transition",
         selected && "opacity-100 pointer-events-auto",
+        menuOpen && "z-50 opacity-100 pointer-events-auto",
         dragging && "opacity-0 pointer-events-none",
         scopeClass,
         className,
@@ -834,7 +836,7 @@ function BlockControls({
           onClick={onMenuToggle}
         />
         {menuOpen && menu ? (
-          <div className="absolute right-full top-1/2 z-20 mr-[6px] min-w-52 -translate-y-1/2 border border-line bg-paper shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
+          <div className="absolute right-full top-1/2 z-[60] mr-[6px] min-w-52 -translate-y-1/2 border border-line bg-paper shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
             {menu}
           </div>
         ) : null}
@@ -3102,9 +3104,10 @@ export function WorkspaceShell({
           strategy={verticalListSortingStrategy}
         >
           <div
-            className={cn("editor-canvas", activeDrag && "is-dragging")}
-            {...{ [DOCUMENT_SECTIONS_BODY_ATTR]: "document" }}
-          >
+          className={cn("editor-canvas", activeDrag && "is-dragging")}
+          data-block-menu-open={openBlockMenu ? "true" : undefined}
+          {...{ [DOCUMENT_SECTIONS_BODY_ATTR]: "document" }}
+        >
           {selectedDocument.sections.map((section, sectionIndex) => {
             const sectionReference: BlockReference = { id: section.id, kind: "section", sectionId: section.id };
             const sectionSelected = blockSelection?.kind === "section" && selectedBlockIds.has(section.id);
@@ -3264,7 +3267,7 @@ export function WorkspaceShell({
                                     dragging={Boolean(activeDrag)}
                                     dragHandleProps={{
                                       attributes: pointAttributes,
-                                    listeners: pointListeners,
+                                      listeners: pointListeners,
                                   }}
                                   menu={
                                     <>
