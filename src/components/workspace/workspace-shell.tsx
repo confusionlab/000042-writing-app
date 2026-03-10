@@ -297,6 +297,18 @@ function promoteBlockReference(reference: BlockReference | null, kind: BlockKind
   return null;
 }
 
+function isAncestorBlockReference(ancestor: BlockReference, descendant: BlockReference) {
+  if (ancestor.kind === "section") {
+    return ancestor.sectionId === descendant.sectionId && ancestor.id !== descendant.id;
+  }
+
+  if (ancestor.kind === "point") {
+    return descendant.kind === "beat" && ancestor.pointId === descendant.pointId;
+  }
+
+  return false;
+}
+
 function isToggleSelectionEvent(event: Pick<ReactMouseEvent<HTMLElement>, "ctrlKey" | "metaKey">) {
   return event.metaKey || event.ctrlKey;
 }
@@ -1791,7 +1803,7 @@ export function WorkspaceShell({
     return [targetId];
   };
 
-  const getCaretAnchorReference = (kind: BlockKind) => {
+  const getCaretAnchorReference = () => {
     const currentSelection = window.getSelection();
     const anchorNode = currentSelection?.anchorNode;
     const anchorElement =
@@ -1808,7 +1820,7 @@ export function WorkspaceShell({
       return null;
     }
 
-    return promoteBlockReference(resolveEditorBlockReference(selectedDocument, editorElement), kind);
+    return resolveEditorBlockReference(selectedDocument, editorElement);
   };
 
   const updateBlockSelection = (
@@ -1855,8 +1867,14 @@ export function WorkspaceShell({
       return;
     }
 
-    const rangeAnchor =
-      promoteBlockReference(blockSelectionAnchor, reference.kind) ?? getCaretAnchorReference(reference.kind);
+    const rawRangeAnchor = blockSelectionAnchor ?? getCaretAnchorReference();
+
+    if (rawRangeAnchor && isAncestorBlockReference(rawRangeAnchor, reference)) {
+      setActiveBlockSelection({ ids: [getBlockId(rawRangeAnchor)], kind: rawRangeAnchor.kind }, rawRangeAnchor);
+      return;
+    }
+
+    const rangeAnchor = promoteBlockReference(rawRangeAnchor, reference.kind);
     const nextSelection = rangeAnchor ? resolveRangeSelection(selectedDocument, rangeAnchor, reference) : null;
 
     setActiveBlockSelection(nextSelection ?? { ids: [targetId], kind: reference.kind }, rangeAnchor ?? reference);
