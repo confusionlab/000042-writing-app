@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { DOCUMENT_THESIS_MAX_LENGTH } from "@/lib/domain/limits";
 import { createId, slugify } from "@/lib/utils";
 
 export const WORKSPACE_ROOT_NAME = "Workspace";
@@ -65,7 +66,7 @@ export const documentSchema = z.object({
   folderId: z.string(),
   id: z.string(),
   sections: z.array(sectionSchema).default([]),
-  thesis: z.string().max(280).default(""),
+  thesis: z.string().max(DOCUMENT_THESIS_MAX_LENGTH).default(""),
   title: z.string().trim().min(1).max(140),
   tone: z.array(z.string().trim().min(1).max(48)).default([]),
   trashedAt: z.string().optional(),

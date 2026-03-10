@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { DOCUMENT_THESIS_MAX_LENGTH } from "@/lib/domain/limits";
+
 export const aiTaskSchema = z.enum([
   "outline",
   "refreshLabels",
@@ -37,7 +39,7 @@ export const outlineResultSchema = z.object({
       title: z.string().trim().min(1).max(120),
     }),
   ),
-  thesis: z.string().trim().min(1).max(280),
+  thesis: z.string().trim().min(1).max(DOCUMENT_THESIS_MAX_LENGTH),
   title: z.string().trim().min(1).max(140),
   tone: z.array(z.string().trim().min(1).max(48)).min(1).max(6),
 });
@@ -66,7 +68,7 @@ export const rewriteInputSchema = z.object({
   optionCount: z.number().int().min(3).max(5),
   point: pointSnapshotSchema,
   selectedText: z.string().trim().min(1),
-  thesis: z.string().trim().max(280),
+  thesis: z.string().trim().max(DOCUMENT_THESIS_MAX_LENGTH),
   tone: z.array(z.string().trim().min(1).max(48)).default([]),
 });
 
@@ -82,7 +84,7 @@ export const reviewInputSchema = z.object({
   documentTitle: z.string().trim().min(1),
   optionCount: z.number().int().min(3).max(5),
   points: z.array(pointSnapshotSchema).min(1),
-  thesis: z.string().trim().max(280),
+  thesis: z.string().trim().max(DOCUMENT_THESIS_MAX_LENGTH),
   tone: z.array(z.string().trim().min(1).max(48)).default([]),
 });
 
@@ -106,7 +108,7 @@ export const reviewResultSchema = z.object({
 export const structureInputSchema = z.object({
   documentTitle: z.string().trim().min(1),
   points: z.array(pointSnapshotSchema).min(1),
-  thesis: z.string().trim().max(280),
+  thesis: z.string().trim().max(DOCUMENT_THESIS_MAX_LENGTH),
   tone: z.array(z.string().trim().min(1).max(48)).default([]),
 });
 

@@ -1,0 +1,1 @@
+export const DOCUMENT_THESIS_MAX_LENGTH = 1000;
