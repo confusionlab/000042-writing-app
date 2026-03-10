@@ -741,19 +741,21 @@ function BlockControls({
       >
         <Plus className="size-4" />
       </button>
-      <DragHandle
-        active={menuOpen}
-        attributes={dragHandleProps.attributes}
-        className="bg-paper"
-        listeners={dragHandleProps.listeners}
-        selected={selected}
-        onClick={onMenuToggle}
-      />
-      {menuOpen && menu ? (
-        <div className="absolute left-[calc(var(--control-gutter-width)*-1)] top-full z-20 mt-2 min-w-52 border border-line bg-paper shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
-          {menu}
-        </div>
-      ) : null}
+      <div className="relative">
+        <DragHandle
+          active={menuOpen}
+          attributes={dragHandleProps.attributes}
+          className="bg-paper"
+          listeners={dragHandleProps.listeners}
+          selected={selected}
+          onClick={onMenuToggle}
+        />
+        {menuOpen && menu ? (
+          <div className="absolute right-full top-1/2 z-20 mr-[6px] min-w-52 -translate-y-1/2 border border-line bg-paper shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
+            {menu}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
