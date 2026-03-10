@@ -2761,8 +2761,10 @@ export function WorkspaceShell({
     });
   };
 
-  const handleAddBeat = (sectionId: string, pointId: string) => {
-    const nextBeatId = addBeat(selectedDocument.id, sectionId, pointId);
+  const handleAddBeat = (sectionId: string, pointId: string, beatId?: string) => {
+    const nextBeatId = beatId
+      ? insertBeatAfter(selectedDocument.id, sectionId, pointId, beatId)
+      : addBeat(selectedDocument.id, sectionId, pointId);
 
     if (!nextBeatId) {
       return;
@@ -3539,7 +3541,7 @@ export function WorkspaceShell({
                                                 menuOpen={
                                                   openBlockMenu?.kind === "beat" && openBlockMenu.beatId === beat.id
                                                 }
-                                                onAdd={() => handleAddBeat(section.id, point.id)}
+                                                onAdd={() => handleAddBeat(section.id, point.id, beat.id)}
                                                 onMenuToggle={(event) => {
                                                   handleBlockHandleClick(event, beatReference);
                                                   if (!event.shiftKey && !isToggleSelectionEvent(event)) {
