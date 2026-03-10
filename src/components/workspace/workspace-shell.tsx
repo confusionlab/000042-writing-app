@@ -3711,9 +3711,9 @@ export function WorkspaceShell({
                                               },
                                             ];
                                           });
-                                        const nextBreakAfterEnabled =
+                                        const breakAfterEnabled =
                                           beatBreakTargets.length > 0 &&
-                                          !beatBreakTargets.every((target) => {
+                                          beatBreakTargets.every((target) => {
                                             const location = findBeatLocation(selectedDocument, target.nextBeatId);
                                             return location?.beat.leadingBreak ?? false;
                                           });
@@ -3793,13 +3793,13 @@ export function WorkspaceShell({
                                                             target.sectionId,
                                                             target.pointId,
                                                             target.nextBeatId,
-                                                            { leadingBreak: nextBreakAfterEnabled },
+                                                            { leadingBreak: !breakAfterEnabled },
                                                           );
                                                         });
                                                         setOpenBlockMenu(null);
                                                       }}
                                                     >
-                                                      {nextBreakAfterEnabled ? "Break after beat: on" : "Break after beat: off"}
+                                                      {breakAfterEnabled ? "Break after beat: on" : "Break after beat: off"}
                                                     </MenuAction>
                                                     <div className="border-t border-line" />
                                                     <MenuAction
