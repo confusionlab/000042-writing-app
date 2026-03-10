@@ -533,13 +533,14 @@ function DroppableZone({
   );
 }
 
-function DropIndicator({ active }: { active: boolean }) {
+function DropIndicator({ active, className }: { active: boolean; className?: string }) {
   return (
     <div
       aria-hidden="true"
       className={cn(
         "pointer-events-none transition-[height,margin,opacity]",
         active ? "my-1 h-px bg-[#6f8fb8] opacity-100" : "my-0 h-0 bg-transparent opacity-0",
+        className,
       )}
     />
   );
@@ -2872,11 +2873,11 @@ export function WorkspaceShell({
                 data={{ bodyAttr: DOCUMENT_SECTIONS_BODY_ATTR, bodyId: "document" }}
                 id={sectionGapId(section.id)}
               >
-                <div aria-hidden="true" className={cn(mode === "outline" ? "py-2" : "py-8")}>
-                  <DropIndicator
-                    active={activeDrag?.kind === "section" && activeDropId === sectionGapId(section.id)}
-                  />
+                <div aria-hidden="true" className={cn("relative", mode === "outline" ? "py-2" : "py-8")}>
                   <div className="border-t border-line" />
+                  {activeDrag?.kind === "section" && activeDropId === sectionGapId(section.id) ? (
+                    <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                  ) : null}
                 </div>
               </DroppableZone>
               <SortableBlock
@@ -2949,13 +2950,14 @@ export function WorkspaceShell({
                         >
                           {section.points.length === 0 ? (
                             <DroppableZone
+                              className="relative"
                               data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
                               id={pointEndDropId(section.id)}
                             >
-                              <div className="min-h-6 py-1">
-                                <DropIndicator
-                                  active={activeDrag?.kind === "point" && activeDropId === pointEndDropId(section.id)}
-                                />
+                              <div className="relative min-h-6 py-1">
+                                {activeDrag?.kind === "point" && activeDropId === pointEndDropId(section.id) ? (
+                                  <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                                ) : null}
                               </div>
                             </DroppableZone>
                           ) : (
@@ -2976,12 +2978,13 @@ export function WorkspaceShell({
                           className={cn(sectionSelected && mode === "outline" && "bg-[#d8e6fb]")}
                         >
                           <DroppableZone
+                            className="relative h-2 -my-1"
                             data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
                             id={pointGapId(point.id)}
                           >
-                            <DropIndicator
-                              active={activeDrag?.kind === "point" && activeDropId === pointGapId(point.id)}
-                            />
+                            {activeDrag?.kind === "point" && activeDropId === pointGapId(point.id) ? (
+                              <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                            ) : null}
                           </DroppableZone>
                         <SortableBlock
                           className={cn(
@@ -3133,13 +3136,14 @@ export function WorkspaceShell({
                                 >
                                   {point.beats.length === 0 ? (
                                     <DroppableZone
+                                      className="relative"
                                       data={{ bodyAttr: POINT_BEATS_BODY_ATTR, bodyId: point.id }}
                                       id={beatEndDropId(point.id)}
                                     >
-                                      <div className="min-h-6 py-1">
-                                        <DropIndicator
-                                          active={activeDrag?.kind === "beat" && activeDropId === beatEndDropId(point.id)}
-                                        />
+                                      <div className="relative min-h-6 py-1">
+                                        {activeDrag?.kind === "beat" && activeDropId === beatEndDropId(point.id) ? (
+                                          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                                        ) : null}
                                       </div>
                                     </DroppableZone>
                                   ) : (
@@ -3191,12 +3195,13 @@ export function WorkspaceShell({
                                       )}
                                     >
                                       <DroppableZone
+                                        className="relative h-2 -my-1"
                                         data={{ bodyAttr: POINT_BEATS_BODY_ATTR, bodyId: point.id }}
                                         id={beatGapId(beat.id)}
                                       >
-                                        <DropIndicator
-                                          active={activeDrag?.kind === "beat" && activeDropId === beatGapId(beat.id)}
-                                        />
+                                        {activeDrag?.kind === "beat" && activeDropId === beatGapId(beat.id) ? (
+                                          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                                        ) : null}
                                       </DroppableZone>
                                     <SortableBlock
                                       className={cn(
@@ -3402,15 +3407,13 @@ export function WorkspaceShell({
                                         );
                                       })}
                                       <DroppableZone
+                                        className="relative h-2 -my-1"
                                         data={{ bodyAttr: POINT_BEATS_BODY_ATTR, bodyId: point.id }}
                                         id={beatEndDropId(point.id)}
                                       >
-                                        <DropIndicator
-                                          active={
-                                            activeDrag?.kind === "beat" &&
-                                            activeDropId === beatEndDropId(point.id)
-                                          }
-                                        />
+                                        {activeDrag?.kind === "beat" && activeDropId === beatEndDropId(point.id) ? (
+                                          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                                        ) : null}
                                       </DroppableZone>
                                     </>
                                   )}
@@ -3422,15 +3425,13 @@ export function WorkspaceShell({
                         </div>
                           )})}
                               <DroppableZone
+                                className="relative h-2 -my-1"
                                 data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
                                 id={pointEndDropId(section.id)}
                               >
-                                <DropIndicator
-                                  active={
-                                    activeDrag?.kind === "point" &&
-                                    activeDropId === pointEndDropId(section.id)
-                                  }
-                                />
+                                {activeDrag?.kind === "point" && activeDropId === pointEndDropId(section.id) ? (
+                                  <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                                ) : null}
                               </DroppableZone>
                             </>
                           )}
