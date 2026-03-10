@@ -35,7 +35,7 @@ export function LandingPage({ clerkEnabled }: { clerkEnabled: boolean }) {
           <div className="flex flex-col justify-between border border-line bg-paper-2 p-8 lg:p-12">
             <div className="space-y-6">
               <Pill tone="sage">Intentional writing tool</Pill>
-              <h1 className="max-w-4xl text-balance font-serif text-6xl leading-[0.92] tracking-[-0.04em] sm:text-7xl lg:text-8xl">
+              <h1 className="max-w-4xl text-balance font-ui text-6xl leading-[0.92] tracking-[-0.04em] sm:text-7xl lg:text-8xl">
                 Structure before style.
               </h1>
               <p className="max-w-2xl text-lg leading-8 text-muted sm:text-xl">
@@ -68,7 +68,7 @@ export function LandingPage({ clerkEnabled }: { clerkEnabled: boolean }) {
               {principles.map((principle, index) => (
                 <article key={principle.title} className="border border-line bg-paper p-5">
                   <div className="text-xs uppercase tracking-[0.18em] text-muted">0{index + 1}</div>
-                  <h2 className="mt-8 font-serif text-3xl leading-tight">{principle.title}</h2>
+                  <h2 className="mt-8 font-ui text-3xl leading-tight">{principle.title}</h2>
                   <p className="mt-4 text-sm leading-7 text-muted">{principle.body}</p>
                 </article>
               ))}
@@ -80,7 +80,7 @@ export function LandingPage({ clerkEnabled }: { clerkEnabled: boolean }) {
                   <BookOpenText className="size-4" />
                   Editorial workflow
                 </div>
-                <p className="font-serif text-4xl leading-tight">
+                <p className="font-ui text-4xl leading-tight">
                   Not a blank page. Not a chat box. A compositional system.
                 </p>
                 <p className="max-w-lg text-sm leading-7 text-muted">

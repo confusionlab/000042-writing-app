@@ -270,8 +270,75 @@ function getBlockId(reference: BlockReference) {
   return reference.id;
 }
 
+function promoteBlockReference(reference: BlockReference | null, kind: BlockKind): BlockReference | null {
+  if (!reference) {
+    return null;
+  }
+
+  if (reference.kind === kind) {
+    return reference;
+  }
+
+  if (kind === "section") {
+    return { id: reference.sectionId, kind: "section", sectionId: reference.sectionId };
+  }
+
+  if (kind === "point" && reference.kind === "beat") {
+    return {
+      id: reference.pointId,
+      kind: "point",
+      pointId: reference.pointId,
+      sectionId: reference.sectionId,
+    };
+  }
+
+  return null;
+}
+
 function isToggleSelectionEvent(event: Pick<ReactMouseEvent<HTMLElement>, "ctrlKey" | "metaKey">) {
   return event.metaKey || event.ctrlKey;
+}
+
+function resolveEditorBlockReference(document: WritingDocument, element: HTMLElement | null): BlockReference | null {
+  if (!element?.dataset.editorId || !isEditorBlockRole(element.dataset.editorBlock)) {
+    return null;
+  }
+
+  const blockId = element.dataset.editorId;
+  const role = element.dataset.editorBlock;
+
+  if (role === "section") {
+    return { id: blockId, kind: "section", sectionId: blockId };
+  }
+
+  if (role === "point") {
+    const pointLocation = findPointLocation(document, blockId);
+
+    if (!pointLocation) {
+      return null;
+    }
+
+    return {
+      id: blockId,
+      kind: "point",
+      pointId: blockId,
+      sectionId: pointLocation.section.id,
+    };
+  }
+
+  const beatLocation = findBeatLocation(document, blockId);
+
+  if (!beatLocation) {
+    return null;
+  }
+
+  return {
+    beatId: blockId,
+    id: blockId,
+    kind: "beat",
+    pointId: beatLocation.point.id,
+    sectionId: beatLocation.section.id,
+  };
 }
 
 function sortIdsByDocumentOrder(document: WritingDocument, kind: BlockKind, ids: string[]) {
@@ -529,7 +596,7 @@ function ModeToggle({
         <button
           key={option.value}
           className={cn(
-            "editor-mode-trigger inline-flex items-center justify-center border-none bg-transparent px-2 py-2 text-[12px] uppercase tracking-[0.18em]",
+            "editor-mode-trigger inline-flex items-center justify-center border-none bg-transparent px-2 py-2 text-[13px] tracking-[0.02em]",
             `editor-mode-trigger-${option.value}`,
             mode === option.value ? "is-selected text-ink" : "text-muted",
             enteringMode === option.value && "is-entering",
@@ -725,13 +792,14 @@ function BlockLabelField({
       <EditableField
         autosize
         baseClassName={cn(
-          "min-h-0 font-semibold placeholder:font-semibold",
+          "min-h-0 font-serif font-semibold placeholder:font-semibold",
           mode === "outline" && navigationRole === "beat" ? "font-normal placeholder:font-normal" : undefined,
           mode === "outline" ? "py-0" : undefined,
           mode === "draft" ? "px-0" : undefined,
         )}
         baseStyle={{
           ...(omitBaseFontSize ? {} : { fontSize: "var(--beat-label-size)" }),
+          fontFamily: "var(--font-serif)",
           fontWeight: mode === "outline" && navigationRole === "beat" ? 400 : 600,
           lineHeight: mode === "outline" ? 1.6 : "var(--beat-label-line-height)",
         }}
@@ -777,6 +845,7 @@ function HighlightedPointLabelField({
   const pointLabelRef = useRef<HTMLElement | null>(null);
   const mergedStyle = {
     backgroundColor: POINT_COLOR_STYLES[color].highlight,
+    fontFamily: "var(--font-serif)",
     fontSize: mode === "outline" ? "var(--beat-label-size)" : "2.25rem",
     fontWeight: mode === "outline" ? 400 : 600,
     lineHeight: mode === "outline" ? 1.6 : "var(--beat-label-line-height)",
@@ -806,7 +875,7 @@ function HighlightedPointLabelField({
     <mark
       ref={pointLabelRef}
       className={cn(
-        "editable-singleline-field inline px-1 font-semibold text-ink outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
+        "editable-singleline-field inline px-1 font-serif font-semibold text-ink outline-none [box-decoration-break:clone] [-webkit-box-decoration-break:clone]",
         mode === "outline" ? "font-normal" : undefined,
         mode === "outline" ? "py-0" : undefined,
         className,
@@ -895,10 +964,11 @@ function BeatBodyField({
       <EditableField
         multiline
         baseClassName={cn(
-          "min-h-0 font-normal placeholder:font-normal",
+          "min-h-0 font-serif font-normal placeholder:font-normal",
           mode === "draft" ? "px-0" : undefined,
         )}
         baseStyle={{
+          fontFamily: "var(--font-serif)",
           fontSize: "var(--beat-label-size)",
           fontWeight: 400,
           lineHeight: "var(--beat-label-line-height)",
@@ -1217,6 +1287,7 @@ function DocumentMetaPanel({
           onFocus={onTitleFocus}
           rows={1}
           style={{
+            fontFamily: "var(--font-serif)",
             fontSize: "clamp(2.75rem, 5vw, 4rem)",
             lineHeight: 1.08,
             minHeight: "calc(clamp(2.75rem, 5vw, 4rem) * 1.08 + 1rem)",
@@ -1240,6 +1311,7 @@ function DocumentMetaPanel({
               placeholder="State the document's thesis in one or two sentences."
               rows={1}
               style={{
+                fontFamily: "var(--font-serif)",
                 fontSize: "1.5rem",
                 lineHeight: 1.2,
                 minHeight: "1.8rem",
@@ -1273,6 +1345,7 @@ function DocumentMetaPanel({
                   placeholder={index === toneEditorRows.length - 1 ? "Add a tone" : "Tone"}
                   rows={1}
                   style={{
+                    fontFamily: "var(--font-serif)",
                     fontSize: "1.5rem",
                     lineHeight: 1.2,
                     minHeight: "1.8rem",
@@ -1706,6 +1779,26 @@ export function WorkspaceShell({
     return [targetId];
   };
 
+  const getCaretAnchorReference = (kind: BlockKind) => {
+    const currentSelection = window.getSelection();
+    const anchorNode = currentSelection?.anchorNode;
+    const anchorElement =
+      anchorNode instanceof HTMLElement
+        ? anchorNode
+        : anchorNode?.parentElement ?? null;
+    const activeElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const editorElement =
+      anchorElement?.closest<HTMLElement>(EDITOR_BLOCK_SELECTOR) ??
+      activeElement?.closest<HTMLElement>(EDITOR_BLOCK_SELECTOR) ??
+      null;
+
+    if (!editorElement || !editorCanvasRef.current?.contains(editorElement)) {
+      return null;
+    }
+
+    return promoteBlockReference(resolveEditorBlockReference(selectedDocument, editorElement), kind);
+  };
+
   const updateBlockSelection = (
     reference: BlockReference,
     action: "replace" | "toggle" | "range",
@@ -1750,12 +1843,11 @@ export function WorkspaceShell({
       return;
     }
 
-    const nextSelection =
-      blockSelectionAnchor && blockSelectionAnchor.kind === reference.kind
-        ? resolveRangeSelection(selectedDocument, blockSelectionAnchor, reference)
-        : null;
+    const rangeAnchor =
+      promoteBlockReference(blockSelectionAnchor, reference.kind) ?? getCaretAnchorReference(reference.kind);
+    const nextSelection = rangeAnchor ? resolveRangeSelection(selectedDocument, rangeAnchor, reference) : null;
 
-    setActiveBlockSelection(nextSelection ?? { ids: [targetId], kind: reference.kind }, blockSelectionAnchor ?? reference);
+    setActiveBlockSelection(nextSelection ?? { ids: [targetId], kind: reference.kind }, rangeAnchor ?? reference);
   };
 
   const handleBlockHandleClick = (event: ReactMouseEvent<HTMLButtonElement>, reference: BlockReference) => {
@@ -2697,7 +2789,7 @@ export function WorkspaceShell({
                                         key={suggestion.id}
                                         className="group relative border border-line bg-paper p-3 pr-14"
                                       >
-                                        <div className="font-serif text-[18px] leading-8">
+                                        <div className="font-ui text-[18px] leading-8">
                                           {suggestion.content}
                                         </div>
                                         <Button
@@ -3436,7 +3528,7 @@ export function WorkspaceShell({
                     Structure proposal
                   </div>
                   <div className="mt-4 space-y-3 border border-line bg-paper-2 p-4">
-                    <div className="font-serif text-2xl leading-tight">{structurePreview.summary}</div>
+                    <div className="font-ui text-2xl leading-tight">{structurePreview.summary}</div>
                     <div className="space-y-2">
                       {structurePreview.highlights.map((highlight) => (
                         <div key={highlight} className="text-sm leading-7 text-muted">

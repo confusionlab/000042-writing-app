@@ -105,10 +105,10 @@ textarea {
   background:
     radial-gradient(circle, currentColor 1.15px, transparent 1.3px) left center / 0.42rem 0.18rem repeat-x;
   bottom: 0.34rem;
-  clip-path: inset(0 100% 0 0);
   height: 0.18rem;
-  right: 0;
+  opacity: 0;
   transform: none;
+  width: 0;
 }
 
 .editor-mode-trigger-draft::after {
@@ -128,19 +128,20 @@ textarea {
   z-index: 0;
 }
 
-.editor-mode-trigger.is-selected::before,
-.editor-mode-trigger.is-selected::after {
+.editor-mode-trigger:not(.editor-mode-trigger-outline).is-selected::before,
+.editor-mode-trigger:not(.editor-mode-trigger-outline).is-selected::after {
   opacity: 1;
   transform: scaleX(1);
 }
 
 .editor-mode-trigger-outline.is-selected::after {
-  clip-path: inset(0 0 0 0);
+  opacity: 1;
   transform: none;
+  width: 100%;
 }
 
-.editor-mode-trigger.is-entering::before,
-.editor-mode-trigger.is-entering::after {
+.editor-mode-trigger:not(.editor-mode-trigger-outline).is-entering::before,
+.editor-mode-trigger:not(.editor-mode-trigger-outline).is-entering::after {
   animation: editor-mode-draw 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
   opacity: 1;
 }
@@ -150,8 +151,8 @@ textarea {
   transform: none;
 }
 
-.editor-mode-trigger.is-exiting::before,
-.editor-mode-trigger.is-exiting::after {
+.editor-mode-trigger:not(.editor-mode-trigger-outline).is-exiting::before,
+.editor-mode-trigger:not(.editor-mode-trigger-outline).is-exiting::after {
   animation: editor-mode-erase 240ms cubic-bezier(0.55, 0, 0.55, 0.2) both;
   opacity: 1;
 }
@@ -187,25 +188,25 @@ textarea {
 
 @keyframes editor-mode-outline-draw {
   from {
-    clip-path: inset(0 100% 0 0);
     opacity: 1;
+    width: 0;
   }
 
   to {
-    clip-path: inset(0 0 0 0);
     opacity: 1;
+    width: 100%;
   }
 }
 
 @keyframes editor-mode-outline-erase {
   from {
-    clip-path: inset(0 0 0 0);
     opacity: 1;
+    width: 100%;
   }
 
   to {
-    clip-path: inset(0 100% 0 0);
     opacity: 0;
+    width: 0;
   }
 }
 

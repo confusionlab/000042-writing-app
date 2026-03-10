@@ -18,7 +18,7 @@ export default function SignInPage() {
       <main className="flex min-h-screen items-center justify-center bg-paper px-6">
         <div className="w-full max-w-xl border border-line bg-paper-2 p-8">
           <Pill tone="rose">Clerk not configured</Pill>
-          <h1 className="mt-6 font-serif text-5xl leading-none">
+          <h1 className="mt-6 font-ui text-5xl leading-none">
             Authentication is unavailable until the Clerk publishable key is configured.
           </h1>
           <p className="mt-6 text-base leading-8 text-muted">
