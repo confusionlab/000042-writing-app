@@ -60,9 +60,19 @@ const rewriteInputValidator = v.object({
 });
 
 const reviewInputValidator = v.object({
+  customPrompt: v.optional(v.string()),
   documentTitle: v.string(),
   optionCount: v.number(),
-  points: v.array(pointSnapshotValidator),
+  points: v.array(
+    v.object({
+      beats: v.array(beatSnapshotValidator),
+      id: v.string(),
+      label: v.optional(v.string()),
+      sectionId: v.string(),
+      sectionTitle: v.string(),
+      text: v.string(),
+    }),
+  ),
   thesis: v.string(),
   tone: v.array(v.string()),
 });

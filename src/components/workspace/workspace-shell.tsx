@@ -54,6 +54,7 @@ import {
   type OutlineResult,
   type RefreshLabelsInput,
   type RefreshLabelsResult,
+  type ReviewInput,
   type ReviewResult,
   type RewriteResult,
   type StructureResult,
@@ -141,6 +142,7 @@ type PointSnapshot = {
 };
 
 type RefreshLabelSnapshot = RefreshLabelsInput["points"][number];
+type ReviewPointSnapshot = ReviewInput["points"][number];
 type DragKind = BlockKind;
 
 type ActiveDragState = {
@@ -1133,6 +1135,23 @@ function emptyPointSnapshot(document: WritingDocument) {
   );
 }
 
+function createReviewSnapshot(document: WritingDocument) {
+  return document.sections.flatMap((section) =>
+    section.points.map<ReviewPointSnapshot>((point) => ({
+      beats: point.beats.map((beat) => ({
+        id: beat.id,
+        label: beat.label,
+        text: beat.content,
+      })),
+      id: point.id,
+      label: point.label,
+      sectionId: section.id,
+      sectionTitle: section.title,
+      text: pointToParagraph(point).text,
+    })),
+  );
+}
+
 function createRefreshLabelSnapshot(document: WritingDocument): RefreshLabelsInput["points"] {
   return document.sections.flatMap((section) =>
     section.points.map<RefreshLabelSnapshot>((point) => ({
@@ -1348,19 +1367,29 @@ function outlineToDocument(result: OutlineResult, existing: WritingDocument): Wr
   };
 }
 
-function findSelectionBounds(text: string, selectedText: string) {
-  const start = text.indexOf(selectedText);
+function findReviewSelectionBounds(point: WritingDocument["sections"][number]["points"][number], beatId: string, selectedText: string) {
+  const paragraph = pointToParagraph(point);
+  const targetRange = paragraph.ranges.find((range) => range.beatId === beatId);
 
-  if (start >= 0) {
-    return {
-      end: start + selectedText.length,
-      start,
-    };
+  if (!targetRange) {
+    return null;
+  }
+
+  const beat = point.beats.find((candidate) => candidate.id === beatId);
+
+  if (!beat) {
+    return null;
+  }
+
+  const startInBeat = beat.content.indexOf(selectedText);
+
+  if (startInBeat < 0) {
+    return null;
   }
 
   return {
-    end: Math.min(text.length, Math.max(0, selectedText.length)),
-    start: 0,
+    end: targetRange.contentStart + startInBeat + selectedText.length,
+    start: targetRange.contentStart + startInBeat,
   };
 }
 
@@ -1518,6 +1547,8 @@ export function WorkspaceShell({
   const [activeCommentOverlay, setActiveCommentOverlay] = useState<ActiveCommentOverlay | null>(null);
   const [commentPromptDraft, setCommentPromptDraft] = useState("");
   const [commentPromptState, setCommentPromptState] = useState<CommentPromptState | null>(null);
+  const [reviewPromptDraft, setReviewPromptDraft] = useState("");
+  const [reviewPromptOpen, setReviewPromptOpen] = useState(false);
   const [structurePreview, setStructurePreview] = useState<StructureResult | null>(null);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<string | null>(null);
@@ -1977,6 +2008,10 @@ export function WorkspaceShell({
 
   const currentPointSnapshots = useMemo(
     () => (selectedDocument ? emptyPointSnapshot(selectedDocument) : []),
+    [selectedDocument],
+  );
+  const currentReviewPointSnapshots = useMemo(
+    () => (selectedDocument ? createReviewSnapshot(selectedDocument) : []),
     [selectedDocument],
   );
   const currentRefreshLabelSnapshots = useMemo(
@@ -2506,34 +2541,41 @@ export function WorkspaceShell({
   };
 
   const reviewWholeDocument = async () => {
+    const customPrompt = reviewPromptDraft.trim();
+
     setBusyTask("review");
     try {
       const result: ReviewResult = await reviewDocument({
+        customPrompt: customPrompt || undefined,
         documentTitle: selectedDocument.title,
         optionCount: settings.optionsPerComment,
-        points: currentPointSnapshots,
+        points: currentReviewPointSnapshots,
         thesis: selectedDocument.thesis,
         tone: selectedDocument.tone,
       });
 
-      result.comments.forEach((entry) => {
-        const point = currentPointSnapshots.find((snapshot) => snapshot.id === entry.pointId);
+      let appliedCommentCount = 0;
 
-        if (!point) {
+      result.comments.forEach((entry) => {
+        const pointSnapshot = currentReviewPointSnapshots.find((snapshot) => snapshot.id === entry.pointId);
+        const selectedPoint = selectedDocument.sections
+          .find((section) => section.id === entry.sectionId)
+          ?.points.find((candidate) => candidate.id === entry.pointId);
+
+        if (!pointSnapshot || !selectedPoint) {
           return;
         }
 
-        const bounds = findSelectionBounds(point.text, entry.selectedText);
+        const bounds = findReviewSelectionBounds(selectedPoint, entry.beatId, entry.selectedText);
+
+        if (!bounds) {
+          return;
+        }
+
         const commentId = createId("comment");
 
         saveComment({
-          anchor: resolveSelectionAnchor(
-            selectedDocument.sections
-              .find((section) => section.id === entry.sectionId)!
-              .points.find((candidate) => candidate.id === entry.pointId)!,
-            bounds.start,
-            bounds.end,
-          ),
+          anchor: resolveSelectionAnchor(selectedPoint, bounds.start, bounds.end),
           createdAt: stampNow(),
           diagnosis: entry.diagnosis,
           documentId: selectedDocument.id,
@@ -2547,6 +2589,7 @@ export function WorkspaceShell({
           suggestionStatus: "ready",
           updatedAt: stampNow(),
         });
+        appliedCommentCount += 1;
 
         saveSuggestions(
           commentId,
@@ -2564,8 +2607,15 @@ export function WorkspaceShell({
         );
       });
 
-      setAiMessage("AI comments added across the document.");
-      captureClientEvent("document_review_generated");
+      setReviewPromptOpen(false);
+      if (appliedCommentCount > 0) {
+        setAiMessage("AI comments added across the document.");
+        captureClientEvent("document_review_generated", {
+          customPrompt: customPrompt ? "provided" : "default",
+        });
+      } else {
+        setAiMessage("No beat-level polish comments were generated.");
+      }
     } catch (error) {
       setAiMessage(error instanceof Error ? error.message : "Document review failed.");
     } finally {
@@ -4294,13 +4344,72 @@ export function WorkspaceShell({
           <Button
             className="gap-2 shadow-[0_14px_32px_rgba(15,23,42,0.12)]"
             disabled={busyTask === "review"}
-            onClick={reviewWholeDocument}
+            onClick={() => setReviewPromptOpen(true)}
             type="button"
             variant="ink"
           >
             <RefreshCw className="size-4" />
             {busyTask === "review" ? "AI Comments..." : "AI Comments"}
           </Button>
+        </div>
+      ) : null}
+
+      {reviewPromptOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 px-4"
+          onClick={() => {
+            if (busyTask === "review") {
+              return;
+            }
+
+            setReviewPromptOpen(false);
+          }}
+        >
+          <div
+            className="w-full max-w-xl border border-line bg-paper shadow-[0_24px_80px_rgba(15,23,42,0.2)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="border-b border-line bg-paper-2 px-6 py-5">
+              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">AI comments</div>
+              <div className="mt-2 text-xl font-medium text-ink">Polish-focused review</div>
+              <div className="mt-2 max-w-2xl text-sm leading-6 text-muted">
+                Add an optional review prompt to focus the pass on tone, phrasing, repetition,
+                passive voice, or other local wording issues. Comments stay scoped to single beats.
+              </div>
+            </div>
+            <div className="space-y-3 px-6 py-5">
+              <div className="border border-line bg-paper-2">
+                <Textarea
+                  autosize
+                  disabled={busyTask === "review"}
+                  onChange={(event) => setReviewPromptDraft(event.target.value)}
+                  placeholder="Optional: Look for passive voice, trim repetition, and keep the tone calm but specific."
+                  rows={4}
+                  value={reviewPromptDraft}
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-3 border-t border-line bg-paper-2 px-6 py-4">
+              <Button
+                disabled={busyTask === "review"}
+                onClick={() => setReviewPromptOpen(false)}
+                type="button"
+                variant="line"
+              >
+                Cancel
+              </Button>
+              <Button
+                className="gap-2"
+                disabled={busyTask === "review"}
+                onClick={() => void reviewWholeDocument()}
+                type="button"
+                variant="ink"
+              >
+                <RefreshCw className="size-4" />
+                {busyTask === "review" ? "Generating..." : "Generate comments"}
+              </Button>
+            </div>
+          </div>
         </div>
       ) : null}
 

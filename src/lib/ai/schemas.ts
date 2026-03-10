@@ -55,6 +55,16 @@ export const pointSnapshotSchema = z.object({
   text: z.string().min(1),
 });
 
+export const reviewBeatSnapshotSchema = z.object({
+  id: z.string(),
+  label: z.string().optional(),
+  text: z.string().trim().min(1),
+});
+
+export const reviewPointSnapshotSchema = pointSnapshotSchema.extend({
+  beats: z.array(reviewBeatSnapshotSchema).min(1),
+});
+
 export const beatSnapshotSchema = z.object({
   id: z.string(),
   label: z.string().optional(),
@@ -86,9 +96,10 @@ export const rewriteResultSchema = z.object({
 });
 
 export const reviewInputSchema = z.object({
+  customPrompt: z.string().trim().max(320).optional(),
   documentTitle: z.string().trim().min(1),
   optionCount: z.number().int().min(3).max(5),
-  points: z.array(pointSnapshotSchema).min(1),
+  points: z.array(reviewPointSnapshotSchema).min(1),
   thesis: z.string().trim().max(DOCUMENT_THESIS_MAX_LENGTH),
   tone: z.array(z.string().trim().min(1).max(48)).default([]),
 });
@@ -96,6 +107,7 @@ export const reviewInputSchema = z.object({
 export const reviewResultSchema = z.object({
   comments: z.array(
     z.object({
+      beatId: z.string(),
       diagnosis: z.string().trim().min(1).max(240),
       instruction: z.string().trim().min(1).max(320),
       pointId: z.string(),
