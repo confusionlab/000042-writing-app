@@ -1014,6 +1014,7 @@ function BeatBodyField({
         multiline
         baseClassName={cn(
           "min-h-0 font-serif font-normal placeholder:font-normal",
+          "py-0",
           mode === "draft" ? "px-0" : undefined,
         )}
         baseStyle={{
@@ -3211,7 +3212,7 @@ export function WorkspaceShell({
                         >
                           {({ attributes: pointAttributes, listeners: pointListeners }) => (
                             <div>
-                              <div className={cn("point-label-row relative", mode === "outline" ? "pt-0" : "pt-4")}>
+                              <div className={cn("point-label-row relative", mode === "outline" ? "py-0" : "py-2")}>
                                 <div
                                   className="point-label-anchor relative"
                                   onMouseDownCapture={(event) => handleBlockTextMouseDownCapture(event, pointReference)}
@@ -3337,7 +3338,7 @@ export function WorkspaceShell({
                               <div
                                 {...{ [POINT_BEATS_BODY_ATTR]: point.id }}
                                 className={cn(
-                                  mode === "outline" ? "pt-0" : "pt-4",
+                                  "pt-0",
                                   sectionSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
                                   pointSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
                                 )}
@@ -3445,8 +3446,8 @@ export function WorkspaceShell({
                                             mode === "outline"
                                               ? "py-0 space-y-0"
                                               : mode === "draft"
-                                                ? "py-3 space-y-0"
-                                                : "py-3 space-y-3",
+                                                ? "py-2 space-y-0"
+                                                : "py-2 space-y-3",
                                           )}
                                         >
                                           <div className="beat-label-row relative">
