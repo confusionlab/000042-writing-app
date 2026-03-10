@@ -151,6 +151,12 @@ type WorkspaceStore = WorkspaceSnapshot & {
     pointId: string,
     beatId: string,
   ) => string | null;
+  insertPointAfter: (
+    documentId: string,
+    sectionId: string,
+    pointId: string,
+  ) => string | null;
+  insertSectionAfter: (documentId: string, sectionId: string) => string | null;
   removeBeats: (documentId: string, beatIds: string[]) => boolean;
   removePoint: (documentId: string, sectionId: string, pointId: string) => boolean;
   removePoints: (documentId: string, pointIds: string[]) => boolean;
@@ -327,6 +333,36 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         );
 
         return nextBeatId;
+      },
+      insertPointAfter: (documentId, sectionId, pointId) => {
+        let nextPointId: string | null = null;
+
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+            const section = document ? findSection(document, sectionId) : undefined;
+
+            if (!document || document.trashedAt || !section) {
+              return;
+            }
+
+            const currentPointIndex = section.points.findIndex((point) => point.id === pointId);
+
+            if (currentPointIndex < 0) {
+              return;
+            }
+
+            const insertionIndex = currentPointIndex + 1;
+            const nextPoint = createEmptyPoint({
+              color: chooseNearbySafePointColor(section.points, insertionIndex),
+            });
+            section.points.splice(insertionIndex, 0, nextPoint);
+            nextPointId = nextPoint.id;
+            touchDocument(document);
+          }),
+        );
+
+        return nextPointId;
       },
       removePoint: (documentId, sectionId, pointId) => {
         let removed = false;
@@ -577,6 +613,32 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
             const nextSection = createEmptySection();
             document.sections.push(nextSection);
+            nextSectionId = nextSection.id;
+            touchDocument(document);
+          }),
+        );
+
+        return nextSectionId;
+      },
+      insertSectionAfter: (documentId, sectionId) => {
+        let nextSectionId: string | null = null;
+
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            const currentSectionIndex = document.sections.findIndex((section) => section.id === sectionId);
+
+            if (currentSectionIndex < 0) {
+              return;
+            }
+
+            const nextSection = createEmptySection();
+            document.sections.splice(currentSectionIndex + 1, 0, nextSection);
             nextSectionId = nextSection.id;
             touchDocument(document);
           }),

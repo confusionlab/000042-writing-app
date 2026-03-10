@@ -1496,6 +1496,8 @@ export function WorkspaceShell({
   const addPoint = useWorkspaceStore((state) => state.addPoint);
   const addBeat = useWorkspaceStore((state) => state.addBeat);
   const insertBeatAfter = useWorkspaceStore((state) => state.insertBeatAfter);
+  const insertPointAfter = useWorkspaceStore((state) => state.insertPointAfter);
+  const insertSectionAfter = useWorkspaceStore((state) => state.insertSectionAfter);
   const removePoint = useWorkspaceStore((state) => state.removePoint);
   const removePoints = useWorkspaceStore((state) => state.removePoints);
   const removeSection = useWorkspaceStore((state) => state.removeSection);
@@ -2729,8 +2731,10 @@ export function WorkspaceShell({
     );
   };
 
-  const handleAddSection = () => {
-    const nextSectionId = addSection(selectedDocument.id);
+  const handleAddSection = (sectionId?: string) => {
+    const nextSectionId = sectionId
+      ? insertSectionAfter(selectedDocument.id, sectionId)
+      : addSection(selectedDocument.id);
 
     if (!nextSectionId) {
       return;
@@ -2742,8 +2746,10 @@ export function WorkspaceShell({
     });
   };
 
-  const handleAddPoint = (sectionId: string) => {
-    const nextPointId = addPoint(selectedDocument.id, sectionId);
+  const handleAddPoint = (sectionId: string, pointId?: string) => {
+    const nextPointId = pointId
+      ? insertPointAfter(selectedDocument.id, sectionId, pointId)
+      : addPoint(selectedDocument.id, sectionId);
 
     if (!nextPointId) {
       return;
@@ -3074,7 +3080,7 @@ export function WorkspaceShell({
         <div className="border border-dashed border-line bg-paper-2 px-5 py-6">
           <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No sections</div>
           <div className="mt-3 flex justify-start">
-            <Button onClick={handleAddSection} type="button" variant="soft">
+            <Button onClick={() => handleAddSection()} type="button" variant="soft">
               Add section
             </Button>
           </div>
@@ -3150,7 +3156,7 @@ export function WorkspaceShell({
                             menuOpen={
                               openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
                             }
-                            onAdd={handleAddSection}
+                            onAdd={() => handleAddSection(section.id)}
                             onMenuToggle={(event) => {
                               handleBlockHandleClick(event, sectionReference);
                               if (!event.shiftKey && !isToggleSelectionEvent(event)) {
@@ -3319,7 +3325,7 @@ export function WorkspaceShell({
                                     menuOpen={
                                       openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
                                     }
-                                    onAdd={() => handleAddPoint(section.id)}
+                                    onAdd={() => handleAddPoint(section.id, point.id)}
                                     onMenuToggle={(event) => {
                                       handleBlockHandleClick(event, pointReference);
                                       if (!event.shiftKey && !isToggleSelectionEvent(event)) {
