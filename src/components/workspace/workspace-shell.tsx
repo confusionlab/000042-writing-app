@@ -14,6 +14,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -532,7 +533,11 @@ function SortableBlock({ children, className, data, id }: SortableBlockProps) {
   });
 
   return (
-    <div ref={setNodeRef} className={cn(className, isDragging && "pointer-events-none")}>
+    <div
+      ref={setNodeRef}
+      className={cn(className, isDragging && "pointer-events-none")}
+      {...{ [DRAG_PREVIEW_ATTR]: id }}
+    >
       {children({
         attributes: attributes as unknown as Record<string, unknown>,
         isDragging,
@@ -2323,7 +2328,9 @@ export function WorkspaceShell({
         : [activeId];
 
     if (!(blockSelection?.kind === kind && selectedBlockIds.has(activeId))) {
-      setActiveBlockSelection({ ids: [activeId], kind }, reference);
+      flushSync(() => {
+        setActiveBlockSelection({ ids: [activeId], kind }, reference);
+      });
     }
 
     setActiveDrag(
@@ -3070,7 +3077,7 @@ export function WorkspaceShell({
                 id={section.id}
               >
                   {({ attributes, listeners }) => (
-                    <section {...{ [DRAG_PREVIEW_ATTR]: section.id }}>
+                    <section>
                       <div className="section-label-row relative">
                         <div
                           className="section-label-anchor relative"
@@ -3190,7 +3197,7 @@ export function WorkspaceShell({
                           id={point.id}
                         >
                           {({ attributes: pointAttributes, listeners: pointListeners }) => (
-                            <div {...{ [DRAG_PREVIEW_ATTR]: point.id }}>
+                            <div>
                               <div className={cn("point-label-row relative", mode === "outline" ? "pt-0" : "pt-4")}>
                                 <div
                                   className="point-label-anchor relative"
@@ -3418,7 +3425,6 @@ export function WorkspaceShell({
                                     >
                                       {({ attributes: beatAttributes, listeners: beatListeners }) => (
                                         <div
-                                          {...{ [DRAG_PREVIEW_ATTR]: beat.id }}
                                           className={cn(
                                             "beat-shell relative",
                                             mode === "outline"
