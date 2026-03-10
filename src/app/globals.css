@@ -100,26 +100,34 @@ textarea {
 
 .selected-structured-block {
   --selected-block-bg: #d8e6fb;
+  --selected-block-radius: 6px;
+  --selected-block-inset-top: 0.125rem;
+  --selected-block-inset-right: 0;
+  --selected-block-inset-bottom: 0.125rem;
+  --selected-block-inset-left: 0;
+  isolation: isolate;
+  position: relative;
 }
 
-.selected-structured-block .section-label-anchor,
-.selected-structured-block .point-label-anchor,
-.selected-structured-block .point-label-row,
-.selected-structured-block .beat-shell,
-.selected-structured-block .beat-body-row {
+.selected-structured-block::before {
   background-color: var(--selected-block-bg);
+  border-radius: var(--selected-block-radius);
+  content: "";
+  inset: var(--selected-block-inset-top) var(--selected-block-inset-right)
+    var(--selected-block-inset-bottom) var(--selected-block-inset-left);
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
 }
 
-.selected-structured-block .editable-singleline-field,
-.selected-structured-block textarea {
-  background-color: transparent;
+.selected-structured-block > * {
+  position: relative;
+  z-index: 1;
 }
 
-.selected-structured-subtree .point-label-anchor,
-.selected-structured-subtree .beat-label-anchor,
-.selected-structured-subtree .beat-shell,
-.selected-structured-subtree .beat-body-row {
-  background-color: var(--selected-block-bg);
+.section-block.selected-structured-block {
+  --selected-block-inset-top: 0.25rem;
+  --selected-block-inset-bottom: 0.25rem;
 }
 
 .drag-preview .block-controls {

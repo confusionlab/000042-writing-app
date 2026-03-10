@@ -3083,7 +3083,7 @@ export function WorkspaceShell({
               <SortableBlock
                 className={cn(
                   "section-block bg-transparent",
-                  sectionSelectionVisible && "selected-structured-block selected-structured-subtree",
+                  sectionSelectionVisible && "selected-structured-block",
                 )}
                 data={{ kind: "section" }}
                 id={section.id}
@@ -3140,10 +3140,7 @@ export function WorkspaceShell({
 
                       <div
                         {...{ [SECTION_POINTS_BODY_ATTR]: section.id }}
-                        className={cn(
-                          mode === "outline" ? "pt-0" : "pt-6",
-                          sectionSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
-                        )}
+                        className={cn(mode === "outline" ? "pt-0" : "pt-6")}
                       >
                         <SortableContext
                           items={section.points.map((point) => point.id)}
@@ -3180,10 +3177,7 @@ export function WorkspaceShell({
                                 const pointMenuIds = getMenuSelectionIds("point", point.id);
 
                                 return (
-                        <div
-                          key={point.id}
-                          className={cn(sectionSelectionVisible && mode === "outline" && "bg-[#d8e6fb]")}
-                        >
+                        <div key={point.id}>
                           <DroppableZone
                             className="relative h-2 -my-1"
                             data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
@@ -3202,9 +3196,7 @@ export function WorkspaceShell({
                           className={cn(
                             "point-block",
                             "bg-transparent",
-                            sectionSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
-                            pointSelectionVisible &&
-                              "selected-structured-block selected-structured-subtree",
+                            pointSelectionVisible && "selected-structured-block",
                             mode === "outline" ? "pl-6 py-0" : mode === "draft" ? "py-0" : "px-4 py-0",
                           )}
                           data={{ kind: "point", sectionId: section.id }}
@@ -3337,11 +3329,7 @@ export function WorkspaceShell({
 
                               <div
                                 {...{ [POINT_BEATS_BODY_ATTR]: point.id }}
-                                className={cn(
-                                  "pt-0",
-                                  sectionSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
-                                  pointSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
-                                )}
+                                className="pt-0"
                               >
                                 <SortableContext
                                   items={point.beats.map((beat) => beat.id)}
@@ -3406,13 +3394,7 @@ export function WorkspaceShell({
                                           });
 
                                         return (
-                                    <div
-                                      key={beat.id}
-                                      className={cn(
-                                        sectionSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
-                                        pointSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
-                                      )}
-                                    >
+                                    <div key={beat.id}>
                                       <DroppableZone
                                         className="relative h-2 -my-1"
                                         data={{ bodyAttr: POINT_BEATS_BODY_ATTR, bodyId: point.id }}
@@ -3431,8 +3413,6 @@ export function WorkspaceShell({
                                       className={cn(
                                         "beat-block",
                                         "bg-transparent",
-                                        sectionSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
-                                        pointSelectionVisible && mode === "outline" && "bg-[#d8e6fb]",
                                         beatSelectionVisible && "selected-structured-block",
                                         mode === "outline" ? "pl-12 py-0" : mode === "draft" ? "py-0" : "px-3 py-0",
                                       )}
