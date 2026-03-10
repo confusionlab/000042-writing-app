@@ -3186,7 +3186,8 @@ export function WorkspaceShell({
                           </DroppableZone>
                         <SortableBlock
                           className={cn(
-                            "point-block bg-paper",
+                            "point-block",
+                            mode === "outline" ? "bg-transparent" : "bg-paper",
                             sectionSelected && mode === "outline" && "bg-[#d8e6fb]",
                             pointSelected &&
                               "selected-structured-block selected-structured-subtree",
@@ -3413,7 +3414,8 @@ export function WorkspaceShell({
                                       </DroppableZone>
                                     <SortableBlock
                                       className={cn(
-                                        "beat-block bg-paper",
+                                        "beat-block",
+                                        mode === "outline" ? "bg-transparent" : "bg-paper",
                                         sectionSelected && mode === "outline" && "bg-[#d8e6fb]",
                                         pointSelected && mode === "outline" && "bg-[#d8e6fb]",
                                         beatSelected && "selected-structured-block",
