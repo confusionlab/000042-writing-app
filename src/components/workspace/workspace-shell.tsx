@@ -3105,7 +3105,7 @@ export function WorkspaceShell({
             className={cn("editor-canvas", activeDrag && "is-dragging")}
             {...{ [DOCUMENT_SECTIONS_BODY_ATTR]: "document" }}
           >
-          {selectedDocument.sections.map((section) => {
+          {selectedDocument.sections.map((section, sectionIndex) => {
             const sectionReference: BlockReference = { id: section.id, kind: "section", sectionId: section.id };
             const sectionSelected = blockSelection?.kind === "section" && selectedBlockIds.has(section.id);
             const sectionSelectionVisible = sectionSelected && !selectionHighlightSuppressed;
@@ -3118,7 +3118,7 @@ export function WorkspaceShell({
                 id={sectionGapId(section.id)}
               >
                 <div aria-hidden="true" className={cn("relative", mode === "outline" ? "py-2" : "py-8")}>
-                  <div className="border-t border-line" />
+                  {mode === "outline" && sectionIndex > 0 ? null : <div className="border-t border-line" />}
                   {activeDrag?.kind === "section" && activeDropId === sectionGapId(section.id) ? (
                     <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 h-[2px] -translate-y-1/2 bg-[#6f8fb8]" />
                   ) : null}
