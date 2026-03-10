@@ -351,6 +351,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   restoreDocument: (documentId: string) => void;
   restoreFolder: (folderId: string) => void;
   redo: () => boolean;
+  removeComment: (commentId: string) => void;
   saveComment: (comment: CommentThread) => void;
   saveSuggestions: (commentId: string, suggestions: Suggestion[]) => void;
   undo: () => boolean;
@@ -1246,6 +1247,17 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
           return redone;
         },
+        removeComment: (commentId) =>
+          updateWorkspace((state) => {
+            const existing = state.comments.find((item) => item.id === commentId);
+
+            if (!existing) {
+              return;
+            }
+
+            state.comments = state.comments.filter((comment) => comment.id !== commentId);
+            state.suggestions = state.suggestions.filter((suggestion) => suggestion.commentId !== commentId);
+          }),
         saveComment: (comment) =>
           updateWorkspace((state) => {
             const existing = state.comments.find((item) => item.id === comment.id);

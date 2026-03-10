@@ -1568,6 +1568,7 @@ export function WorkspaceShell({
   const moveSections = useWorkspaceStore((state) => state.moveSections);
   const replaceDocument = useWorkspaceStore((state) => state.replaceDocument);
   const saveComment = useWorkspaceStore((state) => state.saveComment);
+  const removeComment = useWorkspaceStore((state) => state.removeComment);
   const saveSuggestions = useWorkspaceStore((state) => state.saveSuggestions);
   const acceptSuggestion = useWorkspaceStore((state) => state.acceptSuggestion);
   const undo = useWorkspaceStore((state) => state.undo);
@@ -2425,6 +2426,13 @@ export function WorkspaceShell({
         ? "Suggestions refined from the selected option."
         : "Suggestions regenerated with your prompt.",
     });
+  };
+
+  const deleteComment = (commentId: string) => {
+    removeComment(commentId);
+    setActiveCommentOverlay(null);
+    setCommentPromptDraft("");
+    setCommentPromptState(null);
   };
 
   const createCommentFromSelection = async () => {
@@ -3353,7 +3361,17 @@ export function WorkspaceShell({
 
                               return (
                                 <article>
-                                  <div className="text-sm leading-7 text-muted">{comment.instruction}</div>
+                                  <div className="flex items-start justify-between gap-4">
+                                    <div className="text-sm leading-7 text-muted">{comment.instruction}</div>
+                                    <Button
+                                      className="h-8 shrink-0 border border-rose-200 px-2 text-[11px] text-rose-700 hover:bg-rose-50"
+                                      onClick={() => deleteComment(comment.id)}
+                                      type="button"
+                                      variant="ghost"
+                                    >
+                                      Delete
+                                    </Button>
+                                  </div>
 
                                   <div className="mt-4 space-y-3">
                                     {commentSuggestions.length ? (
