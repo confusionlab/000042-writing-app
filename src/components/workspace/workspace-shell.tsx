@@ -385,6 +385,23 @@ function countSelectedBeforeIndex(items: string[], selectedIds: Set<string>, ind
   return count;
 }
 
+function arraysEqual(left: string[], right: string[]) {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+function wouldMoveSelectedIdsChangeOrder(order: string[], selectedIds: string[], targetIndex: number) {
+  const selectedIdSet = new Set(selectedIds);
+  const filteredOrder = order.filter((id) => !selectedIdSet.has(id));
+  const boundedTargetIndex = Math.max(0, Math.min(targetIndex, filteredOrder.length));
+  const nextOrder = [
+    ...filteredOrder.slice(0, boundedTargetIndex),
+    ...selectedIds,
+    ...filteredOrder.slice(boundedTargetIndex),
+  ];
+
+  return !arraysEqual(order, nextOrder);
+}
+
 function resolveSectionRange(document: WritingDocument, anchorSectionId: string, targetSectionId: string) {
   const anchorIndex = document.sections.findIndex((section) => section.id === anchorSectionId);
   const targetIndex = document.sections.findIndex((section) => section.id === targetSectionId);
@@ -551,7 +568,7 @@ function DropIndicator({ active, className }: { active: boolean; className?: str
       aria-hidden="true"
       className={cn(
         "pointer-events-none transition-[height,margin,opacity]",
-        active ? "my-1 h-px bg-[#6f8fb8] opacity-100" : "my-0 h-0 bg-transparent opacity-0",
+        active ? "z-20 my-1 h-[2px] bg-[#6f8fb8] opacity-100" : "my-0 h-0 bg-transparent opacity-0",
         className,
       )}
     />
@@ -2315,7 +2332,132 @@ export function WorkspaceShell({
   };
 
   const handleDragOver = (event: DragOverEvent) => {
-    setActiveDropId(event.over ? String(event.over.id) : null);
+    if (!event.over || !activeDrag) {
+      setActiveDropId(null);
+      return;
+    }
+
+    const overId = String(event.over.id);
+
+    const shouldShowDropIndicator = (() => {
+      if (activeDrag.kind === "section") {
+        const selectedIds = sortIdsByDocumentOrder(selectedDocument, "section", activeDrag.selectedIds);
+        const selectedIdSet = new Set(selectedIds);
+        const sectionIds = selectedDocument.sections.map((section) => section.id);
+        const targetIndex =
+          overId === SECTION_END_DROP_ID
+            ? selectedDocument.sections.length - selectedIds.length
+            : (() => {
+                const targetSectionId = parseSectionGapId(overId);
+
+                if (!targetSectionId) {
+                  return null;
+                }
+
+                const rawTargetIndex = sectionIds.findIndex((sectionId) => sectionId === targetSectionId);
+
+                if (rawTargetIndex < 0) {
+                  return null;
+                }
+
+                return rawTargetIndex - countSelectedBeforeIndex(sectionIds, selectedIdSet, rawTargetIndex);
+              })();
+
+        return targetIndex != null && wouldMoveSelectedIdsChangeOrder(sectionIds, selectedIds, targetIndex);
+      }
+
+      if (activeDrag.kind === "point") {
+        const selectedIds = sortIdsByDocumentOrder(selectedDocument, "point", activeDrag.selectedIds);
+        const selectedIdSet = new Set(selectedIds);
+        const overPointId = parsePointGapId(overId);
+        const overLocation = overPointId ? findPointLocation(selectedDocument, overPointId) : null;
+        const targetSectionId = overLocation?.section.id ?? parsePointEndDropSectionId(overId);
+
+        if (!targetSectionId) {
+          return false;
+        }
+
+        const targetSection = selectedDocument.sections.find((section) => section.id === targetSectionId);
+
+        if (!targetSection) {
+          return false;
+        }
+
+        const targetIndex =
+          (overLocation ? overLocation.pointIndex : targetSection.points.length) -
+          countSelectedBeforeIndex(
+            targetSection.points.map((point) => point.id),
+            selectedIdSet,
+            overLocation ? overLocation.pointIndex : targetSection.points.length,
+          );
+
+        const selectedLocations = selectedIds
+          .map((pointId) => findPointLocation(selectedDocument, pointId))
+          .filter((location): location is NonNullable<typeof location> => Boolean(location));
+
+        if (selectedLocations.length !== selectedIds.length) {
+          return false;
+        }
+
+        if (!selectedLocations.every((location) => location.section.id === targetSectionId)) {
+          return true;
+        }
+
+        return wouldMoveSelectedIdsChangeOrder(
+          targetSection.points.map((point) => point.id),
+          selectedIds,
+          targetIndex,
+        );
+      }
+
+      const selectedIds = sortIdsByDocumentOrder(selectedDocument, "beat", activeDrag.selectedIds);
+      const selectedIdSet = new Set(selectedIds);
+      const overBeatId = parseBeatGapId(overId);
+      const overLocation = overBeatId ? findBeatLocation(selectedDocument, overBeatId) : null;
+      const targetPointId = overLocation?.point.id ?? parseBeatEndDropPointId(overId);
+
+      if (!targetPointId) {
+        return false;
+      }
+
+      const targetPointLocation =
+        overLocation ??
+        selectedDocument.sections
+          .flatMap((section) => section.points.map((point) => ({ point, section })))
+          .find((entry) => entry.point.id === targetPointId);
+
+      if (!targetPointLocation) {
+        return false;
+      }
+
+      const targetIndex =
+        (overLocation ? overLocation.beatIndex : targetPointLocation.point.beats.length) -
+        countSelectedBeforeIndex(
+          targetPointLocation.point.beats.map((beat) => beat.id),
+          selectedIdSet,
+          overLocation ? overLocation.beatIndex : targetPointLocation.point.beats.length,
+        );
+
+      const selectedLocations = selectedIds
+        .map((beatId) => findBeatLocation(selectedDocument, beatId))
+        .filter((location): location is NonNullable<typeof location> => Boolean(location));
+
+      if (selectedLocations.length !== selectedIds.length) {
+        return false;
+      }
+
+      if (!selectedLocations.every((location) => location.point.id === targetPointId)) {
+        return true;
+      }
+
+      return wouldMoveSelectedIdsChangeOrder(
+        targetPointLocation.point.beats.map((beat) => beat.id),
+        selectedIds,
+        targetIndex,
+      );
+    })();
+
+    setActiveDropId(shouldShowDropIndicator ? overId : null);
   };
 
   const handleDragCancel = () => {
@@ -2915,7 +3057,7 @@ export function WorkspaceShell({
                 <div aria-hidden="true" className={cn("relative", mode === "outline" ? "py-2" : "py-8")}>
                   <div className="border-t border-line" />
                   {activeDrag?.kind === "section" && activeDropId === sectionGapId(section.id) ? (
-                    <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]" />
+                    <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 h-[2px] -translate-y-1/2 bg-[#6f8fb8]" />
                   ) : null}
                 </div>
               </DroppableZone>
@@ -2997,7 +3139,7 @@ export function WorkspaceShell({
                                 {activeDrag?.kind === "point" && activeDropId === pointEndDropId(section.id) ? (
                                   <div
                                     className={cn(
-                                      "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                      "pointer-events-none absolute top-1/2 z-20 h-[2px] -translate-y-1/2 bg-[#6f8fb8]",
                                       getDropLineInsetClass("point", mode),
                                     )}
                                   />
@@ -3029,7 +3171,7 @@ export function WorkspaceShell({
                             {activeDrag?.kind === "point" && activeDropId === pointGapId(point.id) ? (
                               <div
                                 className={cn(
-                                  "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                  "pointer-events-none absolute top-1/2 z-20 h-[2px] -translate-y-1/2 bg-[#6f8fb8]",
                                   getDropLineInsetClass("point", mode),
                                 )}
                               />
@@ -3142,7 +3284,7 @@ export function WorkspaceShell({
                                     {mode === "outline" ? (
                                       <span
                                         aria-hidden="true"
-                                        className="flex items-center self-stretch font-serif leading-none text-muted"
+                                        className="pointer-events-none select-none flex items-center self-stretch font-serif leading-none text-muted"
                                         style={{ fontSize: "var(--beat-label-size)" }}
                                       >
                                         •
@@ -3193,7 +3335,7 @@ export function WorkspaceShell({
                                         {activeDrag?.kind === "beat" && activeDropId === beatEndDropId(point.id) ? (
                                           <div
                                             className={cn(
-                                              "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                              "pointer-events-none absolute top-1/2 z-20 h-[2px] -translate-y-1/2 bg-[#6f8fb8]",
                                               getDropLineInsetClass("beat", mode),
                                             )}
                                           />
@@ -3256,7 +3398,7 @@ export function WorkspaceShell({
                                         {activeDrag?.kind === "beat" && activeDropId === beatGapId(beat.id) ? (
                                           <div
                                             className={cn(
-                                              "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                              "pointer-events-none absolute top-1/2 z-20 h-[2px] -translate-y-1/2 bg-[#6f8fb8]",
                                               getDropLineInsetClass("beat", mode),
                                             )}
                                           />
@@ -3366,7 +3508,7 @@ export function WorkspaceShell({
                                               {mode === "outline" ? (
                                                 <span
                                                   aria-hidden="true"
-                                                  className="flex items-center self-stretch font-serif leading-none text-muted"
+                                                  className="pointer-events-none select-none flex items-center self-stretch font-serif leading-none text-muted"
                                                   style={{ fontSize: "var(--beat-label-size)" }}
                                                 >
                                                   •
@@ -3473,7 +3615,7 @@ export function WorkspaceShell({
                                         {activeDrag?.kind === "beat" && activeDropId === beatEndDropId(point.id) ? (
                                           <div
                                             className={cn(
-                                              "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                              "pointer-events-none absolute top-1/2 z-20 h-[2px] -translate-y-1/2 bg-[#6f8fb8]",
                                               getDropLineInsetClass("beat", mode),
                                             )}
                                           />
@@ -3496,7 +3638,7 @@ export function WorkspaceShell({
                                 {activeDrag?.kind === "point" && activeDropId === pointEndDropId(section.id) ? (
                                   <div
                                     className={cn(
-                                      "pointer-events-none absolute top-1/2 h-px -translate-y-1/2 bg-[#6f8fb8]",
+                                      "pointer-events-none absolute top-1/2 z-20 h-[2px] -translate-y-1/2 bg-[#6f8fb8]",
                                       getDropLineInsetClass("point", mode),
                                     )}
                                   />
