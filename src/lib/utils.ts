@@ -64,10 +64,10 @@ export function normalizeLabelText(value: string) {
 const terminalPunctuationPattern = /[.!?…]["')\]}»”’]*$/u;
 
 export function ensureClosingPunctuation(value: string) {
-  const trimmed = value.trimEnd();
+  const trimmed = value.trim();
 
   if (!trimmed || terminalPunctuationPattern.test(trimmed)) {
-    return value;
+    return trimmed;
   }
 
   return `${trimmed}.`;

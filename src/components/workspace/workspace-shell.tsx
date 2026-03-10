@@ -1563,6 +1563,59 @@ export function WorkspaceShell({
     [documentSuggestions],
   );
 
+  const finalizeBeatBody = (beatId: string, value: string) => {
+    if (!selectedDocument) {
+      return;
+    }
+
+    const location = findBeatLocation(selectedDocument, beatId);
+
+    if (!location) {
+      return;
+    }
+
+    const nextContent = ensureClosingPunctuation(value);
+
+    if (nextContent === location.beat.content) {
+      return;
+    }
+
+    updateBeat(selectedDocument.id, location.section.id, location.point.id, beatId, {
+      content: nextContent,
+    });
+  };
+
+  const finalizeActiveBeatBody = () => {
+    const activeElement = document.activeElement;
+
+    if (!(activeElement instanceof HTMLTextAreaElement)) {
+      return;
+    }
+
+    if (activeElement.dataset.editorBlock !== "beat-body") {
+      return;
+    }
+
+    const beatId = activeElement.dataset.editorId;
+
+    if (!beatId) {
+      return;
+    }
+
+    const nextContent = ensureClosingPunctuation(activeElement.value);
+
+    if (activeElement.value !== nextContent) {
+      activeElement.value = nextContent;
+    }
+
+    finalizeBeatBody(beatId, nextContent);
+  };
+
+  const handleModeChange = (nextMode: EditorMode) => {
+    finalizeActiveBeatBody();
+    setMode(nextMode);
+  };
+
   useEffect(() => {
     if (!hydrated || !selectedDocument || !selectedFolderId) {
       return;
@@ -3250,7 +3303,7 @@ export function WorkspaceShell({
                           id={point.id}
                         >
                           {({ attributes: pointAttributes, listeners: pointListeners }) => (
-                            <div className={cn(mode === "draft" ? "my-1" : undefined)}>
+                            <div className={cn((mode === "outline" || mode === "draft") ? "my-1" : undefined)}>
                               <div className={cn("point-label-row relative", mode === "outline" ? "py-0" : "py-2")}>
                                 <div
                                   className="point-label-anchor relative"
@@ -3618,23 +3671,7 @@ export function WorkspaceShell({
                                                   handleStructuredEditorTab(event);
                                                 }}
                                                 onBlur={(event) => {
-                                                  const nextContent = ensureClosingPunctuation(
-                                                    event.currentTarget.value,
-                                                  );
-
-                                                  if (nextContent === beat.content) {
-                                                    return;
-                                                  }
-
-                                                  updateBeat(
-                                                    selectedDocument.id,
-                                                    section.id,
-                                                    point.id,
-                                                    beat.id,
-                                                    {
-                                                      content: nextContent,
-                                                    },
-                                                  );
+                                                  finalizeBeatBody(beat.id, event.currentTarget.value);
                                                 }}
                                                 onChange={(event) =>
                                                   updateBeat(
@@ -3741,7 +3778,7 @@ export function WorkspaceShell({
           </div>
 
           <div className="justify-self-center">
-            <ModeToggle mode={mode} onChange={setMode} />
+            <ModeToggle mode={mode} onChange={handleModeChange} />
           </div>
 
           <div className="justify-self-end">
