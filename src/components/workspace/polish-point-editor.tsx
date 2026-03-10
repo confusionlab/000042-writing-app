@@ -29,6 +29,7 @@ type PolishPointEditorProps = {
   className?: string;
   comments?: Array<{
     end: number;
+    highlightTone?: "green" | "neutral" | "orange";
     id: string;
     start: number;
   }>;
@@ -75,6 +76,7 @@ type HighlightRect = {
 
 type CommentOverlay = {
   end: number;
+  highlightTone: "green" | "neutral" | "orange";
   hitRects: HighlightRect[];
   id: string;
   rects: HighlightRect[];
@@ -774,6 +776,7 @@ export function PolishPointEditor({
 
             return {
               ...comment,
+              highlightTone: comment.highlightTone ?? "neutral",
               hitRects,
               rects,
             };
@@ -970,21 +973,30 @@ export function PolishPointEditor({
           {commentOverlays.map((comment) =>
             comment.rects.map((rect, index) => {
               const isActive = comment.id === activeCommentId || comment.id === hoveredCommentId;
+              const expandedRect = expandHighlightRect(rect);
 
               return (
                 <div
                   key={`${comment.id}-${rect.left}-${rect.top}-${rect.width}-${index}`}
                   className={cn(
                     "absolute rounded-[4px] border-b-2 transition-colors",
-                    isActive
-                      ? "border-b-muted/80 bg-paper-3/80"
-                      : "border-b-line/90 bg-paper-3/55",
+                    comment.highlightTone === "green"
+                      ? isActive
+                        ? "border-b-green-800/85 bg-green-200/80"
+                        : "border-b-green-700/75 bg-green-200/60"
+                      : comment.highlightTone === "orange"
+                        ? isActive
+                          ? "border-b-orange-800/85 bg-orange-200/80"
+                          : "border-b-orange-700/75 bg-orange-200/60"
+                        : isActive
+                          ? "border-b-muted/80 bg-paper-3/80"
+                          : "border-b-line/90 bg-paper-3/55",
                   )}
                   style={{
-                    height: `${rect.height}px`,
-                    left: `${rect.left}px`,
-                    top: `${rect.top}px`,
-                    width: `${rect.width}px`,
+                    height: `${expandedRect.height}px`,
+                    left: `${expandedRect.left}px`,
+                    top: `${expandedRect.top}px`,
+                    width: `${expandedRect.width}px`,
                   }}
                 />
               );

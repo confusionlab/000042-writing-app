@@ -3299,6 +3299,12 @@ export function WorkspaceShell({
                           beatRanges={paragraph.ranges}
                           comments={pointComments.map((comment) => ({
                             end: comment.anchor.end,
+                            highlightTone:
+                              comment.suggestionStatus === "pending"
+                                ? "orange"
+                                : comment.suggestionStatus === "ready"
+                                  ? "green"
+                                  : "neutral",
                             id: comment.id,
                             start: comment.anchor.start,
                           }))}
