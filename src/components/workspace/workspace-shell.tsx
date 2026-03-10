@@ -897,7 +897,7 @@ function HighlightedPointLabelField({
     fontFamily: "var(--font-serif)",
     fontSize: mode === "outline" ? "var(--beat-label-size)" : "2.25rem",
     fontWeight: mode === "outline" ? 400 : 600,
-    lineHeight: mode === "outline" ? 1.6 : "var(--beat-label-line-height)",
+    lineHeight: "var(--beat-label-line-height)",
     ...style,
   };
   const content = typeof value === "string" ? value : "";
