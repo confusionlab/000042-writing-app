@@ -1874,6 +1874,20 @@ export function WorkspaceShell({
       return;
     }
 
+    if (rawRangeAnchor) {
+      const targetAtAnchorKind = promoteBlockReference(reference, rawRangeAnchor.kind);
+
+      if (targetAtAnchorKind) {
+        const nextSelection = resolveRangeSelection(selectedDocument, rawRangeAnchor, targetAtAnchorKind);
+
+        setActiveBlockSelection(
+          nextSelection ?? { ids: [getBlockId(rawRangeAnchor)], kind: rawRangeAnchor.kind },
+          rawRangeAnchor,
+        );
+        return;
+      }
+    }
+
     const rangeAnchor = promoteBlockReference(rawRangeAnchor, reference.kind);
     const nextSelection = rangeAnchor ? resolveRangeSelection(selectedDocument, rangeAnchor, reference) : null;
 
