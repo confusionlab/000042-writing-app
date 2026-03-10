@@ -500,7 +500,7 @@ export function PolishPointEditor({
     content: textToEditorHtml(text),
     editorProps: {
       attributes: {
-        class: "polish-point-editor-content min-h-28 font-serif text-ink",
+        class: "polish-point-editor-content font-serif text-ink",
         style:
           "font-size: var(--beat-label-size); line-height: var(--editorial-copy-line-height);",
       },
