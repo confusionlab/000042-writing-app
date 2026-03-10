@@ -151,8 +151,11 @@ type WorkspaceStore = WorkspaceSnapshot & {
     pointId: string,
     beatId: string,
   ) => string | null;
+  removeBeats: (documentId: string, beatIds: string[]) => boolean;
   removePoint: (documentId: string, sectionId: string, pointId: string) => boolean;
+  removePoints: (documentId: string, pointIds: string[]) => boolean;
   removeSection: (documentId: string, sectionId: string) => boolean;
+  removeSections: (documentId: string, sectionIds: string[]) => boolean;
   removeBeat: (
     documentId: string,
     sectionId: string,
@@ -194,6 +197,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
     beatId: string,
     targetIndex: number,
   ) => void;
+  moveBeats: (documentId: string, beatIds: string[], targetPointId: string, targetIndex: number) => void;
   movePoint: (
     documentId: string,
     sourceSectionId: string,
@@ -201,6 +205,8 @@ type WorkspaceStore = WorkspaceSnapshot & {
     pointId: string,
     targetIndex: number,
   ) => void;
+  movePoints: (documentId: string, pointIds: string[], targetSectionId: string, targetIndex: number) => void;
+  moveSections: (documentId: string, sectionIds: string[], targetIndex: number) => void;
   reorderPoints: (documentId: string, sectionId: string, activeIndex: number, overIndex: number) => void;
   reorderSections: (documentId: string, activeIndex: number, overIndex: number) => void;
   resetWorkspace: () => void;
@@ -349,6 +355,53 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
         return removed;
       },
+      removePoints: (documentId, pointIds) => {
+        const targetIds = new Set(pointIds);
+        let removed = false;
+
+        if (targetIds.size === 0) {
+          return removed;
+        }
+
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            document.sections.forEach((section) => {
+              const nextPoints = section.points.filter((point) => !targetIds.has(point.id));
+
+              if (nextPoints.length === section.points.length) {
+                return;
+              }
+
+              section.points = nextPoints;
+
+              if (section.points.length === 0) {
+                section.points.push(
+                  createEmptyPoint({
+                    color: chooseNearbySafePointColor(section.points, 0),
+                  }),
+                );
+              }
+
+              removed = true;
+            });
+
+            if (!removed) {
+              return;
+            }
+
+            removeCommentsAndSuggestionsForPointIds(state, documentId, targetIds);
+            touchDocument(document);
+          }),
+        );
+
+        return removed;
+      },
       removeSection: (documentId, sectionId) => {
         let removed = false;
 
@@ -363,6 +416,42 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
             const removedPointIds = new Set(section.points.map((point) => point.id));
             const nextSections = document.sections.filter((item) => item.id !== sectionId);
+
+            if (nextSections.length === document.sections.length) {
+              return;
+            }
+
+            document.sections = nextSections;
+            removeCommentsAndSuggestionsForPointIds(state, documentId, removedPointIds);
+            removed = true;
+            touchDocument(document);
+          }),
+        );
+
+        return removed;
+      },
+      removeSections: (documentId, sectionIds) => {
+        const targetIds = new Set(sectionIds);
+        let removed = false;
+
+        if (targetIds.size === 0) {
+          return removed;
+        }
+
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            const removedPointIds = new Set(
+              document.sections
+                .filter((section) => targetIds.has(section.id))
+                .flatMap((section) => section.points.map((point) => point.id)),
+            );
+            const nextSections = document.sections.filter((section) => !targetIds.has(section.id));
 
             if (nextSections.length === document.sections.length) {
               return;
@@ -398,6 +487,54 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             point.beats = nextBeats;
             removeCommentsAndSuggestionsForPointIds(state, documentId, new Set([pointId]));
             removed = true;
+            touchDocument(document);
+          }),
+        );
+
+        return removed;
+      },
+      removeBeats: (documentId, beatIds) => {
+        const targetIds = new Set(beatIds);
+        let removed = false;
+
+        if (targetIds.size === 0) {
+          return removed;
+        }
+
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            const affectedPointIds = new Set<string>();
+
+            document.sections.forEach((section) => {
+              section.points.forEach((point) => {
+                const nextBeats = point.beats.filter((beat) => !targetIds.has(beat.id));
+
+                if (nextBeats.length === point.beats.length) {
+                  return;
+                }
+
+                point.beats = nextBeats;
+
+                if (point.beats.length === 0) {
+                  point.beats.push(createEmptyBeat());
+                }
+
+                affectedPointIds.add(point.id);
+                removed = true;
+              });
+            });
+
+            if (!removed) {
+              return;
+            }
+
+            removeCommentsAndSuggestionsForPointIds(state, documentId, affectedPointIds);
             touchDocument(document);
           }),
         );
@@ -672,6 +809,67 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             touchDocument(document);
           }),
         ),
+      moveBeats: (documentId, beatIds, targetPointId, targetIndex) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            const targetIds = new Set(beatIds);
+
+            if (targetIds.size === 0) {
+              return;
+            }
+
+            const movingBeats = document.sections.flatMap((section) =>
+              section.points.flatMap((point) => point.beats.filter((beat) => targetIds.has(beat.id))),
+            );
+
+            if (movingBeats.length === 0) {
+              return;
+            }
+
+            let targetPoint: WritingDocument["sections"][number]["points"][number] | undefined;
+            const affectedPointIds = new Set<string>();
+
+            document.sections.forEach((section) => {
+              section.points.forEach((point) => {
+                if (point.id === targetPointId) {
+                  targetPoint = point;
+                }
+
+                const nextBeats = point.beats.filter((beat) => !targetIds.has(beat.id));
+
+                if (nextBeats.length !== point.beats.length) {
+                  point.beats = nextBeats;
+                  affectedPointIds.add(point.id);
+                }
+              });
+            });
+
+            if (!targetPoint) {
+              return;
+            }
+
+            const insertionIndex = Math.max(0, Math.min(targetIndex, targetPoint.beats.length));
+            targetPoint.beats.splice(insertionIndex, 0, ...movingBeats);
+            affectedPointIds.add(targetPoint.id);
+
+            document.sections.forEach((section) => {
+              section.points.forEach((point) => {
+                if (point.beats.length === 0) {
+                  point.beats.push(createEmptyBeat());
+                }
+              });
+            });
+
+            removeCommentsAndSuggestionsForPointIds(state, documentId, affectedPointIds);
+            touchDocument(document);
+          }),
+        ),
       movePoint: (documentId, sourceSectionId, targetSectionId, pointId, targetIndex) =>
         set(
           produce((state: WorkspaceStore) => {
@@ -716,6 +914,93 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
                 ? { ...suggestion, sectionId: targetSectionId }
                 : suggestion,
             );
+            touchDocument(document);
+          }),
+        ),
+      movePoints: (documentId, pointIds, targetSectionId, targetIndex) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            const targetIds = new Set(pointIds);
+
+            if (targetIds.size === 0) {
+              return;
+            }
+
+            const movingPoints = document.sections.flatMap((section) =>
+              section.points.filter((point) => targetIds.has(point.id)),
+            );
+
+            if (movingPoints.length === 0) {
+              return;
+            }
+
+            const targetSection = findSection(document, targetSectionId);
+
+            if (!targetSection) {
+              return;
+            }
+
+            document.sections.forEach((section) => {
+              section.points = section.points.filter((point) => !targetIds.has(point.id));
+            });
+
+            const insertionIndex = Math.max(0, Math.min(targetIndex, targetSection.points.length));
+            targetSection.points.splice(insertionIndex, 0, ...movingPoints);
+
+            document.sections.forEach((section) => {
+              if (section.points.length === 0) {
+                section.points.push(
+                  createEmptyPoint({
+                    color: chooseNearbySafePointColor(section.points, 0),
+                  }),
+                );
+              }
+            });
+
+            state.comments = state.comments.map((comment) =>
+              comment.documentId === documentId && targetIds.has(comment.pointId)
+                ? { ...comment, sectionId: targetSectionId, updatedAt: stampNow() }
+                : comment,
+            );
+            state.suggestions = state.suggestions.map((suggestion) =>
+              suggestion.documentId === documentId && targetIds.has(suggestion.pointId)
+                ? { ...suggestion, sectionId: targetSectionId }
+                : suggestion,
+            );
+            touchDocument(document);
+          }),
+        ),
+      moveSections: (documentId, sectionIds, targetIndex) =>
+        set(
+          produce((state: WorkspaceStore) => {
+            const document = findDocument(state, documentId);
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            const targetIds = new Set(sectionIds);
+
+            if (targetIds.size === 0) {
+              return;
+            }
+
+            const movingSections = document.sections.filter((section) => targetIds.has(section.id));
+
+            if (movingSections.length === 0) {
+              return;
+            }
+
+            const remainingSections = document.sections.filter((section) => !targetIds.has(section.id));
+            const insertionIndex = Math.max(0, Math.min(targetIndex, remainingSections.length));
+            remainingSections.splice(insertionIndex, 0, ...movingSections);
+            document.sections = remainingSections;
             touchDocument(document);
           }),
         ),

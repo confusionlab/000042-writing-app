@@ -4,6 +4,7 @@ import {
   type ComponentProps,
   type FocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useDeferredValue,
   useEffect,
@@ -33,9 +34,6 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import {
   Check,
   GripVertical,
-  Layers3,
-  ListTree,
-  PenSquare,
   Plus,
   RefreshCw,
   WandSparkles,
@@ -70,6 +68,7 @@ import {
   type PointColor,
   type WritingDocument,
   createEmptyBeat,
+  createEmptyPoint,
   stampNow,
 } from "@/lib/domain/schema";
 import { useWorkspaceStore } from "@/lib/workspace-store";
@@ -87,6 +86,18 @@ type ActiveSelection = {
   sectionId: string;
   start: number;
   text: string;
+};
+
+type BlockKind = "section" | "point" | "beat";
+
+type BlockReference =
+  | { kind: "section"; id: string; sectionId: string }
+  | { kind: "point"; id: string; sectionId: string; pointId: string }
+  | { kind: "beat"; beatId: string; id: string; pointId: string; sectionId: string };
+
+type BlockSelectionState = {
+  ids: string[];
+  kind: BlockKind;
 };
 
 type PendingEditorFocus = {
@@ -119,13 +130,14 @@ type PointSnapshot = {
 };
 
 type RefreshLabelSnapshot = RefreshLabelsInput["points"][number];
-type DragKind = "section" | "point" | "beat";
+type DragKind = BlockKind;
 
 type ActiveDragState = {
   height: number;
   html: string;
   id: string;
   kind: DragKind;
+  selectedIds: string[];
   width: number;
 };
 
@@ -151,6 +163,13 @@ const POINT_COLOR_STYLES: Record<PointColor, { label: string; highlight: string;
   red: { label: "Red", highlight: "#fecaca", swatch: "#f87171" },
   yellow: { label: "Yellow", highlight: "#fde68a", swatch: "#facc15" },
 };
+
+const MODE_TOGGLE_ANIMATION_MS = 320;
+const MODE_OPTIONS: Array<{ label: string; value: EditorMode }> = [
+  { label: "Outline", value: "outline" },
+  { label: "Draft", value: "draft" },
+  { label: "Polish", value: "polish" },
+];
 
 const EDITOR_BLOCK_SELECTOR = "[data-editor-block]";
 const SECTION_GAP_PREFIX = "section-gap:";
@@ -202,6 +221,14 @@ function findEditorBlockById(container: HTMLElement, blockId: string, role: Edit
   );
 }
 
+function findSectionRecord(document: WritingDocument, sectionId: string) {
+  return document.sections.find((section) => section.id === sectionId);
+}
+
+function findPointRecord(document: WritingDocument, sectionId: string, pointId: string) {
+  return findSectionRecord(document, sectionId)?.points.find((point) => point.id === pointId);
+}
+
 function findEditorScrollTarget(element: HTMLElement) {
   return element.closest<HTMLElement>(EDITOR_SCROLL_TARGET_SELECTOR) ?? element;
 }
@@ -237,6 +264,167 @@ function blockMenuKey(menu: BlockMenuState) {
   }
 
   return `beat:${menu.beatId}`;
+}
+
+function getBlockId(reference: BlockReference) {
+  return reference.id;
+}
+
+function isToggleSelectionEvent(event: Pick<ReactMouseEvent<HTMLElement>, "ctrlKey" | "metaKey">) {
+  return event.metaKey || event.ctrlKey;
+}
+
+function sortIdsByDocumentOrder(document: WritingDocument, kind: BlockKind, ids: string[]) {
+  const targetIds = new Set(ids);
+
+  if (kind === "section") {
+    return document.sections.filter((section) => targetIds.has(section.id)).map((section) => section.id);
+  }
+
+  if (kind === "point") {
+    return document.sections.flatMap((section) =>
+      section.points.filter((point) => targetIds.has(point.id)).map((point) => point.id),
+    );
+  }
+
+  return document.sections.flatMap((section) =>
+    section.points.flatMap((point) => point.beats.filter((beat) => targetIds.has(beat.id)).map((beat) => beat.id)),
+  );
+}
+
+function countSelectedBeforeIndex(items: string[], selectedIds: Set<string>, index: number) {
+  let count = 0;
+
+  for (let itemIndex = 0; itemIndex < Math.min(index, items.length); itemIndex += 1) {
+    if (selectedIds.has(items[itemIndex])) {
+      count += 1;
+    }
+  }
+
+  return count;
+}
+
+function resolveSectionRange(document: WritingDocument, anchorSectionId: string, targetSectionId: string) {
+  const anchorIndex = document.sections.findIndex((section) => section.id === anchorSectionId);
+  const targetIndex = document.sections.findIndex((section) => section.id === targetSectionId);
+
+  if (anchorIndex < 0 || targetIndex < 0) {
+    return null;
+  }
+
+  const [startIndex, endIndex] = anchorIndex <= targetIndex ? [anchorIndex, targetIndex] : [targetIndex, anchorIndex];
+
+  return {
+    ids: document.sections.slice(startIndex, endIndex + 1).map((section) => section.id),
+    kind: "section" as const,
+  };
+}
+
+function resolvePointRange(
+  document: WritingDocument,
+  anchor: Extract<BlockReference, { kind: "point" }>,
+  target: Extract<BlockReference, { kind: "point" }>,
+) {
+  if (anchor.sectionId !== target.sectionId) {
+    return resolveSectionRange(document, anchor.sectionId, target.sectionId);
+  }
+
+  const section = findSectionRecord(document, anchor.sectionId);
+
+  if (!section) {
+    return null;
+  }
+
+  const anchorIndex = section.points.findIndex((point) => point.id === anchor.id);
+  const targetIndex = section.points.findIndex((point) => point.id === target.id);
+
+  if (anchorIndex < 0 || targetIndex < 0) {
+    return null;
+  }
+
+  const [startIndex, endIndex] = anchorIndex <= targetIndex ? [anchorIndex, targetIndex] : [targetIndex, anchorIndex];
+
+  return {
+    ids: section.points.slice(startIndex, endIndex + 1).map((point) => point.id),
+    kind: "point" as const,
+  };
+}
+
+function resolveBeatRange(document: WritingDocument, anchor: Extract<BlockReference, { kind: "beat" }>, target: Extract<BlockReference, { kind: "beat" }>) {
+  if (anchor.pointId === target.pointId) {
+    const point = findPointRecord(document, anchor.sectionId, anchor.pointId);
+
+    if (!point) {
+      return null;
+    }
+
+    const anchorIndex = point.beats.findIndex((beat) => beat.id === anchor.id);
+    const targetIndex = point.beats.findIndex((beat) => beat.id === target.id);
+
+    if (anchorIndex < 0 || targetIndex < 0) {
+      return null;
+    }
+
+    const [startIndex, endIndex] = anchorIndex <= targetIndex ? [anchorIndex, targetIndex] : [targetIndex, anchorIndex];
+
+    return {
+      ids: point.beats.slice(startIndex, endIndex + 1).map((beat) => beat.id),
+      kind: "beat" as const,
+    };
+  }
+
+  if (anchor.sectionId === target.sectionId) {
+    return resolvePointRange(
+      document,
+      { id: anchor.pointId, kind: "point", pointId: anchor.pointId, sectionId: anchor.sectionId },
+      { id: target.pointId, kind: "point", pointId: target.pointId, sectionId: target.sectionId },
+    );
+  }
+
+  return resolveSectionRange(document, anchor.sectionId, target.sectionId);
+}
+
+function resolveRangeSelection(document: WritingDocument, anchor: BlockReference, target: BlockReference) {
+  if (anchor.kind !== target.kind) {
+    return null;
+  }
+
+  if (anchor.kind === "section") {
+    return resolveSectionRange(document, anchor.sectionId, target.sectionId);
+  }
+
+  if (anchor.kind === "point") {
+    return resolvePointRange(
+      document,
+      anchor as Extract<BlockReference, { kind: "point" }>,
+      target as Extract<BlockReference, { kind: "point" }>,
+    );
+  }
+
+  return resolveBeatRange(
+    document,
+    anchor as Extract<BlockReference, { kind: "beat" }>,
+    target as Extract<BlockReference, { kind: "beat" }>,
+  );
+}
+
+function createActiveDragState(id: string, kind: DragKind, selectedIds: string[]): ActiveDragState | null {
+  const element = document.querySelector<HTMLElement>(`[${DRAG_PREVIEW_ATTR}="${id}"]`);
+
+  if (!element) {
+    return null;
+  }
+
+  const { height, width } = element.getBoundingClientRect();
+
+  return {
+    height,
+    html: element.outerHTML,
+    id,
+    kind,
+    selectedIds,
+    width,
+  };
 }
 
 function SortableBlock({ children, className, data, id }: SortableBlockProps) {
@@ -323,26 +511,52 @@ function ModeToggle({
   mode: EditorMode;
   onChange: (mode: EditorMode) => void;
 }) {
-  const options: Array<{ icon: React.ReactNode; label: string; value: EditorMode }> = [
-    { icon: <ListTree className="size-4" />, label: "Outline", value: "outline" },
-    { icon: <PenSquare className="size-4" />, label: "Draft", value: "draft" },
-    { icon: <Layers3 className="size-4" />, label: "Polish", value: "polish" },
-  ];
+  const [enteringMode, setEnteringMode] = useState<EditorMode | null>(null);
+  const [exitingMode, setExitingMode] = useState<EditorMode | null>(null);
+  const animationTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (animationTimeoutRef.current !== null) {
+        window.clearTimeout(animationTimeoutRef.current);
+      }
+    };
+  }, []);
 
   return (
-    <div className="flex flex-wrap border border-line bg-paper">
-      {options.map((option) => (
+    <div className="editor-mode-toggle flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+      {MODE_OPTIONS.map((option) => (
         <button
           key={option.value}
           className={cn(
-            "inline-flex h-11 items-center gap-2 border-r border-line px-4 text-[12px] uppercase tracking-[0.18em] last:border-r-0",
-            mode === option.value ? "bg-paper-3 text-ink" : "bg-paper text-muted",
+            "editor-mode-trigger inline-flex items-center justify-center border-none bg-transparent px-2 py-2 text-[12px] uppercase tracking-[0.18em]",
+            `editor-mode-trigger-${option.value}`,
+            mode === option.value ? "is-selected text-ink" : "text-muted",
+            enteringMode === option.value && "is-entering",
+            exitingMode === option.value && "is-exiting",
           )}
-          onClick={() => onChange(option.value)}
+          aria-pressed={mode === option.value}
+          onClick={() => {
+            if (mode !== option.value) {
+              setEnteringMode(option.value);
+              setExitingMode(mode);
+
+              if (animationTimeoutRef.current !== null) {
+                window.clearTimeout(animationTimeoutRef.current);
+              }
+
+              animationTimeoutRef.current = window.setTimeout(() => {
+                setEnteringMode((currentMode) => (currentMode === option.value ? null : currentMode));
+                setExitingMode((currentMode) => (currentMode === mode ? null : currentMode));
+                animationTimeoutRef.current = null;
+              }, MODE_TOGGLE_ANIMATION_MS);
+
+              onChange(option.value);
+            }
+          }}
           type="button"
         >
-          {option.icon}
-          {option.label}
+          <span className="editor-mode-trigger-label relative z-10">{option.label}</span>
         </button>
       ))}
     </div>
@@ -354,13 +568,15 @@ function DragHandle({
   className,
   attributes,
   listeners,
+  selected,
   onClick,
 }: {
   active?: boolean;
   className?: string;
   attributes: Record<string, unknown>;
   listeners: Record<string, unknown> | undefined;
-  onClick?: () => void;
+  selected?: boolean;
+  onClick?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <button
@@ -368,7 +584,7 @@ function DragHandle({
       aria-haspopup="menu"
       className={cn(
         "inline-flex h-6 items-center justify-center bg-paper px-0 text-muted hover:text-ink",
-        active && "text-ink",
+        (active || selected) && "text-ink",
         className,
       )}
       onClick={onClick}
@@ -420,6 +636,7 @@ function BlockControls({
   menuOpen,
   onAdd,
   onMenuToggle,
+  selected,
   dragHandleProps,
 }: {
   addLabel: string;
@@ -429,7 +646,8 @@ function BlockControls({
   menuOpen?: boolean;
   scopeClass: string;
   onAdd: () => void;
-  onMenuToggle?: () => void;
+  onMenuToggle?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
+  selected?: boolean;
   dragHandleProps: {
     attributes: Record<string, unknown>;
     listeners: Record<string, unknown> | undefined;
@@ -440,6 +658,7 @@ function BlockControls({
       ref={containerRef}
       className={cn(
         "block-controls absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 pointer-events-none transition",
+        selected && "opacity-100 pointer-events-auto",
         scopeClass,
         className,
       )}
@@ -458,6 +677,7 @@ function BlockControls({
         attributes={dragHandleProps.attributes}
         className="bg-paper"
         listeners={dragHandleProps.listeners}
+        selected={selected}
         onClick={onMenuToggle}
       />
       {menuOpen && menu ? (
@@ -602,14 +822,14 @@ function HighlightedPointLabelField({
           target: {
             value: event.currentTarget.textContent?.replace(/\n/g, " ") ?? "",
           },
-        })
+        } as never)
       }
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
         }
 
-        onKeyDown?.(event);
+        onKeyDown?.(event as unknown as ReactKeyboardEvent<HTMLTextAreaElement>);
       }}
       role="textbox"
       spellCheck={spellCheck}
@@ -804,24 +1024,6 @@ function findBeatLocation(document: WritingDocument, beatId: string) {
   return null;
 }
 
-function createActiveDragState(id: string, kind: DragKind): ActiveDragState | null {
-  const element = document.querySelector<HTMLElement>(`[${DRAG_PREVIEW_ATTR}="${id}"]`);
-
-  if (!element) {
-    return null;
-  }
-
-  const { height, width } = element.getBoundingClientRect();
-
-  return {
-    height,
-    html: element.outerHTML,
-    id,
-    kind,
-    width,
-  };
-}
-
 function isPointWithinRect(
   point: { x: number; y: number },
   rect: { top: number; bottom: number; left: number; right: number },
@@ -874,6 +1076,8 @@ const collisionDetection: CollisionDetection = (args) => {
     return [];
   }
 
+  const pointerCoordinates = args.pointerCoordinates;
+
   const gapCollisions = droppableContainers
     .map((container) => {
       const rect = args.droppableRects.get(container.id);
@@ -887,12 +1091,12 @@ const collisionDetection: CollisionDetection = (args) => {
         container.data.current?.bodyId as string | undefined,
       );
 
-      if (!clippingRect || !isPointWithinRect(args.pointerCoordinates, clippingRect)) {
+      if (!clippingRect || !isPointWithinRect(pointerCoordinates, clippingRect)) {
         return null;
       }
 
       const centerY = (rect.top + rect.bottom) / 2;
-      const dy = args.pointerCoordinates.y - centerY;
+      const dy = pointerCoordinates.y - centerY;
 
       return {
         data: {
@@ -913,18 +1117,20 @@ function outlineToDocument(result: OutlineResult, existing: WritingDocument): Wr
     ...existing,
     sections: result.sections.map((section) => ({
       id: createId("section"),
-      points: section.points.map((point) => ({
-        beats: point.beats.map((beat) =>
-          createEmptyBeat({
-            content: beat.content,
-            label: beat.label,
-            leadingBreak: beat.leadingBreak,
-          }),
-        ),
-        id: createId("point"),
-        label: point.label,
-        labelStatus: "fresh",
-      })),
+      points: section.points.map((point) =>
+        createEmptyPoint({
+          beats: point.beats.map((beat) =>
+            createEmptyBeat({
+              content: beat.content,
+              label: beat.label,
+              leadingBreak: beat.leadingBreak,
+            }),
+          ),
+          id: createId("point"),
+          label: point.label,
+          labelStatus: "fresh",
+        }),
+      ),
       title: section.title,
     })),
     thesis: result.thesis,
@@ -1093,6 +1299,8 @@ export function WorkspaceShell({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const [mode, setMode] = useState<EditorMode>("draft");
   const [selection, setSelection] = useState<ActiveSelection | null>(null);
+  const [blockSelection, setBlockSelection] = useState<BlockSelectionState | null>(null);
+  const [blockSelectionAnchor, setBlockSelectionAnchor] = useState<BlockReference | null>(null);
   const [selectionInstruction, setSelectionInstruction] = useState("");
   const [activeCommentOverlay, setActiveCommentOverlay] = useState<ActiveCommentOverlay | null>(null);
   const [structurePreview, setStructurePreview] = useState<StructureResult | null>(null);
@@ -1127,13 +1335,19 @@ export function WorkspaceShell({
   const addBeat = useWorkspaceStore((state) => state.addBeat);
   const insertBeatAfter = useWorkspaceStore((state) => state.insertBeatAfter);
   const removePoint = useWorkspaceStore((state) => state.removePoint);
+  const removePoints = useWorkspaceStore((state) => state.removePoints);
   const removeSection = useWorkspaceStore((state) => state.removeSection);
+  const removeSections = useWorkspaceStore((state) => state.removeSections);
   const removeBeat = useWorkspaceStore((state) => state.removeBeat);
+  const removeBeats = useWorkspaceStore((state) => state.removeBeats);
   const reorderSections = useWorkspaceStore((state) => state.reorderSections);
   const reorderPoints = useWorkspaceStore((state) => state.reorderPoints);
   const reorderBeats = useWorkspaceStore((state) => state.reorderBeats);
   const movePoint = useWorkspaceStore((state) => state.movePoint);
+  const movePoints = useWorkspaceStore((state) => state.movePoints);
   const moveBeat = useWorkspaceStore((state) => state.moveBeat);
+  const moveBeats = useWorkspaceStore((state) => state.moveBeats);
+  const moveSections = useWorkspaceStore((state) => state.moveSections);
   const replaceDocument = useWorkspaceStore((state) => state.replaceDocument);
   const saveComment = useWorkspaceStore((state) => state.saveComment);
   const saveSuggestions = useWorkspaceStore((state) => state.saveSuggestions);
@@ -1149,6 +1363,7 @@ export function WorkspaceShell({
     activeDocuments[0] ??
     null;
   const selectedFolderId = selectedDocument?.folderId ?? null;
+  const selectedBlockIds = useMemo(() => new Set(blockSelection?.ids ?? []), [blockSelection]);
 
   const documentComments = useMemo(
     () =>
@@ -1264,6 +1479,14 @@ export function WorkspaceShell({
   }, [mode, selection]);
 
   useEffect(() => {
+    if (mode === "polish" && blockSelection) {
+      setBlockSelection(null);
+      setBlockSelectionAnchor(null);
+      setOpenBlockMenu(null);
+    }
+  }, [blockSelection, mode]);
+
+  useEffect(() => {
     if (
       activeCommentOverlay &&
       !deferredComments.some((comment) => comment.id === activeCommentOverlay.commentId)
@@ -1275,6 +1498,12 @@ export function WorkspaceShell({
   useEffect(() => {
     setTitleDraft(null);
   }, [selectedDocument?.id, selectedDocument?.title]);
+
+  useEffect(() => {
+    setBlockSelection(null);
+    setBlockSelectionAnchor(null);
+    setOpenBlockMenu(null);
+  }, [selectedDocument?.id]);
 
   useEffect(() => {
     if (!selection) {
@@ -1296,6 +1525,38 @@ export function WorkspaceShell({
       window.removeEventListener("pointerdown", handlePointerDown);
     };
   }, [selection]);
+
+  useEffect(() => {
+    if (!blockSelection) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (editorCanvasRef.current?.contains(event.target as Node)) {
+        return;
+      }
+
+      setBlockSelection(null);
+      setBlockSelectionAnchor(null);
+      setOpenBlockMenu(null);
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setBlockSelection(null);
+        setBlockSelectionAnchor(null);
+        setOpenBlockMenu(null);
+      }
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [blockSelection]);
 
   useEffect(() => {
     if (!pendingEditorFocus || !editorCanvasRef.current) {
@@ -1400,6 +1661,170 @@ export function WorkspaceShell({
       format === "json" ? "application/json;charset=utf-8" : "text/plain;charset=utf-8",
     );
     captureClientEvent("document_exported", { format });
+  };
+
+  const clearBlockSelection = () => {
+    setBlockSelection(null);
+    setBlockSelectionAnchor(null);
+    setOpenBlockMenu(null);
+  };
+
+  const blurActiveEditableElement = () => {
+    const activeElement = document.activeElement;
+
+    if (
+      activeElement instanceof HTMLInputElement ||
+      activeElement instanceof HTMLTextAreaElement ||
+      activeElement instanceof HTMLElement
+    ) {
+      activeElement.blur();
+    }
+  };
+
+  const setActiveBlockSelection = (nextSelection: BlockSelectionState | null, anchor: BlockReference | null) => {
+    if (!nextSelection || nextSelection.ids.length === 0) {
+      clearBlockSelection();
+      return;
+    }
+
+    blurActiveEditableElement();
+    setSelection(null);
+    setSelectionInstruction("");
+    setActiveCommentOverlay(null);
+    setBlockSelection({
+      ids: sortIdsByDocumentOrder(selectedDocument, nextSelection.kind, nextSelection.ids),
+      kind: nextSelection.kind,
+    });
+    setBlockSelectionAnchor(anchor);
+  };
+
+  const getMenuSelectionIds = (kind: BlockKind, targetId: string) => {
+    if (blockSelection?.kind === kind && selectedBlockIds.has(targetId)) {
+      return blockSelection.ids;
+    }
+
+    return [targetId];
+  };
+
+  const updateBlockSelection = (
+    reference: BlockReference,
+    action: "replace" | "toggle" | "range",
+    options?: { preserveExistingSelection?: boolean },
+  ) => {
+    const targetId = getBlockId(reference);
+
+    if (action === "replace") {
+      if (
+        options?.preserveExistingSelection &&
+        blockSelection?.kind === reference.kind &&
+        selectedBlockIds.has(targetId)
+      ) {
+        blurActiveEditableElement();
+        setSelection(null);
+        setSelectionInstruction("");
+        setActiveCommentOverlay(null);
+        setBlockSelectionAnchor(reference);
+        return;
+      }
+
+      setActiveBlockSelection({ ids: [targetId], kind: reference.kind }, reference);
+      return;
+    }
+
+    if (action === "toggle") {
+      if (blockSelection?.kind !== reference.kind) {
+        setActiveBlockSelection({ ids: [targetId], kind: reference.kind }, reference);
+        return;
+      }
+
+      const nextIds = selectedBlockIds.has(targetId)
+        ? blockSelection.ids.filter((id) => id !== targetId)
+        : [...blockSelection.ids, targetId];
+
+      if (nextIds.length === 0) {
+        clearBlockSelection();
+        return;
+      }
+
+      setActiveBlockSelection({ ids: nextIds, kind: reference.kind }, reference);
+      return;
+    }
+
+    const nextSelection =
+      blockSelectionAnchor && blockSelectionAnchor.kind === reference.kind
+        ? resolveRangeSelection(selectedDocument, blockSelectionAnchor, reference)
+        : null;
+
+    setActiveBlockSelection(nextSelection ?? { ids: [targetId], kind: reference.kind }, blockSelectionAnchor ?? reference);
+  };
+
+  const handleBlockHandleClick = (event: ReactMouseEvent<HTMLButtonElement>, reference: BlockReference) => {
+    if (event.shiftKey) {
+      event.preventDefault();
+      setOpenBlockMenu(null);
+      updateBlockSelection(reference, "range");
+      return;
+    }
+
+    if (isToggleSelectionEvent(event)) {
+      event.preventDefault();
+      setOpenBlockMenu(null);
+      updateBlockSelection(reference, "toggle");
+      return;
+    }
+
+    updateBlockSelection(reference, "replace", { preserveExistingSelection: true });
+  };
+
+  const handleBlockTextMouseDownCapture = (event: ReactMouseEvent<HTMLElement>, reference: BlockReference) => {
+    if ((event.target as HTMLElement).closest(".block-controls")) {
+      return;
+    }
+
+    if (event.shiftKey) {
+      event.preventDefault();
+      setOpenBlockMenu(null);
+      updateBlockSelection(reference, "range");
+      return;
+    }
+
+    if (isToggleSelectionEvent(event)) {
+      event.preventDefault();
+      setOpenBlockMenu(null);
+      updateBlockSelection(reference, "toggle");
+      return;
+    }
+
+    if (blockSelection) {
+      clearBlockSelection();
+    }
+  };
+
+  const handleDeleteSections = (sectionIds: string[]) => {
+    if (sectionIds.length === 1) {
+      removeSection(selectedDocument.id, sectionIds[0]);
+    } else {
+      removeSections(selectedDocument.id, sectionIds);
+    }
+    clearBlockSelection();
+  };
+
+  const handleDeletePoints = (pointIds: string[], fallback: { pointId: string; sectionId: string }) => {
+    if (pointIds.length === 1) {
+      removePoint(selectedDocument.id, fallback.sectionId, fallback.pointId);
+    } else {
+      removePoints(selectedDocument.id, pointIds);
+    }
+    clearBlockSelection();
+  };
+
+  const handleDeleteBeats = (beatIds: string[], fallback: { beatId: string; pointId: string; sectionId: string }) => {
+    if (beatIds.length === 1) {
+      removeBeat(selectedDocument.id, fallback.sectionId, fallback.pointId, fallback.beatId);
+    } else {
+      removeBeats(selectedDocument.id, beatIds);
+    }
+    clearBlockSelection();
   };
 
   const handleSelectionChange = (nextSelection: ActiveSelection | null) => {
@@ -1716,12 +2141,41 @@ export function WorkspaceShell({
 
   const handleDragStart = (event: DragStartEvent) => {
     const kind = event.active.data.current?.kind as DragKind | undefined;
+    const activeId = String(event.active.id);
 
     if (!kind) {
       return;
     }
 
-    setActiveDrag(createActiveDragState(String(event.active.id), kind));
+    const reference =
+      kind === "section"
+        ? { id: activeId, kind: "section" as const, sectionId: activeId }
+        : kind === "point"
+          ? {
+              id: activeId,
+              kind: "point" as const,
+              pointId: activeId,
+              sectionId: String(event.active.data.current?.sectionId ?? ""),
+            }
+          : {
+              beatId: activeId,
+              id: activeId,
+              kind: "beat" as const,
+              pointId: String(event.active.data.current?.pointId ?? ""),
+              sectionId: String(event.active.data.current?.sectionId ?? ""),
+            };
+    const nextSelectedIds =
+      blockSelection?.kind === kind && selectedBlockIds.has(activeId)
+        ? blockSelection.ids
+        : [activeId];
+
+    if (!(blockSelection?.kind === kind && selectedBlockIds.has(activeId))) {
+      setActiveBlockSelection({ ids: [activeId], kind }, reference);
+    }
+
+    setActiveDrag(
+      createActiveDragState(activeId, kind, sortIdsByDocumentOrder(selectedDocument, kind, nextSelectedIds)),
+    );
   };
 
   const handleDragOver = (event: DragOverEvent) => {
@@ -1733,7 +2187,6 @@ export function WorkspaceShell({
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
-    const activeId = String(event.active.id);
     const overId = event.over ? String(event.over.id) : null;
     const drag = activeDrag;
 
@@ -1744,44 +2197,51 @@ export function WorkspaceShell({
     }
 
     if (drag.kind === "section") {
-      const activeIndex = selectedDocument.sections.findIndex((section) => section.id === activeId);
+      const selectedIds = sortIdsByDocumentOrder(selectedDocument, "section", drag.selectedIds);
+      const selectedIdSet = new Set(selectedIds);
+      const sectionIds = selectedDocument.sections.map((section) => section.id);
 
-      if (activeIndex < 0) {
+      const targetIndex =
+        overId === SECTION_END_DROP_ID
+          ? selectedDocument.sections.length - selectedIds.length
+          : (() => {
+              const targetSectionId = parseSectionGapId(overId);
+
+              if (!targetSectionId) {
+                return null;
+              }
+
+              const rawTargetIndex = sectionIds.findIndex((sectionId) => sectionId === targetSectionId);
+
+              if (rawTargetIndex < 0) {
+                return null;
+              }
+
+              return rawTargetIndex - countSelectedBeforeIndex(sectionIds, selectedIdSet, rawTargetIndex);
+            })();
+
+      if (targetIndex == null) {
         return;
       }
 
-      const targetSectionId = parseSectionGapId(overId);
+      if (selectedIds.length === 1) {
+        const activeIndex = sectionIds.findIndex((sectionId) => sectionId === selectedIds[0]);
+        const overIndex = Math.min(targetIndex, selectedDocument.sections.length - 1);
 
-      if (overId === SECTION_END_DROP_ID) {
-        const endIndex = selectedDocument.sections.length - 1;
-
-        if (activeIndex !== endIndex) {
-          reorderSections(selectedDocument.id, activeIndex, endIndex);
+        if (activeIndex >= 0 && activeIndex !== overIndex) {
+          reorderSections(selectedDocument.id, activeIndex, overIndex);
         }
 
         return;
       }
 
-      if (!targetSectionId || activeId === targetSectionId) {
-        return;
-      }
-
-      const rawTargetIndex = selectedDocument.sections.findIndex((section) => section.id === targetSectionId);
-      const overIndex = rawTargetIndex > activeIndex ? rawTargetIndex - 1 : rawTargetIndex;
-
-      if (activeIndex >= 0 && overIndex >= 0 && activeIndex !== overIndex) {
-        reorderSections(selectedDocument.id, activeIndex, overIndex);
-      }
-
+      moveSections(selectedDocument.id, selectedIds, targetIndex);
       return;
     }
 
     if (drag.kind === "point") {
-      const activeLocation = findPointLocation(selectedDocument, activeId);
-
-      if (!activeLocation) {
-        return;
-      }
+      const selectedIds = sortIdsByDocumentOrder(selectedDocument, "point", drag.selectedIds);
+      const selectedIdSet = new Set(selectedIds);
 
       const overPointId = parsePointGapId(overId);
       const overLocation = overPointId ? findPointLocation(selectedDocument, overPointId) : null;
@@ -1797,38 +2257,49 @@ export function WorkspaceShell({
         return;
       }
 
-      const targetIndex = overLocation
-        ? overLocation.pointIndex > activeLocation.pointIndex && activeLocation.section.id === targetSectionId
-          ? overLocation.pointIndex - 1
-          : overLocation.pointIndex
-        : targetSection.points.length;
+      const targetIndex =
+        (overLocation ? overLocation.pointIndex : targetSection.points.length) -
+        countSelectedBeforeIndex(
+          targetSection.points.map((point) => point.id),
+          selectedIdSet,
+          overLocation ? overLocation.pointIndex : targetSection.points.length,
+        );
 
-      if (activeLocation.section.id === targetSectionId) {
-        const reorderIndex = Math.min(targetIndex, targetSection.points.length - 1);
+      if (selectedIds.length === 1) {
+        const activeLocation = findPointLocation(selectedDocument, selectedIds[0]);
 
-        if (activeLocation.pointIndex !== reorderIndex) {
-          reorderPoints(selectedDocument.id, activeLocation.section.id, activeLocation.pointIndex, reorderIndex);
+        if (!activeLocation) {
+          return;
         }
+
+        if (activeLocation.section.id === targetSectionId) {
+          const reorderIndex = Math.min(targetIndex, targetSection.points.length - 1);
+
+          if (activeLocation.pointIndex !== reorderIndex) {
+            reorderPoints(selectedDocument.id, activeLocation.section.id, activeLocation.pointIndex, reorderIndex);
+          }
+
+          return;
+        }
+
+        movePoint(
+          selectedDocument.id,
+          activeLocation.section.id,
+          targetSectionId,
+          activeLocation.point.id,
+          targetIndex,
+        );
 
         return;
       }
 
-      movePoint(
-        selectedDocument.id,
-        activeLocation.section.id,
-        targetSectionId,
-        activeLocation.point.id,
-        targetIndex,
-      );
+      movePoints(selectedDocument.id, selectedIds, targetSectionId, targetIndex);
 
       return;
     }
 
-    const activeLocation = findBeatLocation(selectedDocument, activeId);
-
-    if (!activeLocation) {
-      return;
-    }
+    const selectedIds = sortIdsByDocumentOrder(selectedDocument, "beat", drag.selectedIds);
+    const selectedIdSet = new Set(selectedIds);
 
     const overBeatId = parseBeatGapId(overId);
     const overLocation = overBeatId ? findBeatLocation(selectedDocument, overBeatId) : null;
@@ -1848,37 +2319,51 @@ export function WorkspaceShell({
       return;
     }
 
-    const targetIndex = overLocation
-      ? overLocation.beatIndex > activeLocation.beatIndex && activeLocation.point.id === targetPointLocation.point.id
-        ? overLocation.beatIndex - 1
-        : overLocation.beatIndex
-      : targetPointLocation.point.beats.length;
+    const targetIndex =
+      (overLocation ? overLocation.beatIndex : targetPointLocation.point.beats.length) -
+      countSelectedBeforeIndex(
+        targetPointLocation.point.beats.map((beat) => beat.id),
+        selectedIdSet,
+        overLocation ? overLocation.beatIndex : targetPointLocation.point.beats.length,
+      );
 
-    if (activeLocation.point.id === targetPointLocation.point.id) {
-      const reorderIndex = Math.min(targetIndex, targetPointLocation.point.beats.length - 1);
+    if (selectedIds.length === 1) {
+      const activeLocation = findBeatLocation(selectedDocument, selectedIds[0]);
 
-      if (activeLocation.beatIndex !== reorderIndex) {
-        reorderBeats(
-          selectedDocument.id,
-          activeLocation.section.id,
-          activeLocation.point.id,
-          activeLocation.beatIndex,
-          reorderIndex,
-        );
+      if (!activeLocation) {
+        return;
       }
+
+      if (activeLocation.point.id === targetPointLocation.point.id) {
+        const reorderIndex = Math.min(targetIndex, targetPointLocation.point.beats.length - 1);
+
+        if (activeLocation.beatIndex !== reorderIndex) {
+          reorderBeats(
+            selectedDocument.id,
+            activeLocation.section.id,
+            activeLocation.point.id,
+            activeLocation.beatIndex,
+            reorderIndex,
+          );
+        }
+
+        return;
+      }
+
+      moveBeat(
+        selectedDocument.id,
+        activeLocation.section.id,
+        activeLocation.point.id,
+        targetPointLocation.section.id,
+        targetPointLocation.point.id,
+        activeLocation.beat.id,
+        targetIndex,
+      );
 
       return;
     }
 
-    moveBeat(
-      selectedDocument.id,
-      activeLocation.section.id,
-      activeLocation.point.id,
-      targetPointLocation.section.id,
-      targetPointLocation.point.id,
-      activeLocation.beat.id,
-      targetIndex,
-    );
+    moveBeats(selectedDocument.id, selectedIds, targetPointLocation.point.id, targetIndex);
   };
 
   const moveStructuredEditorFocus = (currentTarget: HTMLElement, direction: -1 | 1) => {
@@ -1911,21 +2396,6 @@ export function WorkspaceShell({
     setOpenBlockMenu((current) =>
       current && blockMenuKey(current) === blockMenuKey(menu) ? null : menu,
     );
-  };
-
-  const handleDeleteSection = (sectionId: string) => {
-    removeSection(selectedDocument.id, sectionId);
-    setOpenBlockMenu(null);
-  };
-
-  const handleDeletePoint = (sectionId: string, pointId: string) => {
-    removePoint(selectedDocument.id, sectionId, pointId);
-    setOpenBlockMenu(null);
-  };
-
-  const handleDeleteBeat = (sectionId: string, pointId: string, beatId: string) => {
-    removeBeat(selectedDocument.id, sectionId, pointId, beatId);
-    setOpenBlockMenu(null);
   };
 
   const handleAddSection = () => {
@@ -2295,7 +2765,12 @@ export function WorkspaceShell({
           strategy={verticalListSortingStrategy}
         >
           <div {...{ [DOCUMENT_SECTIONS_BODY_ATTR]: "document" }}>
-          {selectedDocument.sections.map((section) => (
+          {selectedDocument.sections.map((section) => {
+            const sectionReference: BlockReference = { id: section.id, kind: "section", sectionId: section.id };
+            const sectionSelected = blockSelection?.kind === "section" && selectedBlockIds.has(section.id);
+            const sectionMenuIds = getMenuSelectionIds("section", section.id);
+
+            return (
             <div key={section.id}>
               <DroppableZone
                 data={{ bodyAttr: DOCUMENT_SECTIONS_BODY_ATTR, bodyId: "document" }}
@@ -2304,7 +2779,10 @@ export function WorkspaceShell({
                 <DropIndicator active={activeDrag?.kind === "section" && activeDropId === sectionGapId(section.id)} />
               </DroppableZone>
               <SortableBlock
-                className="section-block bg-paper"
+                className={cn(
+                  "section-block bg-paper transition-colors",
+                  sectionSelected && "ring-1 ring-[#6f8fb8] bg-[#eef4fb]",
+                )}
                 data={{ kind: "section" }}
                 id={section.id}
               >
@@ -2314,7 +2792,10 @@ export function WorkspaceShell({
                         <div className="border-t border-line" />
                       </div>
                       <div className="section-label-row relative">
-                        <div className="section-label-anchor relative">
+                        <div
+                          className="section-label-anchor relative"
+                          onMouseDownCapture={(event) => handleBlockTextMouseDownCapture(event, sectionReference)}
+                        >
                           <BlockControls
                             addLabel="Add section"
                             containerRef={
@@ -2324,15 +2805,21 @@ export function WorkspaceShell({
                             }
                             dragHandleProps={{ attributes, listeners }}
                             menu={
-                              <MenuAction destructive onClick={() => handleDeleteSection(section.id)}>
-                                Delete section
+                              <MenuAction destructive onClick={() => handleDeleteSections(sectionMenuIds)}>
+                                {sectionMenuIds.length > 1 ? "Delete sections" : "Delete section"}
                               </MenuAction>
                             }
                             menuOpen={
                               openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
                             }
                             onAdd={handleAddSection}
-                            onMenuToggle={() => toggleBlockMenu({ kind: "section", sectionId: section.id })}
+                            onMenuToggle={(event) => {
+                              handleBlockHandleClick(event, sectionReference);
+                              if (!event.shiftKey && !isToggleSelectionEvent(event)) {
+                                toggleBlockMenu({ kind: "section", sectionId: section.id });
+                              }
+                            }}
+                            selected={sectionSelected}
                             scopeClass="section-controls"
                           />
                           <SectionLabelField
@@ -2372,7 +2859,17 @@ export function WorkspaceShell({
                             </DroppableZone>
                           ) : (
                             <>
-                              {section.points.map((point, pointIndex) => (
+                              {section.points.map((point, pointIndex) => {
+                                const pointReference: BlockReference = {
+                                  id: point.id,
+                                  kind: "point",
+                                  pointId: point.id,
+                                  sectionId: section.id,
+                                };
+                                const pointSelected = blockSelection?.kind === "point" && selectedBlockIds.has(point.id);
+                                const pointMenuIds = getMenuSelectionIds("point", point.id);
+
+                                return (
                         <div key={point.id}>
                           <DroppableZone
                             data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
@@ -2384,7 +2881,8 @@ export function WorkspaceShell({
                           </DroppableZone>
                         <SortableBlock
                           className={cn(
-                            "point-block bg-paper",
+                            "point-block bg-paper transition-colors",
+                            pointSelected && "ring-1 ring-[#6f8fb8] bg-[#eef4fb]",
                             mode === "outline" ? "pl-6 py-0" : mode === "draft" ? "py-0" : "px-4 py-0",
                           )}
                           data={{ kind: "point", sectionId: section.id }}
@@ -2393,7 +2891,10 @@ export function WorkspaceShell({
                           {({ attributes: pointAttributes, listeners: pointListeners }) => (
                             <div {...{ [DRAG_PREVIEW_ATTR]: point.id }}>
                               <div className={cn("point-label-row relative", mode === "outline" ? "pt-0" : "pt-4")}>
-                                <div className="point-label-anchor relative">
+                                <div
+                                  className="point-label-anchor relative"
+                                  onMouseDownCapture={(event) => handleBlockTextMouseDownCapture(event, pointReference)}
+                                >
                                   <BlockControls
                                     addLabel="Add point"
                                     containerRef={
@@ -2427,7 +2928,15 @@ export function WorkspaceShell({
                                                     : "border-line hover:border-muted",
                                                 )}
                                                 onClick={() => {
-                                                  updatePointColor(selectedDocument.id, section.id, point.id, color);
+                                                  pointMenuIds.forEach((pointId) => {
+                                                    const location = findPointLocation(selectedDocument, pointId);
+
+                                                    if (!location) {
+                                                      return;
+                                                    }
+
+                                                    updatePointColor(selectedDocument.id, location.section.id, pointId, color);
+                                                  });
                                                   setOpenBlockMenu(null);
                                                 }}
                                                 type="button"
@@ -2443,8 +2952,13 @@ export function WorkspaceShell({
                                         </div>
                                       </div>
                                       <div className="border-t border-line" />
-                                      <MenuAction destructive onClick={() => handleDeletePoint(section.id, point.id)}>
-                                        Delete point
+                                      <MenuAction
+                                        destructive
+                                        onClick={() =>
+                                          handleDeletePoints(pointMenuIds, { pointId: point.id, sectionId: section.id })
+                                        }
+                                      >
+                                        {pointMenuIds.length > 1 ? "Delete points" : "Delete point"}
                                       </MenuAction>
                                     </>
                                   }
@@ -2452,9 +2966,13 @@ export function WorkspaceShell({
                                       openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
                                     }
                                     onAdd={() => handleAddPoint(section.id)}
-                                    onMenuToggle={() =>
-                                      toggleBlockMenu({ kind: "point", pointId: point.id, sectionId: section.id })
-                                    }
+                                    onMenuToggle={(event) => {
+                                      handleBlockHandleClick(event, pointReference);
+                                      if (!event.shiftKey && !isToggleSelectionEvent(event)) {
+                                        toggleBlockMenu({ kind: "point", pointId: point.id, sectionId: section.id });
+                                      }
+                                    }}
+                                    selected={pointSelected}
                                     scopeClass="point-controls"
                                   />
                                   <div
@@ -2516,8 +3034,42 @@ export function WorkspaceShell({
                                   ) : (
                                     <>
                                       {point.beats.map((beat, beatIndex) => {
-                                        const nextBeat = point.beats[beatIndex + 1];
-                                        const breakAfterEnabled = nextBeat?.leadingBreak ?? false;
+                                        const beatReference: BlockReference = {
+                                          beatId: beat.id,
+                                          id: beat.id,
+                                          kind: "beat",
+                                          pointId: point.id,
+                                          sectionId: section.id,
+                                        };
+                                        const beatSelected = blockSelection?.kind === "beat" && selectedBlockIds.has(beat.id);
+                                        const beatMenuIds = getMenuSelectionIds("beat", beat.id);
+                                        const beatBreakTargets = beatMenuIds
+                                          .map((beatId) => findBeatLocation(selectedDocument, beatId))
+                                          .flatMap((location) => {
+                                            if (!location) {
+                                              return [];
+                                            }
+
+                                            const nextLocationBeat = location.point.beats[location.beatIndex + 1];
+
+                                            if (!nextLocationBeat) {
+                                              return [];
+                                            }
+
+                                            return [
+                                              {
+                                                nextBeatId: nextLocationBeat.id,
+                                                pointId: location.point.id,
+                                                sectionId: location.section.id,
+                                              },
+                                            ];
+                                          });
+                                        const nextBreakAfterEnabled =
+                                          beatBreakTargets.length > 0 &&
+                                          !beatBreakTargets.every((target) => {
+                                            const location = findBeatLocation(selectedDocument, target.nextBeatId);
+                                            return location?.beat.leadingBreak ?? false;
+                                          });
 
                                         return (
                                     <div key={beat.id}>
@@ -2531,7 +3083,8 @@ export function WorkspaceShell({
                                       </DroppableZone>
                                     <SortableBlock
                                       className={cn(
-                                        "beat-block bg-paper",
+                                        "beat-block bg-paper transition-colors",
+                                        beatSelected && "ring-1 ring-[#6f8fb8] bg-[#eef4fb]",
                                         mode === "outline" ? "pl-12 py-0" : mode === "draft" ? "py-0" : "px-3 py-0",
                                       )}
                                       data={{ kind: "beat", pointId: point.id, sectionId: section.id }}
@@ -2557,6 +3110,7 @@ export function WorkspaceShell({
                                                   ? "flex items-start gap-3 leading-[var(--beat-label-line-height)]"
                                                   : undefined,
                                               )}
+                                              onMouseDownCapture={(event) => handleBlockTextMouseDownCapture(event, beatReference)}
                                             >
                                               <BlockControls
                                                 addLabel="Add beat"
@@ -2572,30 +3126,38 @@ export function WorkspaceShell({
                                                 menu={
                                                   <>
                                                     <MenuAction
-                                                      disabled={!nextBeat}
+                                                      disabled={beatBreakTargets.length === 0}
                                                       onClick={() => {
-                                                        if (!nextBeat) {
+                                                        if (beatBreakTargets.length === 0) {
                                                           return;
                                                         }
 
-                                                        updateBeat(
-                                                          selectedDocument.id,
-                                                          section.id,
-                                                          point.id,
-                                                          nextBeat.id,
-                                                          { leadingBreak: !breakAfterEnabled },
-                                                        );
+                                                        beatBreakTargets.forEach((target) => {
+                                                          updateBeat(
+                                                            selectedDocument.id,
+                                                            target.sectionId,
+                                                            target.pointId,
+                                                            target.nextBeatId,
+                                                            { leadingBreak: nextBreakAfterEnabled },
+                                                          );
+                                                        });
                                                         setOpenBlockMenu(null);
                                                       }}
                                                     >
-                                                      {breakAfterEnabled ? "Break after beat: on" : "Break after beat: off"}
+                                                      {nextBreakAfterEnabled ? "Break after beat: on" : "Break after beat: off"}
                                                     </MenuAction>
                                                     <div className="border-t border-line" />
                                                     <MenuAction
                                                       destructive
-                                                      onClick={() => handleDeleteBeat(section.id, point.id, beat.id)}
+                                                      onClick={() =>
+                                                        handleDeleteBeats(beatMenuIds, {
+                                                          beatId: beat.id,
+                                                          pointId: point.id,
+                                                          sectionId: section.id,
+                                                        })
+                                                      }
                                                     >
-                                                      Delete beat
+                                                      {beatMenuIds.length > 1 ? "Delete beats" : "Delete beat"}
                                                     </MenuAction>
                                                   </>
                                                 }
@@ -2603,14 +3165,18 @@ export function WorkspaceShell({
                                                   openBlockMenu?.kind === "beat" && openBlockMenu.beatId === beat.id
                                                 }
                                                 onAdd={() => handleAddBeat(section.id, point.id)}
-                                                onMenuToggle={() =>
-                                                  toggleBlockMenu({
-                                                    beatId: beat.id,
-                                                    kind: "beat",
-                                                    pointId: point.id,
-                                                    sectionId: section.id,
-                                                  })
-                                                }
+                                                onMenuToggle={(event) => {
+                                                  handleBlockHandleClick(event, beatReference);
+                                                  if (!event.shiftKey && !isToggleSelectionEvent(event)) {
+                                                    toggleBlockMenu({
+                                                      beatId: beat.id,
+                                                      kind: "beat",
+                                                      pointId: point.id,
+                                                      sectionId: section.id,
+                                                    });
+                                                  }
+                                                }}
+                                                selected={beatSelected}
                                                 scopeClass="beat-controls"
                                               />
                                               {mode === "outline" ? (
@@ -2656,7 +3222,10 @@ export function WorkspaceShell({
                                           </div>
 
                                           {mode === "draft" ? (
-                                            <div className="beat-body-row relative">
+                                            <div
+                                              className="beat-body-row relative"
+                                              onMouseDownCapture={(event) => handleBlockTextMouseDownCapture(event, beatReference)}
+                                            >
                                               <BeatBodyField
                                                 autosize
                                                 mode={mode}
@@ -2731,7 +3300,7 @@ export function WorkspaceShell({
                           )}
                         </SortableBlock>
                         </div>
-                          ))}
+                          )})}
                               <DroppableZone
                                 data={{ bodyAttr: SECTION_POINTS_BODY_ATTR, bodyId: section.id }}
                                 id={pointEndDropId(section.id)}
@@ -2751,7 +3320,7 @@ export function WorkspaceShell({
                   )}
                 </SortableBlock>
             </div>
-          ))}
+          )})}
           <DroppableZone
             data={{ bodyAttr: DOCUMENT_SECTIONS_BODY_ATTR, bodyId: "document" }}
             id={SECTION_END_DROP_ID}
@@ -2882,7 +3451,16 @@ export function WorkspaceShell({
                 </div>
               ) : null}
 
-              <div ref={editorCanvasRef}>{renderEditorCanvas()}</div>
+              <div
+                ref={editorCanvasRef}
+                onMouseDownCapture={(event) => {
+                  if (event.target === event.currentTarget && blockSelection) {
+                    clearBlockSelection();
+                  }
+                }}
+              >
+                {renderEditorCanvas()}
+              </div>
             </div>
           </div>
         </section>

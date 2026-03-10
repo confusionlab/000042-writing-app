@@ -69,6 +69,155 @@ textarea {
   font: inherit;
 }
 
+.editor-mode-toggle {
+  --mode-accent: var(--ink);
+}
+
+.editor-mode-trigger {
+  position: relative;
+  isolation: isolate;
+  cursor: pointer;
+  outline: none;
+  transition: color 180ms ease;
+}
+
+.editor-mode-trigger::before,
+.editor-mode-trigger::after {
+  content: "";
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.editor-mode-trigger:focus-visible {
+  color: var(--ink);
+}
+
+.editor-mode-trigger.is-selected,
+.editor-mode-trigger.is-entering {
+  color: var(--ink);
+}
+
+.editor-mode-trigger-outline::after {
+  background:
+    radial-gradient(circle, currentColor 1.15px, transparent 1.3px) left center / 0.42rem 0.18rem repeat-x;
+  bottom: 0.34rem;
+  clip-path: inset(0 100% 0 0);
+  height: 0.18rem;
+  right: 0;
+  transform: none;
+}
+
+.editor-mode-trigger-draft::after {
+  background: currentColor;
+  bottom: 0.38rem;
+  height: 1.5px;
+  right: 0;
+}
+
+.editor-mode-trigger-polish::before {
+  background: linear-gradient(90deg, rgba(215, 184, 175, 0.9), rgba(233, 214, 194, 0.92));
+  border-radius: 0.15rem;
+  bottom: 0.18rem;
+  left: -0.3rem;
+  right: -0.3rem;
+  top: 0.18rem;
+  z-index: 0;
+}
+
+.editor-mode-trigger.is-selected::before,
+.editor-mode-trigger.is-selected::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.editor-mode-trigger-outline.is-selected::after {
+  clip-path: inset(0 0 0 0);
+  transform: none;
+}
+
+.editor-mode-trigger.is-entering::before,
+.editor-mode-trigger.is-entering::after {
+  animation: editor-mode-draw 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 1;
+}
+
+.editor-mode-trigger-outline.is-entering::after {
+  animation: editor-mode-outline-draw 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform: none;
+}
+
+.editor-mode-trigger.is-exiting::before,
+.editor-mode-trigger.is-exiting::after {
+  animation: editor-mode-erase 240ms cubic-bezier(0.55, 0, 0.55, 0.2) both;
+  opacity: 1;
+}
+
+.editor-mode-trigger-outline.is-exiting::after {
+  animation: editor-mode-outline-erase 240ms cubic-bezier(0.55, 0, 0.55, 0.2) both;
+  transform: none;
+}
+
+@keyframes editor-mode-draw {
+  from {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes editor-mode-erase {
+  from {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+@keyframes editor-mode-outline-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 1;
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+
+@keyframes editor-mode-outline-erase {
+  from {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+
+  to {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-mode-trigger,
+  .editor-mode-trigger::before,
+  .editor-mode-trigger::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 ::selection {
   background: rgba(201, 180, 164, 0.45);
 }

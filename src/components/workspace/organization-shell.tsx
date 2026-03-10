@@ -25,7 +25,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { type OutlineResult } from "@/lib/ai/schemas";
-import { createEmptyBeat, type Folder, TRASH_RETENTION_DAYS, type WritingDocument, WORKSPACE_ROOT_NAME } from "@/lib/domain/schema";
+import {
+  createEmptyBeat,
+  createEmptyPoint,
+  type Folder,
+  TRASH_RETENTION_DAYS,
+  type WritingDocument,
+  WORKSPACE_ROOT_NAME,
+} from "@/lib/domain/schema";
 import { type AppServiceStatus } from "@/lib/service-status";
 import { useWorkspaceStore } from "@/lib/workspace-store";
 import { cn, createId, formatTimestamp } from "@/lib/utils";
@@ -864,18 +871,20 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       const newDocumentId = createDocument(currentFolder.id, {
         sections: result.sections.map((section) => ({
           id: createId("section"),
-          points: section.points.map((point) => ({
-            beats: point.beats.map((beat) =>
-              createEmptyBeat({
-                content: beat.content,
-                label: beat.label,
-                leadingBreak: beat.leadingBreak,
-              }),
-            ),
-            id: createId("point"),
-            label: point.label,
-            labelStatus: "fresh" as const,
-          })),
+          points: section.points.map((point) =>
+            createEmptyPoint({
+              beats: point.beats.map((beat) =>
+                createEmptyBeat({
+                  content: beat.content,
+                  label: beat.label,
+                  leadingBreak: beat.leadingBreak,
+                }),
+              ),
+              id: createId("point"),
+              label: point.label,
+              labelStatus: "fresh" as const,
+            }),
+          ),
           title: section.title,
         })),
         thesis: result.thesis,
