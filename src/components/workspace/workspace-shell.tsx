@@ -538,8 +538,8 @@ function DropIndicator({ active }: { active: boolean }) {
     <div
       aria-hidden="true"
       className={cn(
-        "pointer-events-none my-1 h-px bg-transparent opacity-0 transition-opacity",
-        active && "bg-[#6f8fb8] opacity-100",
+        "pointer-events-none transition-[height,margin,opacity]",
+        active ? "my-1 h-px bg-[#6f8fb8] opacity-100" : "my-0 h-0 bg-transparent opacity-0",
       )}
     />
   );
