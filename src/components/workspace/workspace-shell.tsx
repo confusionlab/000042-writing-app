@@ -3197,6 +3197,7 @@ export function WorkspaceShell({
                             "point-block",
                             "bg-transparent",
                             pointSelectionVisible && "selected-structured-block",
+                            pointSelectionVisible && mode === "outline" && "selected-structured-block-outline",
                             mode === "outline" ? "pl-6 py-0" : mode === "draft" ? "py-0" : "px-4 py-0",
                           )}
                           data={{ kind: "point", sectionId: section.id }}
@@ -3414,6 +3415,7 @@ export function WorkspaceShell({
                                         "beat-block",
                                         "bg-transparent",
                                         beatSelectionVisible && "selected-structured-block",
+                                        beatSelectionVisible && mode === "outline" && "selected-structured-block-outline",
                                         mode === "outline" ? "pl-12 py-0" : mode === "draft" ? "py-0" : "px-3 py-0",
                                       )}
                                       data={{ kind: "beat", pointId: point.id, sectionId: section.id }}

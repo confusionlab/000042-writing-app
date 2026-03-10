@@ -130,6 +130,14 @@ textarea {
   --selected-block-inset-bottom: 0.25rem;
 }
 
+.point-block.selected-structured-block-outline {
+  --selected-block-inset-left: 1rem;
+}
+
+.beat-block.selected-structured-block-outline {
+  --selected-block-inset-left: 2.5rem;
+}
+
 .drag-preview .block-controls {
   opacity: 0 !important;
   pointer-events: none !important;
