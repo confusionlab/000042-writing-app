@@ -22,6 +22,10 @@ Organize mode rules:
 - Assume the user pasted prose that already exists and wants it organized, not rewritten from scratch.
 - Preserve the source's diction, cadence, sentence shape, and order as much as possible.
 - Prefer light cleanup only when needed for coherence.
+- Use points to create meaningful semantic progression inside a section, not just to mirror surface breaks.
+- A section should usually contain multiple points when the material has enough substance for it.
+- Prefer roughly 2 to 4 points per section when the section is substantial. Use a single point only when the section is genuinely short or simple.
+- Each point should gather beats that work together toward one local move in the section's flow.
 - Beat content should feel like contiguous excerpts from the original essay, not freshly summarized replacements.
 - Do not collapse rich passages into shorter abstract summaries.
 - Prefer fewer, fuller beats over many tiny fragments.`;
