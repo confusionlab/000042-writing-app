@@ -124,6 +124,11 @@ textarea {
   background-color: var(--selected-block-bg);
 }
 
+.drag-preview .block-controls {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 .editor-mode-trigger.is-selected,
 .editor-mode-trigger.is-entering {
   color: var(--ink);

@@ -609,7 +609,7 @@ function DragPreview({ height, html, width }: { height: number; html: string; wi
   return (
     <div
       ref={previewRef}
-      className="pointer-events-none opacity-60"
+      className="drag-preview pointer-events-none opacity-60"
       style={{ height, width }}
       dangerouslySetInnerHTML={{ __html: html }}
     />
@@ -743,6 +743,7 @@ function BlockControls({
   addLabel,
   className,
   containerRef,
+  dragging,
   scopeClass,
   menu,
   menuOpen,
@@ -754,6 +755,7 @@ function BlockControls({
   addLabel: string;
   className?: string;
   containerRef?: React.RefObject<HTMLDivElement | null>;
+  dragging?: boolean;
   menu?: React.ReactNode;
   menuOpen?: boolean;
   scopeClass: string;
@@ -771,6 +773,7 @@ function BlockControls({
       className={cn(
         "block-controls absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 opacity-0 pointer-events-none transition",
         selected && "opacity-100 pointer-events-auto",
+        dragging && "opacity-0 pointer-events-none",
         scopeClass,
         className,
       )}
@@ -3090,6 +3093,7 @@ export function WorkspaceShell({
                                 ? blockMenuRef
                                 : undefined
                             }
+                            dragging={Boolean(activeDrag)}
                             dragHandleProps={{ attributes, listeners }}
                             menu={
                               <MenuAction destructive onClick={() => handleDeleteSections(sectionMenuIds)}>
@@ -3211,6 +3215,7 @@ export function WorkspaceShell({
                                         ? blockMenuRef
                                         : undefined
                                     }
+                                    dragging={Boolean(activeDrag)}
                                     dragHandleProps={{
                                       attributes: pointAttributes,
                                     listeners: pointListeners,
@@ -3453,6 +3458,7 @@ export function WorkspaceShell({
                                                     ? blockMenuRef
                                                     : undefined
                                                 }
+                                                dragging={Boolean(activeDrag)}
                                                 dragHandleProps={{
                                                   attributes: beatAttributes,
                                                   listeners: beatListeners,
