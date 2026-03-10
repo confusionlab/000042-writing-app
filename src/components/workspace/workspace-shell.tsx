@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   type ComponentProps,
   type FocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -37,7 +38,9 @@ import {
   GripVertical,
   House,
   Plus,
+  Redo2,
   RefreshCw,
+  Undo2,
   Upload,
   WandSparkles,
 } from "lucide-react";
@@ -187,6 +190,7 @@ const DOCUMENT_SECTIONS_BODY_ATTR = "data-document-sections-body";
 const SECTION_POINTS_BODY_ATTR = "data-section-points-body";
 const POINT_BEATS_BODY_ATTR = "data-point-beats-body";
 type EditorBlockRole = "section" | "point" | "beat" | "beat-body";
+const WORKSPACE_HISTORY_ATTR = "data-workspace-history";
 
 function isVisibleEditorBlock(element: HTMLElement) {
   return element.getClientRects().length > 0;
@@ -562,6 +566,48 @@ function createActiveDragState(id: string, kind: DragKind, selectedIds: string[]
     selectedIds: orderedIds,
     width,
   };
+}
+
+function isEditableElement(element: HTMLElement) {
+  return (
+    element.isContentEditable ||
+    element instanceof HTMLTextAreaElement ||
+    (element instanceof HTMLInputElement &&
+      !["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"].includes(
+        element.type,
+      ))
+  );
+}
+
+function shouldHandleWorkspaceHistoryShortcut(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) {
+    return true;
+  }
+
+  if (!isEditableElement(target)) {
+    return true;
+  }
+
+  return (
+    target.closest(`[${WORKSPACE_HISTORY_ATTR}="tracked"]`) !== null ||
+    target.closest("[data-editor-block]") !== null
+  );
+}
+
+function doesBlockMenuTargetExist(document: WritingDocument, menu: BlockMenuState | null) {
+  if (!menu) {
+    return true;
+  }
+
+  if (menu.kind === "section") {
+    return findSectionRecord(document, menu.sectionId) !== undefined;
+  }
+
+  if (menu.kind === "point") {
+    return findPointLocation(document, menu.pointId) !== null;
+  }
+
+  return findBeatLocation(document, menu.beatId) !== null;
 }
 
 function SortableBlock({ children, className, data, id }: SortableBlockProps) {
@@ -1394,6 +1440,7 @@ function DocumentMetaPanel({
             <Textarea
               autosize
               className="min-h-0 resize-none px-0 py-0 font-serif placeholder:text-[var(--placeholder)]"
+              data-workspace-history="tracked"
               onChange={(event) => onThesisChange(event.target.value)}
               placeholder="State the document's thesis in one or two sentences."
               rows={1}
@@ -1428,6 +1475,7 @@ function DocumentMetaPanel({
                 <Textarea
                   autosize
                   className="min-h-0 resize-none border-0 px-0 py-0 font-serif placeholder:text-[var(--placeholder)]"
+                  data-workspace-history="tracked"
                   onChange={(event) => onToneChange(index, event.target.value)}
                   placeholder={index === toneEditorRows.length - 1 ? "Add a tone" : "Tone"}
                   rows={1}
@@ -1515,6 +1563,10 @@ export function WorkspaceShell({
   const saveComment = useWorkspaceStore((state) => state.saveComment);
   const saveSuggestions = useWorkspaceStore((state) => state.saveSuggestions);
   const acceptSuggestion = useWorkspaceStore((state) => state.acceptSuggestion);
+  const undo = useWorkspaceStore((state) => state.undo);
+  const redo = useWorkspaceStore((state) => state.redo);
+  const canUndo = useWorkspaceStore((state) => state.historyPast.length > 0);
+  const canRedo = useWorkspaceStore((state) => state.historyFuture.length > 0);
 
   const activeDocuments = useMemo(
     () => documents.filter((document) => !document.trashedAt),
@@ -1722,6 +1774,56 @@ export function WorkspaceShell({
   }, [selectedDocument?.id]);
 
   useEffect(() => {
+    if (!selectedDocument) {
+      return;
+    }
+
+    if (selection) {
+      const selectedPoint = findPointRecord(selectedDocument, selection.sectionId, selection.pointId);
+
+      if (!selectedPoint) {
+        setSelection(null);
+        setSelectionInstruction("");
+      } else {
+        const paragraphText = pointToParagraph(selectedPoint).text;
+        const selectionText = paragraphText
+          .slice(selection.start, selection.end)
+          .replace(/\s+/g, " ")
+          .trim();
+
+        if (
+          selection.start < 0 ||
+          selection.end > paragraphText.length ||
+          selection.start >= selection.end ||
+          selectionText !== selection.text
+        ) {
+          setSelection(null);
+          setSelectionInstruction("");
+        }
+      }
+    }
+
+    if (blockSelection) {
+      const nextIds = sortIdsByDocumentOrder(selectedDocument, blockSelection.kind, blockSelection.ids);
+
+      if (nextIds.length === 0) {
+        setBlockSelection(null);
+        setBlockSelectionAnchor(null);
+        setOpenBlockMenu(null);
+      } else if (!arraysEqual(nextIds, blockSelection.ids)) {
+        setBlockSelection({
+          ...blockSelection,
+          ids: nextIds,
+        });
+      }
+    }
+
+    if (!doesBlockMenuTargetExist(selectedDocument, openBlockMenu)) {
+      setOpenBlockMenu(null);
+    }
+  }, [blockSelection, openBlockMenu, selectedDocument, selection]);
+
+  useEffect(() => {
     if (!selection) {
       return;
     }
@@ -1775,6 +1877,42 @@ export function WorkspaceShell({
   }, [blockSelection]);
 
   useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || !(event.metaKey || event.ctrlKey)) {
+        return;
+      }
+
+      const normalizedKey = event.key.toLowerCase();
+      const isUndo = normalizedKey === "z" && !event.shiftKey;
+      const isRedo = (normalizedKey === "z" && event.shiftKey) || normalizedKey === "y";
+
+      if (!isUndo && !isRedo) {
+        return;
+      }
+
+      if (!shouldHandleWorkspaceHistoryShortcut(event.target)) {
+        return;
+      }
+
+      const handled = isUndo ? undo() : redo();
+
+      if (!handled) {
+        return;
+      }
+
+      event.preventDefault();
+      setExportMenuOpen(false);
+      setOpenBlockMenu(null);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [redo, undo]);
+
+  useEffect(() => {
     if (!pendingEditorFocus || !editorCanvasRef.current) {
       return;
     }
@@ -1825,16 +1963,6 @@ export function WorkspaceShell({
     () => (selectedDocument ? createRefreshLabelSnapshot(selectedDocument) : []),
     [selectedDocument],
   );
-
-  if (!hydrated || !selectedDocument || !selectedFolderId) {
-    return (
-      <main className="min-h-screen bg-paper p-6">
-        <div className="border border-line bg-paper-2 p-8 text-sm uppercase tracking-[0.18em] text-muted">
-          Loading workspace
-        </div>
-      </main>
-    );
-  }
 
   const toneEditorRows = Array.from(
     { length: Math.max(selectedDocument.tone.length + 1, 3) },
@@ -2055,32 +2183,129 @@ export function WorkspaceShell({
     }
   };
 
-  const handleDeleteSections = (sectionIds: string[]) => {
-    if (sectionIds.length === 1) {
-      removeSection(selectedDocument.id, sectionIds[0]);
-    } else {
-      removeSections(selectedDocument.id, sectionIds);
-    }
-    clearBlockSelection();
-  };
+  const handleDeleteSections = useCallback(
+    (sectionIds: string[]) => {
+      if (!selectedDocument) {
+        return;
+      }
 
-  const handleDeletePoints = (pointIds: string[], fallback: { pointId: string; sectionId: string }) => {
-    if (pointIds.length === 1) {
-      removePoint(selectedDocument.id, fallback.sectionId, fallback.pointId);
-    } else {
-      removePoints(selectedDocument.id, pointIds);
-    }
-    clearBlockSelection();
-  };
+      if (sectionIds.length === 1) {
+        removeSection(selectedDocument.id, sectionIds[0]);
+      } else {
+        removeSections(selectedDocument.id, sectionIds);
+      }
+      clearBlockSelection();
+    },
+    [removeSection, removeSections, selectedDocument],
+  );
 
-  const handleDeleteBeats = (beatIds: string[], fallback: { beatId: string; pointId: string; sectionId: string }) => {
-    if (beatIds.length === 1) {
-      removeBeat(selectedDocument.id, fallback.sectionId, fallback.pointId, fallback.beatId);
-    } else {
-      removeBeats(selectedDocument.id, beatIds);
+  const handleDeletePoints = useCallback(
+    (pointIds: string[], fallback: { pointId: string; sectionId: string }) => {
+      if (!selectedDocument) {
+        return;
+      }
+
+      if (pointIds.length === 1) {
+        removePoint(selectedDocument.id, fallback.sectionId, fallback.pointId);
+      } else {
+        removePoints(selectedDocument.id, pointIds);
+      }
+      clearBlockSelection();
+    },
+    [removePoint, removePoints, selectedDocument],
+  );
+
+  const handleDeleteBeats = useCallback(
+    (beatIds: string[], fallback: { beatId: string; pointId: string; sectionId: string }) => {
+      if (!selectedDocument) {
+        return;
+      }
+
+      if (beatIds.length === 1) {
+        removeBeat(selectedDocument.id, fallback.sectionId, fallback.pointId, fallback.beatId);
+      } else {
+        removeBeats(selectedDocument.id, beatIds);
+      }
+      clearBlockSelection();
+    },
+    [removeBeat, removeBeats, selectedDocument],
+  );
+
+  useEffect(() => {
+    if (!blockSelection) {
+      return;
     }
-    clearBlockSelection();
-  };
+
+    const handleDeleteKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+        return;
+      }
+
+      if (event.key !== "Backspace" && event.key !== "Delete") {
+        return;
+      }
+
+      if (event.repeat) {
+        event.preventDefault();
+      }
+
+      const target = event.target;
+
+      if (target instanceof HTMLElement && isEditableElement(target)) {
+        return;
+      }
+
+      if (blockSelection.kind === "section") {
+        event.preventDefault();
+        handleDeleteSections(blockSelection.ids);
+        return;
+      }
+
+      if (blockSelection.kind === "point") {
+        const fallbackLocation = findPointLocation(selectedDocument, blockSelection.ids[0] ?? "");
+
+        if (!fallbackLocation) {
+          return;
+        }
+
+        event.preventDefault();
+        handleDeletePoints(blockSelection.ids, {
+          pointId: fallbackLocation.point.id,
+          sectionId: fallbackLocation.section.id,
+        });
+        return;
+      }
+
+      const fallbackLocation = findBeatLocation(selectedDocument, blockSelection.ids[0] ?? "");
+
+      if (!fallbackLocation) {
+        return;
+      }
+
+      event.preventDefault();
+      handleDeleteBeats(blockSelection.ids, {
+        beatId: fallbackLocation.beat.id,
+        pointId: fallbackLocation.point.id,
+        sectionId: fallbackLocation.section.id,
+      });
+    };
+
+    window.addEventListener("keydown", handleDeleteKey);
+
+    return () => {
+      window.removeEventListener("keydown", handleDeleteKey);
+    };
+  }, [blockSelection, handleDeleteBeats, handleDeletePoints, handleDeleteSections, selectedDocument]);
+
+  if (!hydrated || !selectedDocument || !selectedFolderId) {
+    return (
+      <main className="min-h-screen bg-paper p-6">
+        <div className="border border-line bg-paper-2 p-8 text-sm uppercase tracking-[0.18em] text-muted">
+          Loading workspace
+        </div>
+      </main>
+    );
+  }
 
   const handleSelectionChange = (nextSelection: ActiveSelection | null) => {
     if (!nextSelection) {
@@ -3782,37 +4007,67 @@ export function WorkspaceShell({
           </div>
 
           <div className="justify-self-end">
-            <div className="relative" ref={exportMenuRef}>
+            <div className="flex items-center gap-1">
               <Button
-                aria-expanded={exportMenuOpen}
-                aria-haspopup="menu"
-                aria-label="Export"
+                aria-label="Undo"
                 className="h-8 w-8 px-0"
-                onClick={() => setExportMenuOpen((open) => !open)}
-                title="Export"
+                disabled={!canUndo}
+                onClick={() => {
+                  undo();
+                  setExportMenuOpen(false);
+                  setOpenBlockMenu(null);
+                }}
+                title="Undo (Cmd/Ctrl+Z)"
                 type="button"
               >
-                <Upload className="size-4" />
+                <Undo2 className="size-4" />
               </Button>
-              {exportMenuOpen ? (
-                <div className="absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
-                  {[
-                    { label: "Markdown", value: "markdown" as const },
-                    { label: "Plain text", value: "plain" as const },
-                    { label: "JSON", value: "json" as const },
-                    { label: "Print / PDF", value: "print" as const },
-                  ].map((option) => (
-                    <button
-                      key={option.value}
-                      className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink last:border-b-0 hover:bg-paper-2"
-                      onClick={() => exportDocument(option.value)}
-                      type="button"
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
+              <Button
+                aria-label="Redo"
+                className="h-8 w-8 px-0"
+                disabled={!canRedo}
+                onClick={() => {
+                  redo();
+                  setExportMenuOpen(false);
+                  setOpenBlockMenu(null);
+                }}
+                title="Redo (Cmd/Ctrl+Shift+Z)"
+                type="button"
+              >
+                <Redo2 className="size-4" />
+              </Button>
+              <div className="relative" ref={exportMenuRef}>
+                <Button
+                  aria-expanded={exportMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label="Export"
+                  className="h-8 w-8 px-0"
+                  onClick={() => setExportMenuOpen((open) => !open)}
+                  title="Export"
+                  type="button"
+                >
+                  <Upload className="size-4" />
+                </Button>
+                {exportMenuOpen ? (
+                  <div className="absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
+                    {[
+                      { label: "Markdown", value: "markdown" as const },
+                      { label: "Plain text", value: "plain" as const },
+                      { label: "JSON", value: "json" as const },
+                      { label: "Print / PDF", value: "print" as const },
+                    ].map((option) => (
+                      <button
+                        key={option.value}
+                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink last:border-b-0 hover:bg-paper-2"
+                        onClick={() => exportDocument(option.value)}
+                        type="button"
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
         </div>
