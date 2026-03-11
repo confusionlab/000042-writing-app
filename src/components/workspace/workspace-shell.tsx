@@ -1523,6 +1523,27 @@ function DocumentMetaPanel({
   onToneInsert: (rowId: string) => void;
 }) {
   const toneInputRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  const focusToneRow = useCallback(
+    (rowId: string, caretPosition: number | "end" | "start") => {
+      const target = toneInputRefs.current[rowId];
+
+      if (!target) {
+        return;
+      }
+
+      target.focus();
+
+      const nextPosition =
+        caretPosition === "start"
+          ? 0
+          : caretPosition === "end"
+            ? target.value.length
+            : Math.max(0, Math.min(caretPosition, target.value.length));
+
+      target.setSelectionRange(nextPosition, nextPosition);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (pendingToneFocusRowId == null) {
@@ -1609,7 +1630,7 @@ function DocumentMetaPanel({
             Tone
           </div>
           <div className="space-y-3">
-            {toneEditorRows.map((toneRow) => (
+            {toneEditorRows.map((toneRow, index) => (
               <label key={toneRow.id} className="flex items-start gap-4">
                 <span
                   aria-hidden="true"
@@ -1625,6 +1646,56 @@ function DocumentMetaPanel({
                   onBlur={() => onToneBlur(toneRow.id)}
                   onChange={(event) => onToneChange(toneRow.id, event.target.value)}
                   onKeyDown={(event) => {
+                    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                      const selectionStart = event.currentTarget.selectionStart ?? 0;
+                      const selectionEnd = event.currentTarget.selectionEnd ?? selectionStart;
+                      const hasSelection = selectionStart !== selectionEnd;
+
+                      if (event.key === "ArrowUp") {
+                        const previousRow = toneEditorRows[index - 1];
+
+                        if (previousRow) {
+                          event.preventDefault();
+                          focusToneRow(previousRow.id, selectionStart);
+                        }
+                        return;
+                      }
+
+                      if (event.key === "ArrowDown") {
+                        const nextRow = toneEditorRows[index + 1];
+
+                        if (nextRow) {
+                          event.preventDefault();
+                          focusToneRow(nextRow.id, selectionStart);
+                        }
+                        return;
+                      }
+
+                      if (event.key === "ArrowLeft" && !hasSelection && selectionStart === 0) {
+                        const previousRow = toneEditorRows[index - 1];
+
+                        if (previousRow) {
+                          event.preventDefault();
+                          focusToneRow(previousRow.id, "end");
+                        }
+                        return;
+                      }
+
+                      if (
+                        event.key === "ArrowRight" &&
+                        !hasSelection &&
+                        selectionEnd === event.currentTarget.value.length
+                      ) {
+                        const nextRow = toneEditorRows[index + 1];
+
+                        if (nextRow) {
+                          event.preventDefault();
+                          focusToneRow(nextRow.id, "start");
+                        }
+                        return;
+                      }
+                    }
+
                     if (event.key === "Backspace" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
                       if (event.currentTarget.value.length === 0) {
                         event.preventDefault();
