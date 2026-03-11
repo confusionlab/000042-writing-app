@@ -17,9 +17,9 @@ export const Textarea = React.forwardRef<
     innerRef.current.style.height = `${innerRef.current.scrollHeight}px`;
   }, [autosize]);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     syncHeight();
-  }, [className, rows, style, syncHeight, value]);
+  }, [autosize, rows, syncHeight, value]);
 
   return (
     <textarea

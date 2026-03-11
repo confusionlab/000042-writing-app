@@ -2,7 +2,7 @@
 
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from "immer";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
 import { pointToParagraph, reanchorCommentAnchor, replaceParagraphRange, reorderList } from "@/lib/domain/editor";
 import {
@@ -20,7 +20,6 @@ import {
   createEmptyPoint,
   createEmptySection,
   normalizeWorkspaceSnapshot,
-  pointSchema,
   stampNow,
   type WorkspaceSnapshot,
   WORKSPACE_SNAPSHOT_VERSION,
@@ -31,6 +30,7 @@ enablePatches();
 
 const HISTORY_LIMIT = 100;
 const HISTORY_GROUP_WINDOW_MS = 1_200;
+const PERSIST_FLUSH_DELAY_MS = 250;
 
 type DocumentMetaPatch = Partial<Pick<WritingDocument, "thesis" | "title" | "tone">>;
 
@@ -42,7 +42,9 @@ type WorkspaceDataState = Pick<
 type WorkspaceHistoryEntry = {
   inversePatches: Patch[];
   patches: Patch[];
+  redoCommentRestore: WorkspaceHistoryCommentRestore | null;
   redoSelection: WorkspaceHistorySelection | null;
+  undoCommentRestore: WorkspaceHistoryCommentRestore | null;
   undoSelection: WorkspaceHistorySelection | null;
 };
 
@@ -57,8 +59,24 @@ type WorkspaceHistorySelection = {
   target: string;
 };
 
+type WorkspaceHistoryCommentRestore = {
+  commentId: string;
+  pointId: string;
+};
+
+type WorkspaceHistorySelections = {
+  redoSelection: WorkspaceHistorySelection | null;
+  undoSelection: WorkspaceHistorySelection | null;
+};
+
 type WorkspaceHistoryOptions = {
   groupKey?: string;
+  historyCommentRestore?: {
+    redo: WorkspaceHistoryCommentRestore | null;
+    undo: WorkspaceHistoryCommentRestore | null;
+  };
+  historySelections?: WorkspaceHistorySelections;
+  historyTarget?: string;
 };
 
 type DocumentTitleUpdateOptions = {
@@ -67,6 +85,12 @@ type DocumentTitleUpdateOptions = {
 
 type SaveCommentOptions = {
   history?: boolean;
+  historyCommentRestore?: {
+    redo: WorkspaceHistoryCommentRestore | null;
+    undo: WorkspaceHistoryCommentRestore | null;
+  };
+  historySelections?: WorkspaceHistorySelections;
+  historyTarget?: string;
 };
 
 function createInitialWorkspace(): WorkspaceSnapshot {
@@ -128,6 +152,84 @@ function trimHistory(entries: WorkspaceHistoryEntry[]) {
   return entries.slice(entries.length - HISTORY_LIMIT);
 }
 
+function clonePoint(point: WritingDocument["sections"][number]["points"][number]) {
+  return {
+    ...point,
+    beats: point.beats.map((beat) => ({ ...beat })),
+  };
+}
+
+function hasCommentsForPoint(state: WorkspaceDataState, documentId: string, pointId: string) {
+  return state.comments.some((comment) => comment.documentId === documentId && comment.pointId === pointId);
+}
+
+function createDebouncedStateStorage(baseStorage: Storage): StateStorage {
+  const pendingValues = new Map<string, string>();
+  const timers = new Map<string, number>();
+
+  const flush = (name: string) => {
+    const pendingValue = pendingValues.get(name);
+
+    if (pendingValue === undefined) {
+      return;
+    }
+
+    pendingValues.delete(name);
+
+    const timer = timers.get(name);
+
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timers.delete(name);
+    }
+
+    baseStorage.setItem(name, pendingValue);
+  };
+
+  if (typeof window !== "undefined") {
+    const flushAll = () => {
+      Array.from(pendingValues.keys()).forEach((name) => {
+        flush(name);
+      });
+    };
+
+    window.addEventListener("pagehide", flushAll);
+    window.addEventListener("beforeunload", flushAll);
+  }
+
+  return {
+    getItem: (name) => pendingValues.get(name) ?? baseStorage.getItem(name),
+    removeItem: (name) => {
+      pendingValues.delete(name);
+
+      const timer = timers.get(name);
+
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timers.delete(name);
+      }
+
+      baseStorage.removeItem(name);
+    },
+    setItem: (name, value) => {
+      pendingValues.set(name, value);
+
+      const existingTimer = timers.get(name);
+
+      if (existingTimer !== undefined) {
+        window.clearTimeout(existingTimer);
+      }
+
+      timers.set(
+        name,
+        window.setTimeout(() => {
+          flush(name);
+        }, PERSIST_FLUSH_DELAY_MS),
+      );
+    },
+  };
+}
+
 function mergeHistoryEntry(
   previousEntry: WorkspaceHistoryEntry,
   nextEntry: WorkspaceHistoryEntry,
@@ -135,7 +237,9 @@ function mergeHistoryEntry(
   return {
     inversePatches: [...nextEntry.inversePatches, ...previousEntry.inversePatches],
     patches: [...previousEntry.patches, ...nextEntry.patches],
+    redoCommentRestore: nextEntry.redoCommentRestore,
     redoSelection: nextEntry.redoSelection,
+    undoCommentRestore: previousEntry.undoCommentRestore,
     undoSelection: previousEntry.undoSelection,
   };
 }
@@ -400,7 +504,14 @@ function applyWorkspaceHistory(
   const nextEntry = {
     inversePatches,
     patches,
-    ...deriveHistorySelections(currentSnapshot, nextSnapshot, state.activeHistoryTarget),
+    ...(options?.historySelections ??
+      deriveHistorySelections(
+        currentSnapshot,
+        nextSnapshot,
+        options?.historyTarget ?? state.activeHistoryTarget,
+      )),
+    redoCommentRestore: options?.historyCommentRestore?.redo ?? null,
+    undoCommentRestore: options?.historyCommentRestore?.undo ?? null,
   } satisfies WorkspaceHistoryEntry;
 
   const nextHistoryPast = shouldMerge
@@ -436,6 +547,7 @@ function restoreWorkspaceFromHistory(state: WorkspaceStore, direction: "undo" | 
       historyFuture: [entry, ...state.historyFuture].slice(0, HISTORY_LIMIT),
       historyPast: state.historyPast.slice(0, -1),
       lastHistoryGroup: null,
+      pendingHistoryCommentRestore: entry.undoCommentRestore,
       pendingHistorySelection: entry.undoSelection,
     } satisfies WorkspaceStore;
   }
@@ -453,6 +565,7 @@ function restoreWorkspaceFromHistory(state: WorkspaceStore, direction: "undo" | 
     historyFuture: state.historyFuture.slice(1),
     historyPast: trimHistory([...state.historyPast, entry]),
     lastHistoryGroup: null,
+    pendingHistoryCommentRestore: entry.redoCommentRestore,
     pendingHistorySelection: entry.redoSelection,
   } satisfies WorkspaceStore;
 }
@@ -589,6 +702,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   historyFuture: WorkspaceHistoryEntry[];
   historyPast: WorkspaceHistoryEntry[];
   lastHistoryGroup: WorkspaceHistoryGroup | null;
+  pendingHistoryCommentRestore: WorkspaceHistoryCommentRestore | null;
   markHydrated: () => void;
   pendingHistorySelection: WorkspaceHistorySelection | null;
   moveDocument: (documentId: string, folderId: string) => void;
@@ -640,6 +754,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   saveComment: (comment: CommentThread, options?: SaveCommentOptions) => void;
   saveSuggestions: (commentId: string, suggestions: Suggestion[]) => void;
   takePendingHistorySelection: () => WorkspaceHistorySelection | null;
+  takePendingHistoryCommentRestore: () => WorkspaceHistoryCommentRestore | null;
   undo: () => boolean;
   updateBeat: (
     documentId: string,
@@ -674,58 +789,91 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         historyFuture: [] as WorkspaceHistoryEntry[],
         historyPast: [] as WorkspaceHistoryEntry[],
         lastHistoryGroup: null as WorkspaceHistoryGroup | null,
+        pendingHistoryCommentRestore: null as WorkspaceHistoryCommentRestore | null,
         pendingHistorySelection: null as WorkspaceHistorySelection | null,
-        acceptSuggestion: (suggestionId) =>
-          updateWorkspace((state) => {
-            const suggestion = state.suggestions.find((item) => item.id === suggestionId);
+        acceptSuggestion: (suggestionId) => {
+          const snapshot = get();
+          const suggestion = snapshot.suggestions.find((item) => item.id === suggestionId);
+          const comment = suggestion
+            ? snapshot.comments.find((item) => item.id === suggestion.commentId)
+            : null;
 
-            if (!suggestion) {
-              return;
-            }
+          updateWorkspace(
+            (state) => {
+              const currentSuggestion = state.suggestions.find((item) => item.id === suggestionId);
 
-            const comment = state.comments.find((item) => item.id === suggestion.commentId);
-            const document = findDocument(state, suggestion.documentId);
+              if (!currentSuggestion) {
+                return;
+              }
 
-            if (!comment || !document) {
-              return;
-            }
+              const currentComment = state.comments.find((item) => item.id === currentSuggestion.commentId);
+              const document = findDocument(state, currentSuggestion.documentId);
 
-            const point = findPoint(document, suggestion.sectionId, suggestion.pointId);
+              if (!currentComment || !document) {
+                return;
+              }
 
-            if (!point) {
-              return;
-            }
+              const point = findPoint(document, currentSuggestion.sectionId, currentSuggestion.pointId);
 
-            const previousPoint = pointSchema.parse(point);
+              if (!point) {
+                return;
+              }
 
-            const nextPoint = replaceParagraphRange(
-              point,
-              comment.anchor.start,
-              comment.anchor.end,
-              suggestion.content,
-            );
-            const section = findSection(document, suggestion.sectionId);
+              const previousPoint = clonePoint(point);
 
-            if (!section) {
-              return;
-            }
+              const nextPoint = replaceParagraphRange(
+                point,
+                currentComment.anchor.start,
+                currentComment.anchor.end,
+                currentSuggestion.content,
+              );
+              const section = findSection(document, currentSuggestion.sectionId);
 
-            section.points = section.points.map((item) => (item.id === point.id ? nextPoint : item));
-            reanchorCommentsForPointChange(state, suggestion.documentId, point.id, previousPoint, nextPoint, {
-              excludeCommentId: comment.id,
-            });
-            touchDocument(document);
-            comment.status = "accepted";
-            comment.updatedAt = stampNow();
-            state.suggestions = state.suggestions.map((item) =>
-              item.commentId === suggestion.commentId
-                ? {
-                    ...item,
-                    status: item.id === suggestion.id ? "accepted" : "rejected",
-                  }
-                : item,
-            );
-          }),
+              if (!section) {
+                return;
+              }
+
+              section.points = section.points.map((item) => (item.id === point.id ? nextPoint : item));
+              reanchorCommentsForPointChange(state, currentSuggestion.documentId, point.id, previousPoint, nextPoint, {
+                excludeCommentId: currentComment.id,
+              });
+              touchDocument(document);
+              currentComment.status = "accepted";
+              currentComment.updatedAt = stampNow();
+              state.suggestions = state.suggestions.map((item) =>
+                item.commentId === currentSuggestion.commentId
+                  ? {
+                      ...item,
+                      status: item.id === currentSuggestion.id ? "accepted" : "rejected",
+                    }
+                  : item,
+              );
+            },
+            suggestion && comment
+              ? {
+                  historyCommentRestore: {
+                    redo: null,
+                    undo: {
+                      commentId: comment.id,
+                      pointId: comment.pointId,
+                    },
+                  },
+                  historySelections: {
+                    redoSelection: {
+                      end: comment.anchor.start + suggestion.content.length,
+                      start: comment.anchor.start,
+                      target: `polish-point:${comment.pointId}`,
+                    },
+                    undoSelection: {
+                      end: comment.anchor.end,
+                      start: comment.anchor.start,
+                      target: `polish-point:${comment.pointId}`,
+                    },
+                  },
+                }
+              : undefined,
+          );
+        },
         addBeat: (documentId, sectionId, pointId) => {
           let nextBeatId: string | null = null;
 
@@ -1309,6 +1457,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             historyPast: [],
             hydrated: true,
             lastHistoryGroup: null,
+            pendingHistoryCommentRestore: null,
             pendingHistorySelection: null,
           }),
         replaceDocument: (documentId, nextDocument) =>
@@ -1610,6 +1759,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             historyPast: [],
             hydrated: true,
             lastHistoryGroup: null,
+            pendingHistoryCommentRestore: null,
             pendingHistorySelection: null,
           }),
         restoreDocument: (documentId) =>
@@ -1718,7 +1868,11 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             return;
           }
 
-          updateWorkspace(recipe);
+          updateWorkspace(recipe, {
+            historyCommentRestore: options?.historyCommentRestore,
+            historySelections: options?.historySelections,
+            historyTarget: options?.historyTarget,
+          });
         },
         saveSuggestions: (commentId, suggestions) =>
           set((state) => {
@@ -1757,6 +1911,18 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
           return selection;
         },
+        takePendingHistoryCommentRestore: (): WorkspaceHistoryCommentRestore | null => {
+          const restore: WorkspaceHistoryCommentRestore | null = get().pendingHistoryCommentRestore;
+
+          if (restore) {
+            set((state) => ({
+              ...state,
+              pendingHistoryCommentRestore: null,
+            }));
+          }
+
+          return restore;
+        },
         undo: () => {
           let undone = false;
 
@@ -1782,7 +1948,11 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
                 return;
               }
 
-              const previousPoint = pointSchema.parse(point);
+              const previousPoint =
+                Object.prototype.hasOwnProperty.call(patch, "content") &&
+                hasCommentsForPoint(state, documentId, pointId)
+                  ? clonePoint(point)
+                  : null;
 
               Object.assign(beat, patch);
 
@@ -1790,7 +1960,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
                 beat.labelStatus = "stale";
               }
 
-              if (Object.prototype.hasOwnProperty.call(patch, "content")) {
+              if (previousPoint) {
                 reanchorCommentsForPointChange(state, documentId, pointId, previousPoint, point);
               }
 
@@ -1904,7 +2074,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         state?.markHydrated();
       },
       partialize: (state) => snapshotFromState(state),
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => createDebouncedStateStorage(localStorage)),
       version: 5,
     },
   ),

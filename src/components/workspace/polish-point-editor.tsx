@@ -198,33 +198,22 @@ function getRangeClientRects(
   }
 
   const containerRect = container.getBoundingClientRect();
-  const charRects: HighlightRect[] = [];
+  const start = editor.view.domAtPos(from);
+  const end = editor.view.domAtPos(to);
   const range = document.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
 
-  for (let position = from; position < to; position += 1) {
-    const start = editor.view.domAtPos(position);
-    const end = editor.view.domAtPos(position + 1);
-
-    range.setStart(start.node, start.offset);
-    range.setEnd(end.node, end.offset);
-
-    const rect = Array.from(range.getClientRects()).find(
-      (candidate) => candidate.width > 0 && candidate.height > 0,
-    );
-
-    if (!rect) {
-      continue;
-    }
-
-    charRects.push({
-      height: rect.height,
-      left: rect.left - containerRect.left,
-      top: rect.top - containerRect.top,
-      width: rect.width,
-    });
-  }
-
-  return mergeCharacterRects(charRects);
+  return mergeCharacterRects(
+    Array.from(range.getClientRects())
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+      .map((rect) => ({
+        height: rect.height,
+        left: rect.left - containerRect.left,
+        top: rect.top - containerRect.top,
+        width: rect.width,
+      })),
+  );
 }
 
 function mergeCharacterRects(rects: HighlightRect[]) {
@@ -767,12 +756,13 @@ export function PolishPointEditor({
         return;
       }
 
+      const lineHeight = getEditorLineHeight(editor);
+
       setCommentOverlays(
         comments
           .map((comment) => {
             const from = getDocPosForTextOffset(editor, comment.start);
             const to = getDocPosForTextOffset(editor, comment.end);
-            const lineHeight = getEditorLineHeight(editor);
             const rects = to > from ? getRangeClientRects(editor, container, from, to) : [];
             const hitRects = expandRectsToLineHeight(rects, lineHeight);
 

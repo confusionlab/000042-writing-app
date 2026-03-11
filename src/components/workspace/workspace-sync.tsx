@@ -55,10 +55,7 @@ export function WorkspaceSync({ convexEnabled }: { convexEnabled: boolean }) {
     [remoteSnapshot],
   );
 
-  const localSnapshot = useMemo(
-    () => normalizeWorkspaceSnapshot(snapshot as WorkspaceSnapshot),
-    [snapshot],
-  );
+  const localSnapshot = snapshot as WorkspaceSnapshot;
 
   const lastAppliedRemoteRef = useRef<string | null>(null);
   const lastSyncedLocalRef = useRef<string | null>(null);
@@ -109,16 +106,16 @@ export function WorkspaceSync({ convexEnabled }: { convexEnabled: boolean }) {
       return;
     }
 
-    const localFingerprint = JSON.stringify(localSnapshot);
-
-    if (
-      localFingerprint === lastAppliedRemoteRef.current ||
-      localFingerprint === lastSyncedLocalRef.current
-    ) {
-      return;
-    }
-
     const timeout = window.setTimeout(() => {
+      const localFingerprint = JSON.stringify(localSnapshot);
+
+      if (
+        localFingerprint === lastAppliedRemoteRef.current ||
+        localFingerprint === lastSyncedLocalRef.current
+      ) {
+        return;
+      }
+
       void syncWorkspace({ snapshot: localSnapshot }).then(() => {
         lastSyncedLocalRef.current = localFingerprint;
       });
