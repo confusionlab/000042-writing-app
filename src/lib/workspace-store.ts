@@ -496,6 +496,33 @@ function collectFolderTreeIds(folders: Folder[], folderId: string) {
   return folderIds;
 }
 
+function duplicateBeatRecord(
+  beat: WritingDocument["sections"][number]["points"][number]["beats"][number],
+) {
+  return createEmptyBeat({
+    content: beat.content,
+    label: beat.label,
+    labelStatus: beat.labelStatus,
+    leadingBreak: beat.leadingBreak,
+  });
+}
+
+function duplicatePointRecord(point: WritingDocument["sections"][number]["points"][number]) {
+  return createEmptyPoint({
+    beats: point.beats.map(duplicateBeatRecord),
+    color: point.color,
+    label: point.label,
+    labelStatus: point.labelStatus,
+  });
+}
+
+function duplicateSectionRecord(section: WritingDocument["sections"][number]) {
+  return createEmptySection({
+    points: section.points.map(duplicatePointRecord),
+    title: section.title,
+  });
+}
+
 function findWorkspaceRootFolder(folders: Folder[]) {
   return folders.find((folder) => !folder.parentId) ?? null;
 }
@@ -538,6 +565,9 @@ type WorkspaceStore = WorkspaceSnapshot & {
     pointId: string,
   ) => string | null;
   insertSectionAfter: (documentId: string, sectionId: string) => string | null;
+  duplicateBeats: (documentId: string, beatIds: string[]) => string[];
+  duplicatePoints: (documentId: string, pointIds: string[]) => string[];
+  duplicateSections: (documentId: string, sectionIds: string[]) => string[];
   removeBeats: (documentId: string, beatIds: string[]) => boolean;
   removePoint: (documentId: string, sectionId: string, pointId: string) => boolean;
   removePoints: (documentId: string, pointIds: string[]) => boolean;
@@ -791,6 +821,126 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           });
 
           return nextSectionId;
+        },
+        duplicateBeats: (documentId, beatIds) => {
+          const targetIds = new Set(beatIds);
+          const duplicatedIds: string[] = [];
+
+          if (targetIds.size === 0) {
+            return duplicatedIds;
+          }
+
+          updateWorkspace((state) => {
+            const document = findDocument(state, documentId);
+            let changed = false;
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            document.sections.forEach((section) => {
+              section.points.forEach((point) => {
+                const nextBeats = point.beats.flatMap((beat) => {
+                  if (!targetIds.has(beat.id)) {
+                    return [beat];
+                  }
+
+                  const duplicate = duplicateBeatRecord(beat);
+                  duplicatedIds.push(duplicate.id);
+                  changed = true;
+
+                  return [beat, duplicate];
+                });
+
+                point.beats = nextBeats;
+              });
+            });
+
+            if (!changed) {
+              return;
+            }
+
+            touchDocument(document);
+          });
+
+          return duplicatedIds;
+        },
+        duplicatePoints: (documentId, pointIds) => {
+          const targetIds = new Set(pointIds);
+          const duplicatedIds: string[] = [];
+
+          if (targetIds.size === 0) {
+            return duplicatedIds;
+          }
+
+          updateWorkspace((state) => {
+            const document = findDocument(state, documentId);
+            let changed = false;
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            document.sections.forEach((section) => {
+              const nextPoints = section.points.flatMap((point) => {
+                if (!targetIds.has(point.id)) {
+                  return [point];
+                }
+
+                const duplicate = duplicatePointRecord(point);
+                duplicatedIds.push(duplicate.id);
+                changed = true;
+
+                return [point, duplicate];
+              });
+
+              section.points = nextPoints;
+            });
+
+            if (!changed) {
+              return;
+            }
+
+            touchDocument(document);
+          });
+
+          return duplicatedIds;
+        },
+        duplicateSections: (documentId, sectionIds) => {
+          const targetIds = new Set(sectionIds);
+          const duplicatedIds: string[] = [];
+
+          if (targetIds.size === 0) {
+            return duplicatedIds;
+          }
+
+          updateWorkspace((state) => {
+            const document = findDocument(state, documentId);
+
+            if (!document || document.trashedAt) {
+              return;
+            }
+
+            const nextSections = document.sections.flatMap((section) => {
+              if (!targetIds.has(section.id)) {
+                return [section];
+              }
+
+              const duplicate = duplicateSectionRecord(section);
+              duplicatedIds.push(duplicate.id);
+
+              return [section, duplicate];
+            });
+
+            if (nextSections.length === document.sections.length) {
+              return;
+            }
+
+            document.sections = nextSections;
+            touchDocument(document);
+          });
+
+          return duplicatedIds;
         },
         removeBeats: (documentId, beatIds) => {
           const targetIds = new Set(beatIds);

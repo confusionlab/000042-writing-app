@@ -781,28 +781,31 @@ function MenuAction({
   destructive = false,
   disabled = false,
   onClick,
+  shortcut,
   children,
 }: {
   children: React.ReactNode;
   destructive?: boolean;
   disabled?: boolean;
   onClick: () => void;
+  shortcut?: string;
 }) {
   return (
     <button
       className={cn(
-        "w-full px-3 py-2 text-left text-[11px] transition",
+        "flex w-full items-center justify-between gap-4 px-3 py-2 text-left text-[11px] transition hover:bg-paper-3",
         disabled
           ? "cursor-not-allowed text-muted/60"
           : destructive
-            ? "text-[#8a3b2f] hover:bg-[#f4dfd7]"
-            : "text-ink hover:bg-paper-3",
+            ? "text-ink"
+            : "text-ink",
       )}
       disabled={disabled}
       onClick={onClick}
       type="button"
     >
-      {children}
+      <span>{children}</span>
+      {shortcut ? <span className="shrink-0 text-muted">{shortcut}</span> : null}
     </button>
   );
 }
@@ -1651,6 +1654,9 @@ export function WorkspaceShell({
   const insertBeatAfter = useWorkspaceStore((state) => state.insertBeatAfter);
   const insertPointAfter = useWorkspaceStore((state) => state.insertPointAfter);
   const insertSectionAfter = useWorkspaceStore((state) => state.insertSectionAfter);
+  const duplicateSections = useWorkspaceStore((state) => state.duplicateSections);
+  const duplicatePoints = useWorkspaceStore((state) => state.duplicatePoints);
+  const duplicateBeats = useWorkspaceStore((state) => state.duplicateBeats);
   const removePoint = useWorkspaceStore((state) => state.removePoint);
   const removePoints = useWorkspaceStore((state) => state.removePoints);
   const removeSection = useWorkspaceStore((state) => state.removeSection);
@@ -2329,6 +2335,71 @@ export function WorkspaceShell({
     [removeBeat, removeBeats, selectedDocument],
   );
 
+  const focusDuplicatedBlocks = useCallback(
+    (kind: BlockKind, ids: string[]) => {
+      if (ids.length === 0) {
+        return;
+      }
+
+      blurActiveEditableElement();
+      setSelection(null);
+      setSelectionInstruction("");
+      setActiveCommentOverlay(null);
+      setBlockSelection({ ids, kind });
+      setBlockSelectionAnchor(null);
+      setPendingEditorFocus({
+        blockId: ids[0]!,
+        role: kind,
+      });
+    },
+    [],
+  );
+
+  const handleDuplicateSections = useCallback(
+    (sectionIds: string[]) => {
+      if (!selectedDocument) {
+        return;
+      }
+
+      const duplicatedIds = duplicateSections(selectedDocument.id, sectionIds);
+
+      if (duplicatedIds.length > 0) {
+        focusDuplicatedBlocks("section", duplicatedIds);
+      }
+    },
+    [duplicateSections, focusDuplicatedBlocks, selectedDocument],
+  );
+
+  const handleDuplicatePoints = useCallback(
+    (pointIds: string[]) => {
+      if (!selectedDocument) {
+        return;
+      }
+
+      const duplicatedIds = duplicatePoints(selectedDocument.id, pointIds);
+
+      if (duplicatedIds.length > 0) {
+        focusDuplicatedBlocks("point", duplicatedIds);
+      }
+    },
+    [duplicatePoints, focusDuplicatedBlocks, selectedDocument],
+  );
+
+  const handleDuplicateBeats = useCallback(
+    (beatIds: string[]) => {
+      if (!selectedDocument) {
+        return;
+      }
+
+      const duplicatedIds = duplicateBeats(selectedDocument.id, beatIds);
+
+      if (duplicatedIds.length > 0) {
+        focusDuplicatedBlocks("beat", duplicatedIds);
+      }
+    },
+    [duplicateBeats, focusDuplicatedBlocks, selectedDocument],
+  );
+
   useEffect(() => {
     if (!blockSelection) {
       return;
@@ -2394,6 +2465,48 @@ export function WorkspaceShell({
       window.removeEventListener("keydown", handleDeleteKey);
     };
   }, [blockSelection, handleDeleteBeats, handleDeletePoints, handleDeleteSections, selectedDocument]);
+
+  useEffect(() => {
+    if (!blockSelection) {
+      return;
+    }
+
+    const handleDuplicateKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.shiftKey || (!event.metaKey && !event.ctrlKey)) {
+        return;
+      }
+
+      if (event.key.toLowerCase() !== "d") {
+        return;
+      }
+
+      const target = event.target;
+
+      if (target instanceof HTMLElement && isEditableElement(target)) {
+        return;
+      }
+
+      event.preventDefault();
+
+      if (blockSelection.kind === "section") {
+        handleDuplicateSections(blockSelection.ids);
+        return;
+      }
+
+      if (blockSelection.kind === "point") {
+        handleDuplicatePoints(blockSelection.ids);
+        return;
+      }
+
+      handleDuplicateBeats(blockSelection.ids);
+    };
+
+    window.addEventListener("keydown", handleDuplicateKey);
+
+    return () => {
+      window.removeEventListener("keydown", handleDuplicateKey);
+    };
+  }, [blockSelection, handleDuplicateBeats, handleDuplicatePoints, handleDuplicateSections]);
 
   if (!hydrated || !selectedDocument || !selectedFolderId) {
     return (
@@ -3735,9 +3848,15 @@ export function WorkspaceShell({
                             dragging={Boolean(activeDrag)}
                             dragHandleProps={{ attributes, listeners }}
                             menu={
-                              <MenuAction destructive onClick={() => handleDeleteSections(sectionMenuIds)}>
-                                {sectionMenuIds.length > 1 ? "Delete sections" : "Delete section"}
-                              </MenuAction>
+                              <>
+                                <MenuAction onClick={() => handleDuplicateSections(sectionMenuIds)} shortcut="Cmd/Ctrl+D">
+                                  Duplicate
+                                </MenuAction>
+                                <div className="border-t border-line" />
+                                <MenuAction destructive onClick={() => handleDeleteSections(sectionMenuIds)} shortcut="Delete">
+                                  Delete
+                                </MenuAction>
+                              </>
                             }
                             menuOpen={
                               openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
@@ -3894,13 +4013,17 @@ export function WorkspaceShell({
                                         </div>
                                       </div>
                                       <div className="border-t border-line" />
+                                      <MenuAction onClick={() => handleDuplicatePoints(pointMenuIds)} shortcut="Cmd/Ctrl+D">
+                                        Duplicate
+                                      </MenuAction>
                                       <MenuAction
                                         destructive
                                         onClick={() =>
                                           handleDeletePoints(pointMenuIds, { pointId: point.id, sectionId: section.id })
                                         }
+                                        shortcut="Delete"
                                       >
-                                        {pointMenuIds.length > 1 ? "Delete points" : "Delete point"}
+                                        Delete
                                       </MenuAction>
                                     </>
                                   }
@@ -4104,6 +4227,9 @@ export function WorkspaceShell({
                                                       {breakAfterEnabled ? "Break after beat: on" : "Break after beat: off"}
                                                     </MenuAction>
                                                     <div className="border-t border-line" />
+                                                    <MenuAction onClick={() => handleDuplicateBeats(beatMenuIds)} shortcut="Cmd/Ctrl+D">
+                                                      Duplicate
+                                                    </MenuAction>
                                                     <MenuAction
                                                       destructive
                                                       onClick={() =>
@@ -4113,8 +4239,9 @@ export function WorkspaceShell({
                                                           sectionId: section.id,
                                                         })
                                                       }
+                                                      shortcut="Delete"
                                                     >
-                                                      {beatMenuIds.length > 1 ? "Delete beats" : "Delete beat"}
+                                                      Delete
                                                     </MenuAction>
                                                   </>
                                                 }
