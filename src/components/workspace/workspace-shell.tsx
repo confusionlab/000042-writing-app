@@ -49,6 +49,7 @@ import {
 import { api } from "../../../convex/_generated/api";
 import { PolishPointEditor } from "@/components/workspace/polish-point-editor";
 import { useWorkspaceHistoryController } from "@/components/workspace/use-workspace-history-controller";
+import { AnimatedMenu, MenuItemButton } from "@/components/ui/animated-menu";
 import { Button } from "@/components/ui/button";
 import { EditableField } from "@/components/ui/editable-field";
 import { Textarea } from "@/components/ui/textarea";
@@ -117,6 +118,11 @@ type PendingEditorFocus = {
   role: EditorBlockRole;
 };
 
+type ToneEditorRow = {
+  id: string;
+  value: string;
+};
+
 type BlockMenuState =
   | { kind: "section"; sectionId: string }
   | { kind: "point"; pointId: string; sectionId: string }
@@ -182,7 +188,6 @@ const POINT_COLOR_STYLES: Record<PointColor, { border: string; label: string; hi
 };
 
 const MODE_TOGGLE_ANIMATION_MS = 320;
-const MENU_ANIMATION_MS = 200;
 const MODE_OPTIONS: Array<{ label: string; value: EditorMode }> = [
   { label: "Outline", value: "outline" },
   { label: "Draft", value: "draft" },
@@ -202,53 +207,6 @@ const DOCUMENT_SECTIONS_BODY_ATTR = "data-document-sections-body";
 const SECTION_POINTS_BODY_ATTR = "data-section-points-body";
 const POINT_BEATS_BODY_ATTR = "data-point-beats-body";
 type EditorBlockRole = "section" | "point" | "beat" | "beat-body";
-
-function useAnimatedMenuPresence(open: boolean) {
-  const [shouldRender, setShouldRender] = useState(open);
-  const [phase, setPhase] = useState<"open" | "closed">(open ? "open" : "closed");
-
-  useEffect(() => {
-    let firstFrame: number | null = null;
-    let secondFrame: number | null = null;
-    let timeout: number | null = null;
-
-    if (open) {
-      firstFrame = window.requestAnimationFrame(() => {
-        setShouldRender(true);
-        setPhase("closed");
-        secondFrame = window.requestAnimationFrame(() => {
-          setPhase("open");
-        });
-      });
-    } else if (shouldRender) {
-      firstFrame = window.requestAnimationFrame(() => {
-        setPhase("closed");
-      });
-      timeout = window.setTimeout(() => {
-        setShouldRender(false);
-      }, MENU_ANIMATION_MS);
-    }
-
-    return () => {
-      if (firstFrame !== null) {
-        window.cancelAnimationFrame(firstFrame);
-      }
-
-      if (secondFrame !== null) {
-        window.cancelAnimationFrame(secondFrame);
-      }
-
-      if (timeout !== null) {
-        window.clearTimeout(timeout);
-      }
-    };
-  }, [open, shouldRender]);
-
-  return {
-    menuStateClass: phase === "open" ? "is-open" : "is-closed",
-    shouldRender,
-  };
-}
 
 function isVisibleEditorBlock(element: HTMLElement) {
   return element.getClientRects().length > 0;
@@ -825,42 +783,6 @@ function DragHandle({
   );
 }
 
-function MenuAction({
-  destructive = false,
-  disabled = false,
-  onClick,
-  selected = false,
-  shortcut,
-  children,
-}: {
-  children: React.ReactNode;
-  destructive?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  selected?: boolean;
-  shortcut?: string;
-}) {
-  return (
-    <button
-      className={cn(
-        "flex w-full items-center justify-between gap-4 px-3 py-2 text-left text-[11px] transition hover:bg-paper-3",
-        disabled
-          ? "cursor-not-allowed text-muted/60"
-          : destructive
-            ? "text-ink"
-            : "text-ink",
-      )}
-      disabled={disabled}
-      onClick={onClick}
-      type="button"
-    >
-      <span>{children}</span>
-      {selected ? <Check className="size-3 shrink-0 text-ink" /> : null}
-      {!selected && shortcut ? <span className="shrink-0 text-[10px] text-muted/70">{shortcut}</span> : null}
-    </button>
-  );
-}
-
 function BlockControls({
   addLabel,
   className,
@@ -889,8 +811,6 @@ function BlockControls({
     listeners: Record<string, unknown> | undefined;
   };
 }) {
-  const { menuStateClass, shouldRender } = useAnimatedMenuPresence(Boolean(menuOpen));
-
   return (
     <div
       ref={containerRef}
@@ -920,16 +840,11 @@ function BlockControls({
           selected={selected}
           onClick={onMenuToggle}
         />
-        {shouldRender && menu ? (
+        {menu ? (
           <div className="absolute right-full top-1/2 z-[60] mr-[6px] min-w-52 -translate-y-1/2">
-            <div
-              className={cn(
-                "workspace-menu-pop-right-center border border-line bg-paper shadow-[0_12px_36px_rgba(15,23,42,0.12)]",
-                menuStateClass,
-              )}
-            >
+            <AnimatedMenu open={Boolean(menuOpen)} origin="right-center">
               {menu}
-            </div>
+            </AnimatedMenu>
           </div>
         ) : null}
       </div>
@@ -1478,6 +1393,33 @@ function normalizeSuggestionText(value: string) {
   return value.replace(/\s+/g, " ").trim();
 }
 
+function createToneEditorRow(value = ""): ToneEditorRow {
+  return {
+    id: createId("tone"),
+    value,
+  };
+}
+
+function createToneEditorRows(values: string[]): ToneEditorRow[] {
+  return values.length > 0 ? values.map((value) => createToneEditorRow(value)) : [createToneEditorRow()];
+}
+
+function compactToneRowValues(rows: ToneEditorRow[]) {
+  return rows.map((row) => row.value.trim()).filter(Boolean);
+}
+
+function cleanupToneEditorRows(rows: ToneEditorRow[], options?: { preserveId?: string | null }) {
+  const preserveId = options?.preserveId ?? null;
+  const cleanedRows = rows
+    .map((row) => ({
+      ...row,
+      value: row.value.trim(),
+    }))
+    .filter((row) => row.value.length > 0 || row.id === preserveId);
+
+  return cleanedRows.length > 0 ? cleanedRows : [createToneEditorRow()];
+}
+
 function startsWithWordishText(value: string) {
   return /^[\s]*[\p{L}\p{N}"'([{]/u.test(value);
 }
@@ -1551,7 +1493,7 @@ function expandSelectionToWordBounds(text: string, start: number, end: number) {
 
 function DocumentMetaPanel({
   documentId,
-  pendingToneFocusIndex,
+  pendingToneFocusRowId,
   thesis,
   title,
   toneEditorRows,
@@ -1562,31 +1504,33 @@ function DocumentMetaPanel({
   onTitleChange,
   onTitleFocus,
   onToneChange,
+  onToneDeleteBackward,
   onToneInsert,
 }: {
   documentId: string;
-  pendingToneFocusIndex: number | null;
+  pendingToneFocusRowId: string | null;
   thesis: string;
   title: string;
-  toneEditorRows: string[];
-  onToneBlur: (index: number) => void;
+  toneEditorRows: ToneEditorRow[];
+  onToneBlur: (rowId: string) => void;
   onThesisChange: (value: string) => void;
   onToneFocusHandled: () => void;
   onTitleBlur: (value: string) => void;
   onTitleChange: (value: string) => void;
   onTitleFocus: (event: FocusEvent<HTMLTextAreaElement>) => void;
-  onToneChange: (index: number, value: string) => void;
-  onToneInsert: (index: number, value: string) => void;
+  onToneChange: (rowId: string, value: string) => void;
+  onToneDeleteBackward: (rowId: string) => void;
+  onToneInsert: (rowId: string) => void;
 }) {
-  const toneInputRefs = useRef<Array<HTMLTextAreaElement | null>>([]);
+  const toneInputRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
 
   useEffect(() => {
-    if (pendingToneFocusIndex == null) {
+    if (pendingToneFocusRowId == null) {
       return;
     }
 
     const frame = window.requestAnimationFrame(() => {
-      const target = toneInputRefs.current[pendingToneFocusIndex];
+      const target = toneInputRefs.current[pendingToneFocusRowId];
 
       if (!target) {
         onToneFocusHandled();
@@ -1602,9 +1546,9 @@ function DocumentMetaPanel({
     return () => {
       window.cancelAnimationFrame(frame);
     };
-  }, [onToneFocusHandled, pendingToneFocusIndex, toneEditorRows.length]);
+  }, [onToneFocusHandled, pendingToneFocusRowId, toneEditorRows]);
 
-  const showTonePlaceholder = toneEditorRows.length === 1 && !toneEditorRows[0]?.trim();
+  const showTonePlaceholder = toneEditorRows.length === 1 && !toneEditorRows[0]?.value.trim();
 
   return (
     <section className="px-2 py-8 sm:px-4 sm:py-12">
@@ -1665,8 +1609,8 @@ function DocumentMetaPanel({
             Tone
           </div>
           <div className="space-y-3">
-            {toneEditorRows.map((tone, index) => (
-              <label key={`${documentId}-tone-${index}`} className="flex items-start gap-4">
+            {toneEditorRows.map((toneRow, index) => (
+              <label key={toneRow.id} className="flex items-start gap-4">
                 <span
                   aria-hidden="true"
                   className="pt-[0.1em] font-serif leading-none"
@@ -1678,19 +1622,27 @@ function DocumentMetaPanel({
                   autosize
                   className="min-h-0 resize-none border-0 px-0 py-0 font-serif placeholder:text-[var(--placeholder)]"
                   {...getTrackedHistoryAttributes(`document-tone:${documentId}:${index}`)}
-                  onBlur={() => onToneBlur(index)}
-                  onChange={(event) => onToneChange(index, event.target.value)}
+                  onBlur={() => onToneBlur(toneRow.id)}
+                  onChange={(event) => onToneChange(toneRow.id, event.target.value)}
                   onKeyDown={(event) => {
+                    if (event.key === "Backspace" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                      if (event.currentTarget.value.length === 0) {
+                        event.preventDefault();
+                        onToneDeleteBackward(toneRow.id);
+                      }
+                      return;
+                    }
+
                     if (event.key !== "Enter" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
                       return;
                     }
 
                     event.preventDefault();
-                    onToneInsert(index, event.currentTarget.value);
+                    onToneInsert(toneRow.id);
                   }}
                   placeholder={showTonePlaceholder ? "Add a tone" : "Tone"}
                   ref={(node) => {
-                    toneInputRefs.current[index] = node;
+                    toneInputRefs.current[toneRow.id] = node;
                   }}
                   rows={1}
                   style={{
@@ -1699,7 +1651,7 @@ function DocumentMetaPanel({
                     lineHeight: 1.2,
                     minHeight: "1.8rem",
                   }}
-                  value={tone}
+                  value={toneRow.value}
                 />
               </label>
             ))}
@@ -1735,19 +1687,20 @@ export function WorkspaceShell({
   const [openBlockMenu, setOpenBlockMenu] = useState<BlockMenuState | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [pendingEditorFocus, setPendingEditorFocus] = useState<PendingEditorFocus | null>(null);
-  const [pendingToneFocusIndex, setPendingToneFocusIndex] = useState<number | null>(null);
+  const [pendingToneFocusRowId, setPendingToneFocusRowId] = useState<string | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveDragState | null>(null);
   const [activeDropId, setActiveDropId] = useState<string | null>(null);
   const [selectionHighlightSuppressed, setSelectionHighlightSuppressed] = useState(false);
   const [isNavigating, startNavigation] = useTransition();
   const [isMacPlatform, setIsMacPlatform] = useState(false);
-  const [toneEditorRows, setToneEditorRows] = useState<string[]>([""]);
+  const [toneEditorRows, setToneEditorRows] = useState<ToneEditorRow[]>(() => createToneEditorRows([]));
   const blockMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const editorScrollAreaRef = useRef<HTMLDivElement | null>(null);
   const editorCanvasRef = useRef<HTMLDivElement | null>(null);
   const selectionComposerRef = useRef<HTMLDivElement | null>(null);
   const commentPopoverRef = useRef<HTMLDivElement | null>(null);
+  const toneEditorRowsRef = useRef<ToneEditorRow[]>(toneEditorRows);
 
   const hydrated = useWorkspaceStore((state) => state.hydrated);
   const documents = useWorkspaceStore((state) => state.documents);
@@ -1793,7 +1746,6 @@ export function WorkspaceShell({
   const updateDocumentTitle = useWorkspaceStore((state) => state.updateDocumentTitle);
   const canUndo = useWorkspaceStore((state) => state.historyPast.length > 0);
   const canRedo = useWorkspaceStore((state) => state.historyFuture.length > 0);
-  const exportMenuPresence = useAnimatedMenuPresence(exportMenuOpen);
   const duplicateShortcutLabel = isMacPlatform ? "⌘D" : "Ctrl D";
 
   useEffect(() => {
@@ -1809,6 +1761,10 @@ export function WorkspaceShell({
       navigator.userAgent;
     setIsMacPlatform(/mac/i.test(platform));
   }, []);
+
+  useEffect(() => {
+    toneEditorRowsRef.current = toneEditorRows;
+  }, [toneEditorRows]);
 
   const activeDocuments = useMemo(
     () => documents.filter((document) => !document.trashedAt),
@@ -2201,83 +2157,93 @@ export function WorkspaceShell({
     }
 
     setToneEditorRows((currentRows) => {
-      const compactCurrentRows = currentRows.map((item) => item.trim()).filter(Boolean);
+      const compactCurrentRows = compactToneRowValues(currentRows);
 
       if (arraysEqual(compactCurrentRows, selectedDocument.tone)) {
-        return currentRows.length > 0 ? currentRows : [""];
+        return currentRows.length > 0 ? currentRows : createToneEditorRows([]);
       }
 
-      return selectedDocument.tone.length > 0 ? [...selectedDocument.tone] : [""];
+      return createToneEditorRows(selectedDocument.tone);
     });
   }, [selectedDocument]);
 
-  const compactToneRows = useCallback((rows: string[]) => rows.map((item) => item.trim()).filter(Boolean), []);
-
-  const updateToneAtIndex = useCallback(
-    (index: number, value: string) => {
+  const commitToneRows = useCallback(
+    (nextRows: ToneEditorRow[]) => {
       if (!selectedDocument) {
         return;
       }
 
-      let nextRows: string[] = [];
-
-      setToneEditorRows((currentRows) => {
-        nextRows = currentRows.length > 0 ? [...currentRows] : [""];
-
-        if (index >= nextRows.length) {
-          nextRows.push(...Array.from({ length: index - nextRows.length + 1 }, () => ""));
-        }
-
-        nextRows[index] = value;
-        return nextRows;
-      });
-
+      toneEditorRowsRef.current = nextRows;
+      setToneEditorRows(nextRows);
       updateDocumentMeta(selectedDocument.id, {
-        tone: compactToneRows(nextRows),
+        tone: compactToneRowValues(nextRows),
       });
     },
-    [compactToneRows, selectedDocument, updateDocumentMeta],
+    [selectedDocument, updateDocumentMeta],
   );
 
-  const handleToneInsert = useCallback((index: number, value: string) => {
-    if (!value.trim()) {
+  const updateToneAtIndex = useCallback(
+    (rowId: string, value: string) => {
+      if (!selectedDocument) {
+        return;
+      }
+
+      const currentRows = toneEditorRowsRef.current.length > 0 ? toneEditorRowsRef.current : createToneEditorRows([]);
+      const nextRows = currentRows.map((row) => (row.id === rowId ? { ...row, value } : row));
+      commitToneRows(nextRows);
+    },
+    [commitToneRows, selectedDocument],
+  );
+
+  const handleToneInsert = useCallback((rowId: string) => {
+    const currentRows = toneEditorRowsRef.current.length > 0 ? toneEditorRowsRef.current : createToneEditorRows([]);
+    const targetIndex = currentRows.findIndex((row) => row.id === rowId);
+
+    if (targetIndex < 0) {
       return;
     }
 
-    setToneEditorRows((currentRows) => {
-      const nextRows = [...currentRows];
-      nextRows.splice(index + 1, 0, "");
-      return nextRows;
-    });
-    setPendingToneFocusIndex(index + 1);
+    const targetRow = currentRows[targetIndex];
+
+    if (!targetRow.value.trim()) {
+      return;
+    }
+
+    const nextRow = createToneEditorRow();
+    const nextRows = [...currentRows];
+    nextRows.splice(targetIndex + 1, 0, nextRow);
+    commitToneRows(nextRows);
+    setPendingToneFocusRowId(nextRow.id);
+  }, [commitToneRows]);
+
+  const handleToneDeleteBackward = useCallback((rowId: string) => {
+    const currentRows = toneEditorRowsRef.current.length > 0 ? toneEditorRowsRef.current : createToneEditorRows([]);
+
+    if (currentRows.length <= 1) {
+      return;
+    }
+
+    const targetIndex = currentRows.findIndex((row) => row.id === rowId);
+
+    if (targetIndex < 0) {
+      return;
+    }
+
+    const nextRows = currentRows.filter((row) => row.id !== rowId);
+    const focusTarget = nextRows[Math.max(0, targetIndex - 1)] ?? null;
+
+    commitToneRows(nextRows.length > 0 ? nextRows : createToneEditorRows([]));
+    setPendingToneFocusRowId(focusTarget?.id ?? null);
   }, []);
 
   const handleToneBlur = useCallback(
-    (index: number) => {
-      if (!selectedDocument) {
-        return;
-      }
-
-      let nextRows: string[] = [];
-
-      setToneEditorRows((currentRows) => {
-        nextRows = currentRows.filter((item, itemIndex) => item.trim() || itemIndex === index);
-        const compactRows = compactToneRows(nextRows);
-
-        if (compactRows.length === 0) {
-          nextRows = [""];
-        } else {
-          nextRows = compactRows;
-        }
-
-        return nextRows;
+    (rowId: string) => {
+      const nextRows = cleanupToneEditorRows(toneEditorRowsRef.current, {
+        preserveId: pendingToneFocusRowId,
       });
-
-      updateDocumentMeta(selectedDocument.id, {
-        tone: compactToneRows(nextRows),
-      });
+      commitToneRows(nextRows);
     },
-    [compactToneRows, selectedDocument, updateDocumentMeta],
+    [commitToneRows, pendingToneFocusRowId],
   );
 
   const exportDocument = (format: "json" | "markdown" | "plain" | "print") => {
@@ -4043,13 +4009,13 @@ export function WorkspaceShell({
                             dragHandleProps={{ attributes, listeners }}
                             menu={
                               <>
-                                <MenuAction onClick={() => handleDuplicateSections(sectionMenuIds)} shortcut={duplicateShortcutLabel}>
+                                <MenuItemButton onClick={() => handleDuplicateSections(sectionMenuIds)} shortcut={duplicateShortcutLabel}>
                                   Duplicate
-                                </MenuAction>
+                                </MenuItemButton>
                                 <div className="border-t border-line" />
-                                <MenuAction destructive onClick={() => handleDeleteSections(sectionMenuIds)} shortcut="Del">
+                                <MenuItemButton destructive onClick={() => handleDeleteSections(sectionMenuIds)} shortcut="Del">
                                   Delete
-                                </MenuAction>
+                                </MenuItemButton>
                               </>
                             }
                             menuOpen={
@@ -4207,10 +4173,10 @@ export function WorkspaceShell({
                                         </div>
                                       </div>
                                       <div className="border-t border-line" />
-                                      <MenuAction onClick={() => handleDuplicatePoints(pointMenuIds)} shortcut={duplicateShortcutLabel}>
+                                      <MenuItemButton onClick={() => handleDuplicatePoints(pointMenuIds)} shortcut={duplicateShortcutLabel}>
                                         Duplicate
-                                      </MenuAction>
-                                      <MenuAction
+                                      </MenuItemButton>
+                                      <MenuItemButton
                                         destructive
                                         onClick={() =>
                                           handleDeletePoints(pointMenuIds, { pointId: point.id, sectionId: section.id })
@@ -4218,7 +4184,7 @@ export function WorkspaceShell({
                                         shortcut="Del"
                                       >
                                         Delete
-                                      </MenuAction>
+                                      </MenuItemButton>
                                     </>
                                   }
                                     menuOpen={
@@ -4399,7 +4365,7 @@ export function WorkspaceShell({
                                                 }}
                                                 menu={
                                                   <>
-                                                    <MenuAction
+                                                    <MenuItemButton
                                                       disabled={beatBreakTargets.length === 0}
                                                       onClick={() => {
                                                         if (beatBreakTargets.length === 0) {
@@ -4419,12 +4385,12 @@ export function WorkspaceShell({
                                                       selected={breakAfterEnabled}
                                                     >
                                                       Line-break after
-                                                    </MenuAction>
+                                                    </MenuItemButton>
                                                     <div className="border-t border-line" />
-                                                    <MenuAction onClick={() => handleDuplicateBeats(beatMenuIds)} shortcut={duplicateShortcutLabel}>
+                                                    <MenuItemButton onClick={() => handleDuplicateBeats(beatMenuIds)} shortcut={duplicateShortcutLabel}>
                                                       Duplicate
-                                                    </MenuAction>
-                                                    <MenuAction
+                                                    </MenuItemButton>
+                                                    <MenuItemButton
                                                       destructive
                                                       onClick={() =>
                                                         handleDeleteBeats(beatMenuIds, {
@@ -4436,7 +4402,7 @@ export function WorkspaceShell({
                                                       shortcut="Del"
                                                     >
                                                       Delete
-                                                    </MenuAction>
+                                                    </MenuItemButton>
                                                   </>
                                                 }
                                                 menuOpen={
@@ -4673,30 +4639,25 @@ export function WorkspaceShell({
                 >
                   <Upload className="size-4" />
                 </Button>
-                {exportMenuPresence.shouldRender ? (
-                  <div
-                    className={cn(
-                      "workspace-menu-pop-top-right absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]",
-                      exportMenuPresence.menuStateClass,
-                    )}
-                  >
-                    {[
-                      { label: "Markdown", value: "markdown" as const },
-                      { label: "Plain text", value: "plain" as const },
-                      { label: "JSON", value: "json" as const },
-                      { label: "Print / PDF", value: "print" as const },
-                    ].map((option) => (
-                      <button
-                        key={option.value}
-                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] text-ink last:border-b-0 hover:bg-paper-2"
-                        onClick={() => exportDocument(option.value)}
-                        type="button"
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
+                <div className="absolute right-0 top-full z-20 mt-2 min-w-44">
+                  <AnimatedMenu open={exportMenuOpen}>
+                    <div className="divide-y divide-line">
+                      {[
+                        { label: "Markdown", value: "markdown" as const },
+                        { label: "Plain text", value: "plain" as const },
+                        { label: "JSON", value: "json" as const },
+                        { label: "Print / PDF", value: "print" as const },
+                      ].map((option) => (
+                        <MenuItemButton
+                          key={option.value}
+                          onClick={() => exportDocument(option.value)}
+                        >
+                          {option.label}
+                        </MenuItemButton>
+                      ))}
+                    </div>
+                  </AnimatedMenu>
+                </div>
               </div>
             </div>
           </div>

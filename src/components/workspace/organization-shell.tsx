@@ -21,6 +21,7 @@ import { Check, ChevronLeft, ChevronRight, Cog, Ellipsis, FileText, FolderOpen, 
 
 import { api } from "../../../convex/_generated/api";
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
+import { AnimatedMenu, MenuItemButton } from "@/components/ui/animated-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -309,24 +310,21 @@ const FolderRow = memo(function FolderRow({
           >
             <Ellipsis className="size-4" />
           </button>
-          {menuOpen ? (
-            <div className="absolute right-0 top-full z-20 mt-2 min-w-40 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
-              <button
-                className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
+          <div className="absolute right-0 top-full z-20 mt-2 min-w-40">
+            <AnimatedMenu open={menuOpen}>
+              <MenuItemButton
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
-
                   setMenuOpen(false);
                   handleDelete();
                 }}
                 title={hasContent ? "Move folder and everything inside it to trash" : "Move empty folder to trash"}
-                type="button"
               >
                 {hasContent ? "Move to trash..." : "Move to trash"}
-              </button>
-            </div>
-          ) : null}
+              </MenuItemButton>
+            </AnimatedMenu>
+          </div>
         </div>
       </div>
     </div>
@@ -468,22 +466,20 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
           >
             <Ellipsis className="size-4" />
           </button>
-          {menuOpen ? (
-            <div className="absolute right-0 top-full z-20 mt-2 min-w-40 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
-              <button
-                className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
+          <div className="absolute right-0 top-full z-20 mt-2 min-w-40">
+            <AnimatedMenu open={menuOpen}>
+              <MenuItemButton
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
                   setMenuOpen(false);
                   handleDelete();
                 }}
-                type="button"
               >
                 Move to trash
-              </button>
-            </div>
-          ) : null}
+              </MenuItemButton>
+            </AnimatedMenu>
+          </div>
         </div>
       </div>
     </div>
@@ -1416,40 +1412,36 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   <IconButton ariaLabel="Open create menu" className="text-ink" onClick={() => setCreateMenuOpen((open) => !open)}>
                     <Plus className="size-4" />
                   </IconButton>
-                  {createMenuOpen ? (
-                    <div className="absolute left-0 top-full z-20 mt-2 min-w-56 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
-                      <button
-                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
-                        onClick={() => {
-                          setCreateMenuOpen(false);
-                          createNewDraft();
-                        }}
-                        type="button"
-                      >
-                        Blank draft
-                      </button>
-                      <button
-                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
-                        onClick={() => {
-                          openCreateFromText();
-                          setCreateMenuOpen(false);
-                        }}
-                        type="button"
-                      >
-                        Import text
-                      </button>
-                      <button
-                        className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
-                        onClick={() => {
-                          setCreateMenuOpen(false);
-                          createNewFolder();
-                        }}
-                        type="button"
-                      >
-                        Folder
-                      </button>
-                    </div>
-                  ) : null}
+                  <div className="absolute left-0 top-full z-20 mt-2 min-w-56">
+                    <AnimatedMenu open={createMenuOpen} origin="top-left">
+                      <div className="divide-y divide-line">
+                        <MenuItemButton
+                          onClick={() => {
+                            setCreateMenuOpen(false);
+                            createNewDraft();
+                          }}
+                        >
+                          Blank draft
+                        </MenuItemButton>
+                        <MenuItemButton
+                          onClick={() => {
+                            openCreateFromText();
+                            setCreateMenuOpen(false);
+                          }}
+                        >
+                          Import text
+                        </MenuItemButton>
+                        <MenuItemButton
+                          onClick={() => {
+                            setCreateMenuOpen(false);
+                            createNewFolder();
+                          }}
+                        >
+                          Folder
+                        </MenuItemButton>
+                      </div>
+                    </AnimatedMenu>
+                  </div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
