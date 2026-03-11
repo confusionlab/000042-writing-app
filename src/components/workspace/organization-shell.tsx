@@ -280,6 +280,8 @@ const FolderRow = memo(function FolderRow({
   onSelectItem,
   selectionMode,
   suppressHover,
+  suppressDrop,
+  suppressOpacity,
   renameValue,
   updatedLabel,
 }: {
@@ -299,12 +301,14 @@ const FolderRow = memo(function FolderRow({
   onSelectItem: (itemKey: string, interaction: SelectionInteraction) => void;
   selectionMode: boolean;
   suppressHover: boolean;
+  suppressDrop: boolean;
+  suppressOpacity: boolean;
   renameValue: string;
   updatedLabel: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const dropDisabled = selectionMode && isSelected;
+  const dropDisabled = suppressDrop || (selectionMode && isSelected);
   const { attributes, isDragging, listeners, setNodeRef: setDraggableNodeRef } = useDraggable({
     data: {
       folderId: id,
@@ -360,7 +364,7 @@ const FolderRow = memo(function FolderRow({
       className={cn(
         "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left outline-none transition focus-visible:outline-none active:cursor-grabbing",
         !suppressHover && "hover:bg-paper-2",
-        isDragging && "opacity-35",
+        (isDragging || suppressOpacity) && "opacity-35",
         isOver && "bg-primary-soft",
       )}
       onClick={(event) => {
@@ -508,6 +512,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
   onSelectItem,
   selectionMode,
   suppressHover,
+  suppressOpacity,
   renameValue,
   updatedLabel,
 }: {
@@ -525,6 +530,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
   onSelectItem: (itemKey: string, interaction: SelectionInteraction) => void;
   selectionMode: boolean;
   suppressHover: boolean;
+  suppressOpacity: boolean;
   renameValue: string;
   updatedLabel: string;
 }) {
@@ -572,7 +578,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
       className={cn(
         "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left outline-none transition focus-visible:outline-none active:cursor-grabbing",
         !suppressHover && "hover:bg-paper-2",
-        isDragging && "opacity-35",
+        (isDragging || suppressOpacity) && "opacity-35",
       )}
       onClick={(event) => {
         event.stopPropagation();
@@ -1141,6 +1147,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     [explorerItems],
   );
   const selectedItemKeySet = useMemo(() => new Set(selectedItemKeys), [selectedItemKeys]);
+  const activeDragKeySet = useMemo(() => new Set(activeDragKeys), [activeDragKeys]);
   const activeDragItems = useMemo(
     () => activeDragKeys.map((key) => explorerItemsByKey.get(key)).filter((item): item is ExplorerItem => Boolean(item)),
     [activeDragKeys, explorerItemsByKey],
@@ -1860,7 +1867,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     onSelectItem={handleSelectItem}
                     renameValue={editingItemValue}
                     selectionMode={selectionMode}
+                    suppressDrop={activeDragKeySet.has(item.key)}
                     suppressHover={isDragActive}
+                    suppressOpacity={activeDragKeySet.has(item.key)}
                     updatedLabel={item.updatedLabel}
                   />
                 ) : (
@@ -1881,6 +1890,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     renameValue={editingItemValue}
                     selectionMode={selectionMode}
                     suppressHover={isDragActive}
+                    suppressOpacity={activeDragKeySet.has(item.key)}
                     updatedLabel={item.updatedLabel}
                   />
                 ),
