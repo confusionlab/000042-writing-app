@@ -1670,6 +1670,8 @@ export function WorkspaceShell({
   const resetHistoryMerge = useWorkspaceStore((state) => state.resetHistoryMerge);
   const saveSuggestions = useWorkspaceStore((state) => state.saveSuggestions);
   const acceptSuggestion = useWorkspaceStore((state) => state.acceptSuggestion);
+  const pendingHistoryCommentRestore = useWorkspaceStore((state) => state.pendingHistoryCommentRestore);
+  const takePendingHistoryCommentRestore = useWorkspaceStore((state) => state.takePendingHistoryCommentRestore);
   const undo = useWorkspaceStore((state) => state.undo);
   const redo = useWorkspaceStore((state) => state.redo);
   const updateDocumentTitle = useWorkspaceStore((state) => state.updateDocumentTitle);
@@ -1884,6 +1886,22 @@ export function WorkspaceShell({
       setActiveCommentOverlay(null);
     }
   }, [activeCommentOverlay, deferredComments]);
+
+  useEffect(() => {
+    if (!pendingHistoryCommentRestore) {
+      return;
+    }
+
+    setSelection(null);
+    setSelectionInstruction("");
+    setActiveCommentOverlay({
+      commentId: pendingHistoryCommentRestore.commentId,
+      overlayLeft: 0,
+      overlayTop: 0,
+      pointId: pendingHistoryCommentRestore.pointId,
+    });
+    takePendingHistoryCommentRestore();
+  }, [pendingHistoryCommentRestore, takePendingHistoryCommentRestore]);
 
   useEffect(() => {
     if (!activeCommentId) {
@@ -2629,7 +2647,27 @@ export function WorkspaceShell({
       updatedAt: stampNow(),
     };
 
-    saveComment(comment);
+    saveComment(comment, {
+      historyCommentRestore: {
+        redo: {
+          commentId: comment.id,
+          pointId: comment.pointId,
+        },
+        undo: null,
+      },
+      historySelections: {
+        redoSelection: {
+          end: comment.anchor.end,
+          start: comment.anchor.start,
+          target: `polish-point:${comment.pointId}`,
+        },
+        undoSelection: {
+          end: comment.anchor.end,
+          start: comment.anchor.start,
+          target: `polish-point:${comment.pointId}`,
+        },
+      },
+    });
     captureClientEvent("comment_created", { mode: "polish" });
 
     if (!settings.autoGenerateSuggestions) {
