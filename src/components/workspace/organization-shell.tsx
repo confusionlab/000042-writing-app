@@ -1371,6 +1371,34 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     };
   }, [moveSelectionToTrash, selectedItemKeys.length, selectionMode]);
 
+  useEffect(() => {
+    if (!selectionMode) {
+      return;
+    }
+
+    const handleEscapeKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") {
+        return;
+      }
+
+      const target = event.target;
+
+      if (target instanceof HTMLElement && isEditableElement(target)) {
+        return;
+      }
+
+      setSelectionMode(false);
+      setSelectedItemKeys([]);
+      setSelectionAnchorKey(null);
+    };
+
+    window.addEventListener("keydown", handleEscapeKey);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscapeKey);
+    };
+  }, [selectionMode]);
+
   const startRenameItem = useCallback((itemKey: string, value: string) => {
     setEditingItemKey(itemKey);
     setEditingItemValue(value);
@@ -1516,18 +1544,24 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       <section className="mx-auto w-full max-w-[1500px] px-6 py-8 lg:px-10">
         <div className="mb-8 flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-3xl">
-            {breadcrumb.length ? (
-              <nav className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
-                {breadcrumb.map((folder, index) => (
-                  <div className="flex items-center gap-2" key={folder.id}>
-                    <button className="hover:text-ink" onClick={() => openFolder(folder.id)} type="button">
-                      {folder.name}
-                    </button>
-                    {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
-                  </div>
-                ))}
-              </nav>
-            ) : null}
+            <nav className="flex min-h-[1rem] flex-wrap items-center gap-2 text-[11px] text-muted">
+              {currentFolder?.id !== rootFolder?.id ? (
+                <div className="flex items-center gap-2">
+                  <button className="hover:text-ink" onClick={() => rootFolder && openFolder(rootFolder.id)} type="button">
+                    Home
+                  </button>
+                  {breadcrumb.length > 0 ? <ChevronRight className="size-3" /> : null}
+                </div>
+              ) : null}
+              {breadcrumb.map((folder, index) => (
+                <div className="flex items-center gap-2" key={folder.id}>
+                  <button className="hover:text-ink" onClick={() => openFolder(folder.id)} type="button">
+                    {folder.name}
+                  </button>
+                  {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
+                </div>
+              ))}
+            </nav>
             {currentFolder && currentFolder.id !== rootFolder?.id ? (
               <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">
                 {isEditingCurrentFolderName ? (
