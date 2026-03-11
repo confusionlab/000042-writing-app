@@ -1211,7 +1211,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const selectedCreateFromTextMode =
     DRAFT_FROM_TEXT_MODE_OPTIONS.find((option) => option.id === createFromTextMode) ??
     DRAFT_FROM_TEXT_MODE_OPTIONS[0];
-  const currentFolderName = currentFolder?.id === rootFolder?.id ? "Writing Desk" : currentFolder?.name ?? "Writing Desk";
+  const currentFolderName = currentFolder?.id === rootFolder?.id ? "Home" : currentFolder?.name ?? "Home";
 
   useEffect(() => {
     setSelectedItemKeys((currentKeys) => currentKeys.filter((key) => explorerItemsByKey.has(key)));

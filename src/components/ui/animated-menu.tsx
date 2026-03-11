@@ -76,12 +76,13 @@ export function AnimatedMenu({
   return (
     <div
       className={cn(
-        "workspace-menu-pop border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]",
+        "border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+        phase === "open" ? "scale-100 opacity-100" : "scale-[0.985] opacity-0",
         origin === "right-center"
-          ? "workspace-menu-pop-origin-right-center"
+          ? "origin-right"
           : origin === "top-left"
-            ? "workspace-menu-pop-origin-top-left"
-            : "workspace-menu-pop-origin-top-right",
+            ? "origin-top-left"
+            : "origin-top-right",
         phase === "closed" && "pointer-events-none",
         className,
       )}

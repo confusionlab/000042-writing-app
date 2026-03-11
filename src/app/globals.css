@@ -265,40 +265,6 @@ textarea {
   }
 }
 
-.workspace-menu-pop {
-  transition:
-    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.workspace-menu-pop[data-state="open"] {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.workspace-menu-pop[data-state="closed"] {
-  opacity: 0;
-  transform: scale(0.985);
-}
-
-.workspace-menu-pop-origin-right-center {
-  transform-origin: right center;
-}
-
-.workspace-menu-pop-origin-top-right {
-  transform-origin: top right;
-}
-
-.workspace-menu-pop-origin-top-left {
-  transform-origin: top left;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .workspace-menu-pop {
-    transition: none !important;
-  }
-}
-
 ::selection {
   background: rgba(201, 180, 164, 0.45);
 }
