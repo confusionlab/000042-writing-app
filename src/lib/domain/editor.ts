@@ -399,6 +399,20 @@ function resolveReplacementOverlap(text: string, end: number, replacement: strin
   return overlap;
 }
 
+function replaceTextRangeWithOverlap(
+  text: string,
+  start: number,
+  end: number,
+  replacement: string,
+) {
+  const overlap = resolveReplacementOverlap(text, end, replacement);
+
+  return {
+    nextText: `${text.slice(0, start)}${replacement}${text.slice(end + overlap)}`,
+    overlap,
+  };
+}
+
 export function resegmentPoint(point: Point, paragraphText: string): Point {
   const normalizedText = paragraphText.replace(/\r/g, "").trim();
   const groups = paragraphToSentenceGroups(normalizedText, point);
@@ -475,14 +489,12 @@ export function replaceParagraphRange(
   const touchedRanges = paragraph.ranges.filter(
     (range) => range.contentEnd > start && range.contentStart < end,
   );
+  const { nextText, overlap } = replaceTextRangeWithOverlap(paragraph.text, start, end, replacement);
 
-  if (touchedRanges.length === 1) {
+  if (touchedRanges.length === 1 && overlap === 0) {
     return replaceSingleBeatRange(point, touchedRanges[0].beatId, start, end, replacement);
   }
 
-  const { text } = paragraph;
-  const overlap = resolveReplacementOverlap(text, end, replacement);
-  const nextText = `${text.slice(0, start)}${replacement}${text.slice(end + overlap)}`;
   return resegmentPoint(point, nextText.trim());
 }
 
