@@ -1407,7 +1407,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                         }}
                         type="button"
                       >
-                        Empty draft
+                        Blank draft
                       </button>
                       <button
                         className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
