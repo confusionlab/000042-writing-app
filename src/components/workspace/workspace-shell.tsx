@@ -856,7 +856,7 @@ function MenuAction({
     >
       <span>{children}</span>
       {selected ? <Check className="size-3 shrink-0 text-ink" /> : null}
-      {!selected && shortcut ? <span className="shrink-0 text-[10px] text-muted">{shortcut}</span> : null}
+      {!selected && shortcut ? <span className="shrink-0 text-[10px] text-muted/70">{shortcut}</span> : null}
     </button>
   );
 }
@@ -1551,25 +1551,61 @@ function expandSelectionToWordBounds(text: string, start: number, end: number) {
 
 function DocumentMetaPanel({
   documentId,
+  pendingToneFocusIndex,
   thesis,
   title,
   toneEditorRows,
+  onToneBlur,
   onThesisChange,
+  onToneFocusHandled,
   onTitleBlur,
   onTitleChange,
   onTitleFocus,
   onToneChange,
+  onToneInsert,
 }: {
   documentId: string;
+  pendingToneFocusIndex: number | null;
   thesis: string;
   title: string;
   toneEditorRows: string[];
+  onToneBlur: (index: number) => void;
   onThesisChange: (value: string) => void;
+  onToneFocusHandled: () => void;
   onTitleBlur: (value: string) => void;
   onTitleChange: (value: string) => void;
   onTitleFocus: (event: FocusEvent<HTMLTextAreaElement>) => void;
   onToneChange: (index: number, value: string) => void;
+  onToneInsert: (index: number, value: string) => void;
 }) {
+  const toneInputRefs = useRef<Array<HTMLTextAreaElement | null>>([]);
+
+  useEffect(() => {
+    if (pendingToneFocusIndex == null) {
+      return;
+    }
+
+    const frame = window.requestAnimationFrame(() => {
+      const target = toneInputRefs.current[pendingToneFocusIndex];
+
+      if (!target) {
+        onToneFocusHandled();
+        return;
+      }
+
+      target.focus();
+      const position = target.value.length;
+      target.setSelectionRange(position, position);
+      onToneFocusHandled();
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+    };
+  }, [onToneFocusHandled, pendingToneFocusIndex, toneEditorRows.length]);
+
+  const showTonePlaceholder = toneEditorRows.length === 1 && !toneEditorRows[0]?.trim();
+
   return (
     <section className="px-2 py-8 sm:px-4 sm:py-12">
       <div className="space-y-16">
@@ -1642,8 +1678,20 @@ function DocumentMetaPanel({
                   autosize
                   className="min-h-0 resize-none border-0 px-0 py-0 font-serif placeholder:text-[var(--placeholder)]"
                   {...getTrackedHistoryAttributes(`document-tone:${documentId}:${index}`)}
+                  onBlur={() => onToneBlur(index)}
                   onChange={(event) => onToneChange(index, event.target.value)}
-                  placeholder={index === toneEditorRows.length - 1 ? "Add a tone" : "Tone"}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+                      return;
+                    }
+
+                    event.preventDefault();
+                    onToneInsert(index, event.currentTarget.value);
+                  }}
+                  placeholder={showTonePlaceholder ? "Add a tone" : "Tone"}
+                  ref={(node) => {
+                    toneInputRefs.current[index] = node;
+                  }}
                   rows={1}
                   style={{
                     fontFamily: "var(--font-serif)",
@@ -1687,11 +1735,13 @@ export function WorkspaceShell({
   const [openBlockMenu, setOpenBlockMenu] = useState<BlockMenuState | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [pendingEditorFocus, setPendingEditorFocus] = useState<PendingEditorFocus | null>(null);
+  const [pendingToneFocusIndex, setPendingToneFocusIndex] = useState<number | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveDragState | null>(null);
   const [activeDropId, setActiveDropId] = useState<string | null>(null);
   const [selectionHighlightSuppressed, setSelectionHighlightSuppressed] = useState(false);
   const [isNavigating, startNavigation] = useTransition();
   const [isMacPlatform, setIsMacPlatform] = useState(false);
+  const [toneEditorRows, setToneEditorRows] = useState<string[]>([""]);
   const blockMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const editorScrollAreaRef = useRef<HTMLDivElement | null>(null);
@@ -1744,7 +1794,7 @@ export function WorkspaceShell({
   const canUndo = useWorkspaceStore((state) => state.historyPast.length > 0);
   const canRedo = useWorkspaceStore((state) => state.historyFuture.length > 0);
   const exportMenuPresence = useAnimatedMenuPresence(exportMenuOpen);
-  const duplicateShortcutLabel = isMacPlatform ? "⌘ D" : "Ctrl D";
+  const duplicateShortcutLabel = isMacPlatform ? "⌘D" : "Ctrl D";
 
   useEffect(() => {
     if (typeof navigator === "undefined") {
@@ -2145,23 +2195,90 @@ export function WorkspaceShell({
     [selectedDocument],
   );
 
-  const toneEditorRows = Array.from(
-    { length: Math.max(selectedDocument.tone.length + 1, 3) },
-    (_, index) => selectedDocument.tone[index] ?? "",
+  useEffect(() => {
+    if (!selectedDocument) {
+      return;
+    }
+
+    setToneEditorRows((currentRows) => {
+      const compactCurrentRows = currentRows.map((item) => item.trim()).filter(Boolean);
+
+      if (arraysEqual(compactCurrentRows, selectedDocument.tone)) {
+        return currentRows.length > 0 ? currentRows : [""];
+      }
+
+      return selectedDocument.tone.length > 0 ? [...selectedDocument.tone] : [""];
+    });
+  }, [selectedDocument]);
+
+  const compactToneRows = useCallback((rows: string[]) => rows.map((item) => item.trim()).filter(Boolean), []);
+
+  const updateToneAtIndex = useCallback(
+    (index: number, value: string) => {
+      if (!selectedDocument) {
+        return;
+      }
+
+      let nextRows: string[] = [];
+
+      setToneEditorRows((currentRows) => {
+        nextRows = currentRows.length > 0 ? [...currentRows] : [""];
+
+        if (index >= nextRows.length) {
+          nextRows.push(...Array.from({ length: index - nextRows.length + 1 }, () => ""));
+        }
+
+        nextRows[index] = value;
+        return nextRows;
+      });
+
+      updateDocumentMeta(selectedDocument.id, {
+        tone: compactToneRows(nextRows),
+      });
+    },
+    [compactToneRows, selectedDocument, updateDocumentMeta],
   );
 
-  const updateToneAtIndex = (index: number, value: string) => {
-    const nextTone = Array.from(
-      { length: Math.max(selectedDocument.tone.length, index + 1) },
-      (_, toneIndex) => selectedDocument.tone[toneIndex] ?? "",
-    );
+  const handleToneInsert = useCallback((index: number, value: string) => {
+    if (!value.trim()) {
+      return;
+    }
 
-    nextTone[index] = value;
-
-    updateDocumentMeta(selectedDocument.id, {
-      tone: nextTone.map((item) => item.trim()).filter(Boolean),
+    setToneEditorRows((currentRows) => {
+      const nextRows = [...currentRows];
+      nextRows.splice(index + 1, 0, "");
+      return nextRows;
     });
-  };
+    setPendingToneFocusIndex(index + 1);
+  }, []);
+
+  const handleToneBlur = useCallback(
+    (index: number) => {
+      if (!selectedDocument) {
+        return;
+      }
+
+      let nextRows: string[] = [];
+
+      setToneEditorRows((currentRows) => {
+        nextRows = currentRows.filter((item, itemIndex) => item.trim() || itemIndex === index);
+        const compactRows = compactToneRows(nextRows);
+
+        if (compactRows.length === 0) {
+          nextRows = [""];
+        } else {
+          nextRows = compactRows;
+        }
+
+        return nextRows;
+      });
+
+      updateDocumentMeta(selectedDocument.id, {
+        tone: compactToneRows(nextRows),
+      });
+    },
+    [compactToneRows, selectedDocument, updateDocumentMeta],
+  );
 
   const exportDocument = (format: "json" | "markdown" | "plain" | "print") => {
     setExportMenuOpen(false);
@@ -4595,6 +4712,9 @@ export function WorkspaceShell({
             <div className="mx-auto max-w-[720px] space-y-8 pb-64">
               <DocumentMetaPanel
                 documentId={selectedDocument.id}
+                onToneBlur={handleToneBlur}
+                onToneFocusHandled={() => setPendingToneFocusIndex(null)}
+                onToneInsert={handleToneInsert}
                 onThesisChange={(value) => updateDocumentMeta(selectedDocument.id, { thesis: value })}
                 onTitleBlur={(value) => {
                   updateDocumentTitle(selectedDocument.id, value, { normalize: true });
@@ -4612,6 +4732,7 @@ export function WorkspaceShell({
                   }
                 }}
                 onToneChange={updateToneAtIndex}
+                pendingToneFocusIndex={pendingToneFocusIndex}
                 thesis={selectedDocument.thesis}
                 title={selectedDocument.title}
                 toneEditorRows={toneEditorRows}
