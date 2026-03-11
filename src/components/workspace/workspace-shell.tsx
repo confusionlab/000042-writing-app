@@ -1961,6 +1961,7 @@ export function WorkspaceShell({
   const [reviewPromptDraft, setReviewPromptDraft] = useState("");
   const [reviewPromptOpen, setReviewPromptOpen] = useState(false);
   const [structurePreview, setStructurePreview] = useState<StructureResult | null>(null);
+  const [structurePreviewOpen, setStructurePreviewOpen] = useState(false);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<string | null>(null);
   const [openBlockMenu, setOpenBlockMenu] = useState<BlockMenuState | null>(null);
@@ -2021,6 +2022,7 @@ export function WorkspaceShell({
   const moveBeat = useWorkspaceStore((state) => state.moveBeat);
   const moveBeats = useWorkspaceStore((state) => state.moveBeats);
   const moveSections = useWorkspaceStore((state) => state.moveSections);
+  const refreshDocumentLabels = useWorkspaceStore((state) => state.refreshLabels);
   const replaceDocument = useWorkspaceStore((state) => state.replaceDocument);
   const saveComment = useWorkspaceStore((state) => state.saveComment);
   const removeComment = useWorkspaceStore((state) => state.removeComment);
@@ -3440,7 +3442,7 @@ export function WorkspaceShell({
       });
 
       setStructurePreview(result);
-      setAiMessage("Structure proposal ready to review.");
+      setStructurePreviewOpen(true);
       captureClientEvent("structure_refined");
     } catch (error) {
       setAiMessage(error instanceof Error ? error.message : "Structure refinement failed.");
@@ -3455,7 +3457,17 @@ export function WorkspaceShell({
     }
 
     replaceDocument(selectedDocument.id, outlineToDocument(structurePreview.proposal, selectedDocument));
+    setStructurePreviewOpen(false);
     setStructurePreview(null);
+  };
+
+  const openStructureProposal = () => {
+    if (structurePreview) {
+      setStructurePreviewOpen(true);
+      return;
+    }
+
+    void refineStructure();
   };
 
   const refreshLabels = async () => {
@@ -3494,21 +3506,16 @@ export function WorkspaceShell({
         }
 
         const beatLabelById = new Map(entry.beats.map((beat) => [beat.beatId, beat.label]));
-
-        updatePointLabel(documentId, location.sectionId, location.point.id, entry.label);
         location.point.beats.forEach((beat) => {
           const nextLabel = beatLabelById.get(beat.id);
 
           if (!nextLabel) {
             throw new Error(`Beat ${beat.id} was not returned by the label refresh.`);
           }
-
-          updateBeat(documentId, location.sectionId, location.point.id, beat.id, {
-            label: nextLabel,
-            labelStatus: "fresh",
-          });
         });
       });
+
+      refreshDocumentLabels(documentId, result.points);
 
       setAiMessage("Point and beat labels refreshed.");
       captureClientEvent("labels_refreshed");
@@ -5152,28 +5159,6 @@ export function WorkspaceShell({
                 </div>
               ) : null}
 
-              {structurePreview ? (
-                <div className="border border-line bg-paper p-4">
-                  <div className="flex items-center gap-3 text-[11px] text-muted">
-                    <WandSparkles className="size-4" />
-                    Structure proposal
-                  </div>
-                  <div className="mt-4 space-y-3 border border-line bg-paper-2 p-4">
-                    <div className="font-ui text-2xl leading-tight">{structurePreview.summary}</div>
-                    <div className="space-y-2">
-                      {structurePreview.highlights.map((highlight) => (
-                        <div key={highlight} className="text-sm leading-7 text-muted">
-                          {highlight}
-                        </div>
-                      ))}
-                    </div>
-                    <Button onClick={applyStructureProposal} type="button" variant="ink">
-                      Apply proposal
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-
               <div
                 ref={editorCanvasRef}
                 onMouseDownCapture={(event) => {
@@ -5263,15 +5248,87 @@ export function WorkspaceShell({
         </div>
       ) : null}
 
+      {structurePreview && structurePreviewOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 px-4"
+          onClick={() => {
+            if (busyTask === "structure") {
+              return;
+            }
+
+            setStructurePreviewOpen(false);
+          }}
+        >
+          <div
+            className="w-full max-w-2xl border border-line bg-paper shadow-[0_24px_80px_rgba(15,23,42,0.2)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="border-b border-line bg-paper-2 px-6 py-5">
+              <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
+                <WandSparkles className="size-4" />
+                Structure proposal
+              </div>
+              <div className="mt-3 max-w-2xl font-ui text-2xl leading-tight text-ink">
+                {structurePreview.summary}
+              </div>
+              <div className="mt-3 max-w-2xl text-sm leading-6 text-muted">
+                Review the proposed flow changes before applying them to the document.
+              </div>
+            </div>
+            <div className="space-y-3 px-6 py-5">
+              {structurePreview.highlights.map((highlight) => (
+                <div key={highlight} className="border border-line bg-paper-2 px-4 py-3 text-sm leading-7 text-muted">
+                  {highlight}
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap justify-end gap-3 border-t border-line bg-paper-2 px-6 py-4">
+              <Button
+                disabled={busyTask === "structure"}
+                onClick={() => setStructurePreviewOpen(false)}
+                type="button"
+                variant="line"
+              >
+                Close
+              </Button>
+              <Button
+                className="gap-2"
+                disabled={busyTask === "structure"}
+                onClick={() => void refineStructure()}
+                type="button"
+                variant="soft"
+              >
+                <RefreshCw className="size-4" />
+                {busyTask === "structure" ? "Refining..." : "Refine again"}
+              </Button>
+              <Button
+                disabled={busyTask === "structure"}
+                onClick={applyStructureProposal}
+                type="button"
+                variant="ink"
+              >
+                Apply proposal
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {(mode === "outline" || mode === "draft") ? (
         <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2">
           <Button
-            className="gap-2 shadow-[0_14px_32px_rgba(15,23,42,0.12)]"
+            className="relative gap-2 shadow-[0_14px_32px_rgba(15,23,42,0.12)]"
             disabled={busyTask === "structure"}
-            onClick={refineStructure}
+            onClick={openStructureProposal}
             type="button"
             variant="ink"
           >
+            {structurePreview && !structurePreviewOpen ? (
+              <span
+                aria-hidden="true"
+                className="absolute right-2 top-2 size-2 rounded-full border-2 border-paper bg-red-500"
+              />
+            ) : null}
             <WandSparkles className="size-4" />
             {busyTask === "structure" ? "Refining..." : "Refine structure"}
           </Button>
