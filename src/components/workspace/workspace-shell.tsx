@@ -781,6 +781,7 @@ function MenuAction({
   destructive = false,
   disabled = false,
   onClick,
+  selected = false,
   shortcut,
   children,
 }: {
@@ -788,6 +789,7 @@ function MenuAction({
   destructive?: boolean;
   disabled?: boolean;
   onClick: () => void;
+  selected?: boolean;
   shortcut?: string;
 }) {
   return (
@@ -805,7 +807,8 @@ function MenuAction({
       type="button"
     >
       <span>{children}</span>
-      {shortcut ? <span className="shrink-0 text-muted">{shortcut}</span> : null}
+      {selected ? <Check className="size-3 shrink-0 text-ink" /> : null}
+      {!selected && shortcut ? <span className="shrink-0 text-muted">{shortcut}</span> : null}
     </button>
   );
 }
@@ -868,7 +871,7 @@ function BlockControls({
           onClick={onMenuToggle}
         />
         {menuOpen && menu ? (
-          <div className="absolute right-full top-1/2 z-[60] mr-[6px] min-w-52 -translate-y-1/2 border border-line bg-paper shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
+          <div className="workspace-menu-pop-right-center absolute right-full top-1/2 z-[60] mr-[6px] min-w-52 -translate-y-1/2 border border-line bg-paper shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
             {menu}
           </div>
         ) : null}
@@ -4223,8 +4226,9 @@ export function WorkspaceShell({
                                                         });
                                                         setOpenBlockMenu(null);
                                                       }}
+                                                      selected={breakAfterEnabled}
                                                     >
-                                                      {breakAfterEnabled ? "Break after beat: on" : "Break after beat: off"}
+                                                      Line-break after
                                                     </MenuAction>
                                                     <div className="border-t border-line" />
                                                     <MenuAction onClick={() => handleDuplicateBeats(beatMenuIds)} shortcut="Cmd/Ctrl+D">
@@ -4480,7 +4484,7 @@ export function WorkspaceShell({
                   <Upload className="size-4" />
                 </Button>
                 {exportMenuOpen ? (
-                  <div className="absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
+                  <div className="workspace-menu-pop-top-right absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
                     {[
                       { label: "Markdown", value: "markdown" as const },
                       { label: "Plain text", value: "plain" as const },
