@@ -1609,7 +1609,7 @@ function DocumentMetaPanel({
             Tone
           </div>
           <div className="space-y-3">
-            {toneEditorRows.map((toneRow, index) => (
+            {toneEditorRows.map((toneRow) => (
               <label key={toneRow.id} className="flex items-start gap-4">
                 <span
                   aria-hidden="true"
@@ -1621,7 +1621,7 @@ function DocumentMetaPanel({
                 <Textarea
                   autosize
                   className="min-h-0 resize-none border-0 px-0 py-0 font-serif placeholder:text-[var(--placeholder)]"
-                  {...getTrackedHistoryAttributes(`document-tone:${documentId}:${index}`)}
+                  {...getTrackedHistoryAttributes(`document-tone:${documentId}:${toneRow.id}`)}
                   onBlur={() => onToneBlur(toneRow.id)}
                   onChange={(event) => onToneChange(toneRow.id, event.target.value)}
                   onKeyDown={(event) => {
@@ -2182,17 +2182,13 @@ export function WorkspaceShell({
     [selectedDocument, updateDocumentMeta],
   );
 
-  const updateToneAtIndex = useCallback(
+  const updateToneRow = useCallback(
     (rowId: string, value: string) => {
-      if (!selectedDocument) {
-        return;
-      }
-
       const currentRows = toneEditorRowsRef.current.length > 0 ? toneEditorRowsRef.current : createToneEditorRows([]);
       const nextRows = currentRows.map((row) => (row.id === rowId ? { ...row, value } : row));
       commitToneRows(nextRows);
     },
-    [commitToneRows, selectedDocument],
+    [commitToneRows],
   );
 
   const handleToneInsert = useCallback((rowId: string) => {
@@ -2234,12 +2230,12 @@ export function WorkspaceShell({
 
     commitToneRows(nextRows.length > 0 ? nextRows : createToneEditorRows([]));
     setPendingToneFocusRowId(focusTarget?.id ?? null);
-  }, []);
+  }, [commitToneRows]);
 
   const handleToneBlur = useCallback(
     (rowId: string) => {
       const nextRows = cleanupToneEditorRows(toneEditorRowsRef.current, {
-        preserveId: pendingToneFocusRowId,
+        preserveId: pendingToneFocusRowId === rowId ? null : pendingToneFocusRowId,
       });
       commitToneRows(nextRows);
     },
@@ -4674,7 +4670,8 @@ export function WorkspaceShell({
               <DocumentMetaPanel
                 documentId={selectedDocument.id}
                 onToneBlur={handleToneBlur}
-                onToneFocusHandled={() => setPendingToneFocusIndex(null)}
+                onToneDeleteBackward={handleToneDeleteBackward}
+                onToneFocusHandled={() => setPendingToneFocusRowId(null)}
                 onToneInsert={handleToneInsert}
                 onThesisChange={(value) => updateDocumentMeta(selectedDocument.id, { thesis: value })}
                 onTitleBlur={(value) => {
@@ -4692,8 +4689,8 @@ export function WorkspaceShell({
                     event.currentTarget.select();
                   }
                 }}
-                onToneChange={updateToneAtIndex}
-                pendingToneFocusIndex={pendingToneFocusIndex}
+                onToneChange={updateToneRow}
+                pendingToneFocusRowId={pendingToneFocusRowId}
                 thesis={selectedDocument.thesis}
                 title={selectedDocument.title}
                 toneEditorRows={toneEditorRows}
