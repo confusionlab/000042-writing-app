@@ -103,6 +103,10 @@ function snapshotFromState(state: WorkspaceDataState): WorkspaceSnapshot {
   };
 }
 
+function cloneWorkspaceSnapshot(state: WorkspaceDataState): WorkspaceSnapshot {
+  return workspaceSnapshotSchema.parse(snapshotFromState(state));
+}
+
 function trimHistory(entries: WorkspaceHistoryEntry[]) {
   if (entries.length <= HISTORY_LIMIT) {
     return entries;
@@ -1276,7 +1280,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
           if (options?.history === false) {
             set((state) => {
-              const nextSnapshot = snapshotFromState(state);
+              const nextSnapshot = cloneWorkspaceSnapshot(state);
               recipe(nextSnapshot);
 
               return {
@@ -1291,7 +1295,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         },
         saveSuggestions: (commentId, suggestions) =>
           set((state) => {
-            const nextSnapshot = snapshotFromState(state);
+            const nextSnapshot = cloneWorkspaceSnapshot(state);
             const comment = state.comments.find((item) => item.id === commentId);
 
             if (!comment) {
