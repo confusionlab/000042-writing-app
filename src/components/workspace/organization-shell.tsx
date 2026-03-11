@@ -41,6 +41,11 @@ type OrganizationShellProps = {
   serviceStatus: AppServiceStatus;
 };
 
+type SelectionInteraction = {
+  append: boolean;
+  range: boolean;
+};
+
 type ExplorerItem =
   | {
       description?: string;
@@ -60,10 +65,8 @@ type ExplorerItem =
     };
 
 type SettingsTab = "account" | "ai";
-type ExplorerView = "folders" | "trash";
 type DraftFromTextModeOption = {
   description: string;
-  helper: string;
   id: OutlineMode;
   label: string;
   placeholder: string;
@@ -88,15 +91,13 @@ type TrashItem =
 
 const DRAFT_FROM_TEXT_MODE_OPTIONS: DraftFromTextModeOption[] = [
   {
-    description: "Shape raw notes or messy source material into a coherent essay.",
-    helper: "AI can write and reshape, but the beat bodies should still read like flowing prose.",
+    description: "Writes a fresh structured essay from loose material while keeping the prose flowing naturally.",
     id: "yap",
     label: "Yap Mode",
     placeholder: "Paste notes, fragments, voice-memo transcript, or an overlong brain dump.",
   },
   {
-    description: "Preserve an existing essay and impose structure with minimal rewriting.",
-    helper: "AI should mostly organize what is already there and avoid summary-style prose.",
+    description: "Keeps the original writing intact and mainly adds structure, titles, and compact labels.",
     id: "organize",
     label: "Organize Mode",
     placeholder: "Paste an existing essay or draft you want organized without changing the writing much.",
@@ -126,18 +127,26 @@ function FolderRowPreview({
 const FolderRow = memo(function FolderRow({
   description,
   deleteFolderById,
+  dragSelectionKeys,
   hasContent,
   id,
+  isSelected,
   label,
-  onOpenFolder,
+  onActivateFolder,
+  onSelectItem,
+  selectionMode,
   updatedLabel,
 }: {
   description?: string;
   deleteFolderById: (folderId: string, options: { hasContent: boolean; label: string }) => void;
+  dragSelectionKeys: string[];
   hasContent: boolean;
   id: string;
+  isSelected: boolean;
   label: string;
-  onOpenFolder: (folderId: string) => void;
+  onActivateFolder: (folderId: string) => void;
+  onSelectItem: (itemKey: string, interaction: SelectionInteraction) => void;
+  selectionMode: boolean;
   updatedLabel: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -145,6 +154,8 @@ const FolderRow = memo(function FolderRow({
   const { attributes, isDragging, listeners, setNodeRef: setDraggableNodeRef } = useDraggable({
     data: {
       folderId: id,
+      itemKey: `folder:${id}`,
+      selectedKeys: dragSelectionKeys,
       type: "folder",
     },
     id: `folder:${id}`,
@@ -181,8 +192,8 @@ const FolderRow = memo(function FolderRow({
   }, [menuOpen]);
 
   const handleOpen = useCallback(() => {
-    onOpenFolder(id);
-  }, [id, onOpenFolder]);
+    onActivateFolder(id);
+  }, [id, onActivateFolder]);
 
   const handleDelete = useCallback(() => {
     deleteFolderById(id, { hasContent, label });
@@ -192,17 +203,47 @@ const FolderRow = memo(function FolderRow({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2",
+        "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2 active:cursor-grabbing",
         isDragging && "opacity-35",
+        isSelected && "bg-sky-soft/70",
         isOver && "bg-sage-soft",
       )}
-      onClick={handleOpen}
+      onClick={(event) => {
+        event.stopPropagation();
+
+        if (selectionMode) {
+          onSelectItem(`folder:${id}`, {
+            append: event.metaKey || event.ctrlKey,
+            range: event.shiftKey,
+          });
+          return;
+        }
+
+        handleOpen();
+      }}
+      onDoubleClick={(event) => {
+        if (!selectionMode) {
+          return;
+        }
+
+        event.stopPropagation();
+        handleOpen();
+      }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) {
           return;
         }
 
-        if (event.key === "Enter" || event.key === " ") {
+        if (selectionMode && event.key === " ") {
+          event.preventDefault();
+          onSelectItem(`folder:${id}`, {
+            append: event.metaKey || event.ctrlKey,
+            range: event.shiftKey,
+          });
+          return;
+        }
+
+        if (event.key === "Enter") {
           event.preventDefault();
           handleOpen();
         }
@@ -266,15 +307,23 @@ function DocumentRowPreview({
 
 const DraggableDocumentRow = memo(function DraggableDocumentRow({
   deleteDocumentById,
+  dragSelectionKeys,
   id,
+  isSelected,
   label,
-  onOpenDocument,
+  onActivateDocument,
+  onSelectItem,
+  selectionMode,
   updatedLabel,
 }: {
   deleteDocumentById: (documentId: string) => void;
+  dragSelectionKeys: string[];
   id: string;
+  isSelected: boolean;
   label: string;
-  onOpenDocument: (documentId: string) => void;
+  onActivateDocument: (documentId: string) => void;
+  onSelectItem: (itemKey: string, interaction: SelectionInteraction) => void;
+  selectionMode: boolean;
   updatedLabel: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -282,6 +331,8 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
   const { attributes, isDragging, listeners, setNodeRef } = useDraggable({
     data: {
       documentId: id,
+      itemKey: `document:${id}`,
+      selectedKeys: dragSelectionKeys,
       type: "document",
     },
     id: `document:${id}`,
@@ -306,8 +357,8 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
   }, [menuOpen]);
 
   const handleOpen = useCallback(() => {
-    onOpenDocument(id);
-  }, [id, onOpenDocument]);
+    onActivateDocument(id);
+  }, [id, onActivateDocument]);
 
   const handleDelete = useCallback(() => {
     deleteDocumentById(id);
@@ -317,16 +368,46 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex w-full cursor-grab items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2 active:cursor-grabbing",
+        "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2 active:cursor-grabbing",
         isDragging && "opacity-35",
+        isSelected && "bg-sky-soft/70",
       )}
-      onClick={handleOpen}
+      onClick={(event) => {
+        event.stopPropagation();
+
+        if (selectionMode) {
+          onSelectItem(`document:${id}`, {
+            append: event.metaKey || event.ctrlKey,
+            range: event.shiftKey,
+          });
+          return;
+        }
+
+        handleOpen();
+      }}
+      onDoubleClick={(event) => {
+        if (!selectionMode) {
+          return;
+        }
+
+        event.stopPropagation();
+        handleOpen();
+      }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) {
           return;
         }
 
-        if (event.key === "Enter" || event.key === " ") {
+        if (selectionMode && event.key === " ") {
+          event.preventDefault();
+          onSelectItem(`document:${id}`, {
+            append: event.metaKey || event.ctrlKey,
+            range: event.shiftKey,
+          });
+          return;
+        }
+
+        if (event.key === "Enter") {
           event.preventDefault();
           handleOpen();
         }
@@ -418,19 +499,60 @@ const TrashRow = memo(function TrashRow({
   );
 });
 
-function DragPreview({ item }: { item: ExplorerItem }) {
+function DragPreview({ items }: { items: ExplorerItem[] }) {
+  if (items.length === 1) {
+    const [item] = items;
+
+    if (!item) {
+      return null;
+    }
+
+    return (
+      <div className="flex min-w-[320px] items-center justify-between gap-4 border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
+        {item.kind === "folder" ? (
+          <FolderRowPreview description={item.description} label={item.label} />
+        ) : (
+          <DocumentRowPreview label={item.label} />
+        )}
+        <div className="shrink-0 text-[11px] uppercase tracking-[0.16em] text-muted">
+          Updated {item.updatedLabel}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-w-[320px] items-center justify-between gap-4 border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
-      {item.kind === "folder" ? (
-        <FolderRowPreview description={item.description} label={item.label} />
-      ) : (
-        <DocumentRowPreview label={item.label} />
-      )}
-      <div className="shrink-0 text-[11px] uppercase tracking-[0.16em] text-muted">
-        Updated {item.updatedLabel}
+    <div className="min-w-[340px] border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
+      <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Moving together</div>
+      <div className="mt-2 text-lg font-medium text-ink">{items.length} selected items</div>
+      <div className="mt-4 space-y-2">
+        {items.slice(0, 3).map((item) => (
+          <div className="flex items-center gap-3 text-sm text-muted" key={item.key}>
+            {item.kind === "folder" ? <FolderOpen className="size-4 shrink-0" /> : <FileText className="size-4 shrink-0" />}
+            <span className="truncate">{item.label}</span>
+          </div>
+        ))}
+        {items.length > 3 ? (
+          <div className="pt-1 text-xs uppercase tracking-[0.16em] text-muted">
+            + {items.length - 3} more
+          </div>
+        ) : null}
       </div>
     </div>
   );
+}
+
+function getSelectionRange(orderedKeys: string[], fromKey: string, toKey: string) {
+  const startIndex = orderedKeys.indexOf(fromKey);
+  const endIndex = orderedKeys.indexOf(toKey);
+
+  if (startIndex < 0 || endIndex < 0) {
+    return [toKey];
+  }
+
+  const [rangeStart, rangeEnd] = startIndex <= endIndex ? [startIndex, endIndex] : [endIndex, startIndex];
+
+  return orderedKeys.slice(rangeStart, rangeEnd + 1);
 }
 
 function findRootFolder(folders: Folder[]) {
@@ -656,7 +778,6 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const updateRevisionSettings = useWorkspaceStore((state) => state.updateRevisionSettings);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  const [explorerView, setExplorerView] = useState<ExplorerView>("folders");
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [createFromTextOpen, setCreateFromTextOpen] = useState(false);
   const [createFromTextMode, setCreateFromTextMode] = useState<OutlineMode>("yap");
@@ -664,7 +785,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [importText, setImportText] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<"fromText" | null>(null);
-  const [activeDragKey, setActiveDragKey] = useState<string | null>(null);
+  const [activeDragKeys, setActiveDragKeys] = useState<string[]>([]);
   const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTab>("ai");
   const [pendingFolderDeletion, setPendingFolderDeletion] = useState<{
     folderId: string;
@@ -672,7 +793,11 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     nestedDocumentCount: number;
     nestedFolderCount: number;
   } | null>(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedItemKeys, setSelectedItemKeys] = useState<string[]>([]);
+  const [selectionAnchorKey, setSelectionAnchorKey] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
   const createMenuRef = useRef<HTMLDivElement | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
@@ -686,42 +811,6 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       setActiveSettingsTab(settingsTabs[0] ?? "ai");
     }
   }, [activeSettingsTab, settingsTabs]);
-
-  useEffect(() => {
-    if (!pendingFolderDeletion) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setPendingFolderDeletion(null);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [pendingFolderDeletion]);
-
-  useEffect(() => {
-    if (!settingsOpen) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setSettingsOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [settingsOpen]);
 
   useEffect(() => {
     if (!createMenuOpen) {
@@ -858,12 +947,20 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     () => new Map(explorerItems.map((item) => [item.key, item])),
     [explorerItems],
   );
-  const activeDragItem =
-    activeDragKey && explorerItemsByKey.has(activeDragKey) ? explorerItemsByKey.get(activeDragKey) ?? null : null;
-  const trashCount = trashItems.length;
+  const selectedItemKeySet = useMemo(() => new Set(selectedItemKeys), [selectedItemKeys]);
+  const activeDragItems = useMemo(
+    () => activeDragKeys.map((key) => explorerItemsByKey.get(key)).filter((item): item is ExplorerItem => Boolean(item)),
+    [activeDragKeys, explorerItemsByKey],
+  );
   const selectedCreateFromTextMode =
     DRAFT_FROM_TEXT_MODE_OPTIONS.find((option) => option.id === createFromTextMode) ??
     DRAFT_FROM_TEXT_MODE_OPTIONS[0];
+  const currentFolderName = currentFolder?.id === rootFolder?.id ? "Writing Desk" : currentFolder?.name ?? "Writing Desk";
+
+  useEffect(() => {
+    setSelectedItemKeys((currentKeys) => currentKeys.filter((key) => explorerItemsByKey.has(key)));
+    setSelectionAnchorKey((currentKey) => (currentKey && explorerItemsByKey.has(currentKey) ? currentKey : null));
+  }, [explorerItemsByKey]);
 
   const createNewFolder = () => {
     if (!currentFolder) {
@@ -899,6 +996,43 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     setCreateError(null);
     setCreateFromTextOpen(true);
   }, []);
+
+  useEffect(() => {
+    if (!settingsOpen && !pendingFolderDeletion && !createFromTextOpen && !trashOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") {
+        return;
+      }
+
+      if (pendingFolderDeletion) {
+        setPendingFolderDeletion(null);
+        return;
+      }
+
+      if (createFromTextOpen) {
+        resetCreateFromText();
+        return;
+      }
+
+      if (trashOpen) {
+        setTrashOpen(false);
+        return;
+      }
+
+      if (settingsOpen) {
+        setSettingsOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [createFromTextOpen, pendingFolderDeletion, resetCreateFromText, settingsOpen, trashOpen]);
 
   const createDraftFromText = async () => {
     if (!currentFolder || !importText.trim()) {
@@ -951,6 +1085,8 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
 
   const openFolder = useCallback((folderId: string) => {
     setCurrentFolderId(folderId);
+    setSelectedItemKeys([]);
+    setSelectionAnchorKey(null);
   }, []);
 
   const openDocument = useCallback(
@@ -1079,38 +1215,102 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     setPendingFolderDeletion(null);
   }, []);
 
-  const handleDragStart = useCallback((event: DragStartEvent) => {
-    setActiveDragKey(String(event.active.id));
+  const handleSelectionModeToggle = useCallback(() => {
+    setSelectionMode((currentValue) => {
+      if (currentValue) {
+        setSelectedItemKeys([]);
+        setSelectionAnchorKey(null);
+      }
+
+      return !currentValue;
+    });
   }, []);
 
+  const handleSelectItem = useCallback(
+    (itemKey: string, interaction: SelectionInteraction) => {
+      const orderedKeys = explorerItems.map((item) => item.key);
+
+      if (interaction.range && selectionAnchorKey) {
+        const rangedKeys = getSelectionRange(orderedKeys, selectionAnchorKey, itemKey);
+
+        setSelectedItemKeys((currentKeys) =>
+          interaction.append ? Array.from(new Set([...currentKeys, ...rangedKeys])) : rangedKeys,
+        );
+        setSelectionAnchorKey(itemKey);
+        return;
+      }
+
+      if (interaction.append) {
+        setSelectedItemKeys((currentKeys) =>
+          currentKeys.includes(itemKey)
+            ? currentKeys.filter((currentKey) => currentKey !== itemKey)
+            : [...currentKeys, itemKey],
+        );
+        setSelectionAnchorKey(itemKey);
+        return;
+      }
+
+      setSelectedItemKeys([itemKey]);
+      setSelectionAnchorKey(itemKey);
+    },
+    [explorerItems, selectionAnchorKey],
+  );
+
+  const handleDragStart = useCallback((event: DragStartEvent) => {
+    const itemKey = event.active.data.current?.itemKey;
+    const dragKeys = Array.isArray(event.active.data.current?.selectedKeys)
+      ? event.active.data.current.selectedKeys.filter((value): value is string => typeof value === "string")
+      : [];
+
+    if (typeof itemKey !== "string") {
+      setActiveDragKeys([]);
+      return;
+    }
+
+    if (selectionMode) {
+      const nextKeys = dragKeys.length > 0 ? dragKeys : [itemKey];
+
+      setSelectedItemKeys(nextKeys);
+      setSelectionAnchorKey(itemKey);
+      setActiveDragKeys(nextKeys);
+      return;
+    }
+
+    setActiveDragKeys([itemKey]);
+  }, [selectionMode]);
+
   const clearActiveDrag = useCallback(() => {
-    setActiveDragKey(null);
+    setActiveDragKeys([]);
   }, []);
 
   const handleDragEnd = useCallback((event: DragEndEvent) => {
     clearActiveDrag();
 
-    const activeType = event.active.data.current?.type;
     const targetType = event.over?.data.current?.type;
-    const documentId = event.active.data.current?.documentId;
-    const activeFolderId = event.active.data.current?.folderId;
     const folderId = event.over?.data.current?.folderId;
+    const draggedKeys = Array.isArray(event.active.data.current?.selectedKeys)
+      ? event.active.data.current.selectedKeys.filter((value): value is string => typeof value === "string")
+      : typeof event.active.data.current?.itemKey === "string"
+        ? [event.active.data.current.itemKey]
+        : [];
 
     if (targetType !== "folder" || typeof folderId !== "string") {
       return;
     }
 
-    if (activeType === "document" && typeof documentId === "string") {
-      moveDocument(documentId, folderId);
-      return;
-    }
+    for (const itemKey of draggedKeys) {
+      if (itemKey.startsWith("document:")) {
+        moveDocument(itemKey.slice("document:".length), folderId);
+        continue;
+      }
 
-    if (activeType === "folder" && typeof activeFolderId === "string") {
-      moveFolder(activeFolderId, folderId);
+      if (itemKey.startsWith("folder:")) {
+        moveFolder(itemKey.slice("folder:".length), folderId);
+      }
     }
   }, [clearActiveDrag, moveDocument, moveFolder]);
 
-  if (!hydrated || !rootFolder || (explorerView === "folders" && !currentFolder)) {
+  if (!hydrated || !rootFolder || !currentFolder) {
     return (
       <main className="min-h-screen bg-paper p-6">
         <div className="border border-line bg-paper-2 p-8 text-sm uppercase tracking-[0.18em] text-muted">
@@ -1137,36 +1337,202 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       </section>
 
       <section className="mx-auto w-full max-w-[1500px] px-6 py-8 lg:px-10">
-        {createFromTextOpen && explorerView === "folders" ? (
-          <div className="mb-6 border border-line bg-paper p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">From a text</div>
-                <div className="mt-1 text-sm text-muted">
-                  Choose whether AI should draft from raw material or mostly preserve an existing essay.
+        <div className="mb-8 flex flex-wrap items-start justify-between gap-6">
+          <div className="max-w-3xl">
+            {breadcrumb.length ? (
+              <nav className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
+                {breadcrumb.map((folder, index) => (
+                  <div className="flex items-center gap-2" key={folder.id}>
+                    <button className="hover:text-ink" onClick={() => openFolder(folder.id)} type="button">
+                      {folder.name}
+                    </button>
+                    {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
+                  </div>
+                ))}
+              </nav>
+            ) : null}
+            <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">{currentFolderName}</h1>
+            {selectionMode ? (
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-base">
+                Select files and folders, then drag them onto a folder to move the batch together.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              className="gap-2 border border-line"
+              onClick={() => setTrashOpen(true)}
+              type="button"
+              variant="line"
+            >
+              <Trash2 className="size-4" />
+              Trash
+            </Button>
+          </div>
+        </div>
+
+        <DndContext onDragCancel={clearActiveDrag} onDragEnd={handleDragEnd} onDragStart={handleDragStart} sensors={sensors}>
+          <div className="overflow-hidden border border-line bg-paper shadow-[0_18px_60px_rgba(36,31,27,0.06)]">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-paper-2 px-5 py-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {parentFolder ? (
+                  <Button
+                    className="gap-2 border border-line"
+                    onClick={() => openFolder(parentFolder.id)}
+                    type="button"
+                    variant="line"
+                  >
+                    <ChevronLeft className="size-4" />
+                    Up
+                  </Button>
+                ) : null}
+                <div className="relative" ref={createMenuRef}>
+                  <button
+                    className="inline-flex size-10 items-center justify-center border border-line bg-paper text-ink transition hover:bg-paper-2"
+                    onClick={() => setCreateMenuOpen((open) => !open)}
+                    type="button"
+                  >
+                    <Plus className="size-4" />
+                  </button>
+                  {createMenuOpen ? (
+                    <div className="absolute left-0 top-full z-20 mt-2 min-w-56 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
+                      <button
+                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                        onClick={() => {
+                          setCreateMenuOpen(false);
+                          createNewDraft();
+                        }}
+                        type="button"
+                      >
+                        New draft
+                      </button>
+                      <button
+                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                        onClick={() => {
+                          openCreateFromText();
+                          setCreateMenuOpen(false);
+                        }}
+                        type="button"
+                      >
+                        Draft from text
+                      </button>
+                      <button
+                        className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                        onClick={() => {
+                          setCreateMenuOpen(false);
+                          createNewFolder();
+                        }}
+                        type="button"
+                      >
+                        New folder
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
+                <Button
+                  className="gap-2 border border-line"
+                  onClick={handleSelectionModeToggle}
+                  type="button"
+                  variant={selectionMode ? "ink" : "line"}
+                >
+                  {selectionMode ? "Done" : "Select"}
+                </Button>
               </div>
-              <Button
-                onClick={resetCreateFromText}
-                type="button"
-                variant="ghost"
-              >
-                Close
-              </Button>
+
+              {selectionMode ? (
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                  Click to select. Double-click to open. Drag onto a folder to move together.
+                </div>
+              ) : null}
             </div>
 
-            <div className="mt-4 space-y-4">
-              <div className="grid gap-3 md:grid-cols-2">
+            <div
+              className="divide-y divide-line"
+              onClick={() => {
+                if (selectionMode) {
+                  setSelectedItemKeys([]);
+                  setSelectionAnchorKey(null);
+                }
+              }}
+            >
+              {explorerItems.map((item) =>
+                item.kind === "folder" ? (
+                  <FolderRow
+                    key={item.id}
+                    description={item.description}
+                    deleteFolderById={removeFolder}
+                    dragSelectionKeys={selectionMode && selectedItemKeySet.has(item.key) ? selectedItemKeys : [item.key]}
+                    hasContent={item.hasContent}
+                    id={item.id}
+                    isSelected={selectedItemKeySet.has(item.key)}
+                    label={item.label}
+                    onActivateFolder={openFolder}
+                    onSelectItem={handleSelectItem}
+                    selectionMode={selectionMode}
+                    updatedLabel={item.updatedLabel}
+                  />
+                ) : (
+                  <DraggableDocumentRow
+                    deleteDocumentById={removeDocument}
+                    dragSelectionKeys={selectionMode && selectedItemKeySet.has(item.key) ? selectedItemKeys : [item.key]}
+                    id={item.id}
+                    isSelected={selectedItemKeySet.has(item.key)}
+                    key={item.id}
+                    label={item.label}
+                    onActivateDocument={openDocument}
+                    onSelectItem={handleSelectItem}
+                    selectionMode={selectionMode}
+                    updatedLabel={item.updatedLabel}
+                  />
+                ),
+              )}
+
+              {explorerItems.length === 0 ? (
+                <div className="px-5 py-10 text-sm text-muted">
+                  This folder is empty. Create a draft or make a subfolder here.
+                </div>
+              ) : null}
+            </div>
+          </div>
+          <DragOverlay dropAnimation={null}>
+            {activeDragItems.length > 0 ? <DragPreview items={activeDragItems} /> : null}
+          </DragOverlay>
+        </DndContext>
+      </section>
+
+      {createFromTextOpen ? (
+        <div className="fixed inset-0 z-40 bg-ink/35 p-3 sm:p-6" onClick={resetCreateFromText}>
+          <div
+            className="mx-auto flex h-full w-full max-w-[1240px] flex-col overflow-hidden border border-line bg-paper shadow-[0_28px_100px_rgba(15,23,42,0.28)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-paper-2 px-6 py-5 lg:px-8">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Draft from text</div>
+                <div className="mt-2 text-2xl font-medium tracking-[-0.02em] text-ink sm:text-3xl">
+                  Bring raw writing in without pushing the explorer down.
+                </div>
+              </div>
+              <button
+                className="inline-flex size-10 items-center justify-center border border-line bg-paper text-muted transition hover:border-ink hover:text-ink"
+                onClick={resetCreateFromText}
+                type="button"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="flex min-h-0 flex-1 flex-col gap-5 px-6 py-5 lg:px-8 lg:py-6">
+              <div className="grid gap-3 lg:grid-cols-2">
                 {DRAFT_FROM_TEXT_MODE_OPTIONS.map((option) => {
                   const active = option.id === createFromTextMode;
 
                   return (
                     <button
                       className={cn(
-                        "border px-4 py-4 text-left transition",
-                        active
-                          ? "border-ink bg-ink text-paper"
-                          : "border-line bg-paper hover:bg-paper-2",
+                        "border px-5 py-5 text-left transition",
+                        active ? "border-ink bg-ink text-paper" : "border-line bg-paper hover:bg-paper-2",
                       )}
                       key={option.id}
                       onClick={() => setCreateFromTextMode(option.id)}
@@ -1174,10 +1540,8 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <div className="text-[11px] uppercase tracking-[0.18em]">
-                            {option.label}
-                          </div>
-                          <div className={cn("mt-2 text-sm", active ? "text-paper/80" : "text-muted")}>
+                          <div className="text-[11px] uppercase tracking-[0.18em]">{option.label}</div>
+                          <div className={cn("mt-3 text-sm leading-6", active ? "text-paper/80" : "text-muted")}>
                             {option.description}
                           </div>
                         </div>
@@ -1188,231 +1552,82 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                           )}
                         />
                       </div>
-                      <div className={cn("mt-4 text-xs leading-5", active ? "text-paper/70" : "text-muted")}>
-                        {option.helper}
-                      </div>
                     </button>
                   );
                 })}
               </div>
+
               <div className="grid gap-2">
                 <label className="text-[11px] uppercase tracking-[0.18em] text-muted" htmlFor="draft-from-text-prompt">
                   Add-on Prompt
                 </label>
-                <Input
-                  id="draft-from-text-prompt"
-                  onChange={(event) => setCreateFromTextPrompt(event.target.value)}
-                  placeholder="Optional: academic essay, personal blog, restrained editorial voice..."
-                  value={createFromTextPrompt}
+                <div className="border border-line bg-paper">
+                  <Input
+                    className="h-12"
+                    id="draft-from-text-prompt"
+                    onChange={(event) => setCreateFromTextPrompt(event.target.value)}
+                    placeholder="Optional: academic essay, personal blog, restrained editorial voice..."
+                    value={createFromTextPrompt}
+                  />
+                </div>
+              </div>
+
+              <div className="min-h-0 flex-1">
+                <Textarea
+                  className="h-full min-h-[360px] resize-none overflow-y-auto border border-line bg-paper px-4 py-4"
+                  onChange={(event) => setImportText(event.target.value)}
+                  placeholder={selectedCreateFromTextMode.placeholder}
+                  value={importText}
                 />
-                <div className="text-xs text-muted">
-                  Use this to steer style and tone. The generated tone metadata will follow it when possible.
-                </div>
               </div>
-              <Textarea
-                className="min-h-40"
-                onChange={(event) => setImportText(event.target.value)}
-                placeholder={selectedCreateFromTextMode.placeholder}
-                value={importText}
-              />
-              {createError ? <div className="text-sm text-muted">{createError}</div> : null}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="max-w-2xl text-xs leading-5 text-muted">
-                  {createFromTextMode === "yap"
-                    ? "Yap Mode writes a fresh structured essay from loose material while keeping the prose flowing naturally."
-                    : "Organize Mode tries to keep the original writing intact and mainly adds structure, titles, and compact labels."}
-                </div>
-                <Button
-                  disabled={!importText.trim() || busyTask === "fromText"}
-                  onClick={createDraftFromText}
-                  type="button"
-                  variant="ink"
-                >
-                  {busyTask === "fromText"
-                    ? "Creating..."
-                    : createFromTextMode === "yap"
-                    ? "Create draft"
-                    : "Organize draft"}
-                </Button>
-              </div>
-            </div>
-          </div>
-        ) : null}
 
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              className="gap-2"
-              onClick={() => {
-                setExplorerView("folders");
-                setCreateMenuOpen(false);
-              }}
-              type="button"
-              variant={explorerView === "folders" ? "ink" : "line"}
-            >
-              <FolderOpen className="size-4" />
-              Workspace
-            </Button>
-            <Button
-              className="gap-2"
-              onClick={() => {
-                setExplorerView("trash");
-                setCreateMenuOpen(false);
-                setCreateFromTextOpen(false);
-              }}
-              type="button"
-              variant={explorerView === "trash" ? "ink" : "line"}
-            >
-              <Trash2 className="size-4" />
-              Trash
-            </Button>
-          </div>
-          {explorerView === "trash" ? (
-            <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-              Items stay here for {TRASH_RETENTION_DAYS} days before automatic deletion.
-            </div>
-          ) : (
-            <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-              {trashCount} {trashCount === 1 ? "item" : "items"} in trash
-            </div>
-          )}
-        </div>
-
-        {explorerView === "folders" ? (
-          <DndContext onDragCancel={clearActiveDrag} onDragEnd={handleDragEnd} onDragStart={handleDragStart} sensors={sensors}>
-            <div className="border border-line bg-paper">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                {createError ? <div className="text-sm text-rose-700">{createError}</div> : <div />}
                 <div className="flex flex-wrap items-center gap-3">
-                  {parentFolder ? (
-                    <Button
-                      className="gap-2"
-                      onClick={() => setCurrentFolderId(parentFolder.id)}
-                      type="button"
-                      variant="soft"
-                    >
-                      <ChevronLeft className="size-4" />
-                      Up
-                    </Button>
-                  ) : null}
-                  <div className="relative" ref={createMenuRef}>
-                    <button
-                      className="inline-flex size-10 items-center justify-center border border-line bg-paper text-ink transition hover:bg-paper-2"
-                      onClick={() => setCreateMenuOpen((open) => !open)}
-                      type="button"
-                    >
-                      <Plus className="size-4" />
-                    </button>
-                    {createMenuOpen ? (
-                      <div className="absolute left-0 top-full z-20 mt-2 min-w-56 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
-                        <button
-                          className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
-                          onClick={() => {
-                            setCreateMenuOpen(false);
-                            setCreateFromTextOpen(false);
-                            createNewDraft();
-                          }}
-                          type="button"
-                        >
-                          New draft
-                        </button>
-                        <button
-                          className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
-                          onClick={() => {
-                            openCreateFromText();
-                            setCreateMenuOpen(false);
-                          }}
-                          type="button"
-                        >
-                          Draft from text
-                        </button>
-                        <button
-                          className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
-                          onClick={() => {
-                            setCreateMenuOpen(false);
-                            createNewFolder();
-                          }}
-                          type="button"
-                        >
-                          New folder
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                  <nav className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
-                    {breadcrumb.length ? (
-                      breadcrumb.map((folder, index) => (
-                        <div key={folder.id} className="flex items-center gap-2">
-                          <button
-                            className="hover:text-ink"
-                            onClick={() => setCurrentFolderId(folder.id)}
-                            type="button"
-                          >
-                            {folder.name}
-                          </button>
-                          {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
-                        </div>
-                      ))
-                    ) : (
-                      <span>All files</span>
-                    )}
-                  </nav>
+                  <Button onClick={resetCreateFromText} type="button" variant="line">
+                    Cancel
+                  </Button>
+                  <Button
+                    disabled={!importText.trim() || busyTask === "fromText"}
+                    onClick={createDraftFromText}
+                    type="button"
+                    variant="ink"
+                  >
+                    {busyTask === "fromText"
+                      ? "Creating..."
+                      : createFromTextMode === "yap"
+                        ? "Create draft"
+                        : "Organize draft"}
+                  </Button>
                 </div>
-
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                  {explorerItems.length} {explorerItems.length === 1 ? "item" : "items"}
-                </div>
-              </div>
-
-              <div className="divide-y divide-line">
-                {explorerItems.map((item) =>
-                  item.kind === "folder" ? (
-                    <FolderRow
-                      key={item.id}
-                      description={item.description}
-                      deleteFolderById={removeFolder}
-                      hasContent={item.hasContent}
-                      id={item.id}
-                      label={item.label}
-                      onOpenFolder={openFolder}
-                      updatedLabel={item.updatedLabel}
-                    />
-                  ) : (
-                    <DraggableDocumentRow
-                      deleteDocumentById={removeDocument}
-                      key={item.id}
-                      id={item.id}
-                      label={item.label}
-                      onOpenDocument={openDocument}
-                      updatedLabel={item.updatedLabel}
-                    />
-                  ),
-                )}
-
-                {explorerItems.length === 0 ? (
-                  <div className="px-5 py-10 text-sm text-muted">
-                    This folder is empty. Create a draft or make a subfolder here.
-                  </div>
-                ) : null}
               </div>
             </div>
-            <DragOverlay dropAnimation={null}>
-              {activeDragItem ? <DragPreview item={activeDragItem} /> : null}
-            </DragOverlay>
-          </DndContext>
-        ) : (
-          <div className="border border-line bg-paper">
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line px-5 py-4">
+          </div>
+        </div>
+      ) : null}
+
+      {trashOpen ? (
+        <div className="fixed inset-0 z-40 bg-ink/35 px-4 py-6 sm:px-6" onClick={() => setTrashOpen(false)}>
+          <div
+            className="mx-auto flex h-full w-full max-w-[1080px] flex-col overflow-hidden border border-line bg-paper shadow-[0_24px_80px_rgba(15,23,42,0.22)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-paper-2 px-6 py-5">
               <div>
                 <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Trash</div>
-                <div className="mt-1 text-sm text-muted">
+                <div className="mt-2 text-sm leading-6 text-muted">
                   Deleted drafts and folders can be restored until the {TRASH_RETENTION_DAYS}-day window ends.
                 </div>
               </div>
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                {trashItems.length} {trashItems.length === 1 ? "item" : "items"}
-              </div>
+              <button
+                className="inline-flex size-10 items-center justify-center border border-line bg-paper text-muted transition hover:border-ink hover:text-ink"
+                onClick={() => setTrashOpen(false)}
+                type="button"
+              >
+                <X className="size-4" />
+              </button>
             </div>
-            <div className="divide-y divide-line">
+            <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-line">
               {trashItems.map((item) => (
                 <TrashRow
                   deletedLabel={item.deletedLabel}
@@ -1434,8 +1649,8 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               ) : null}
             </div>
           </div>
-        )}
-      </section>
+        </div>
+      ) : null}
 
       {settingsOpen ? (
         <div className="fixed inset-0 z-50 bg-paper">
