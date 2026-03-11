@@ -64,7 +64,6 @@ import { captureClientEvent } from "@/lib/analytics";
 import {
   defaultBeatLabel,
   defaultPointLabel,
-  findTextQuoteBounds,
   pointToParagraph,
   resolveCommentRewriteContext,
   resolveSelectionAnchor,
@@ -1365,10 +1364,41 @@ function findReviewSelectionBounds(
     return null;
   }
 
-  const localBounds = findTextQuoteBounds(beat.content, selectedText, {
-    prefixText,
-    suffixText,
+  const matches: Array<{ end: number; start: number }> = [];
+  let searchStart = 0;
+
+  while (searchStart <= beat.content.length) {
+    const index = beat.content.indexOf(selectedText, searchStart);
+
+    if (index < 0) {
+      break;
+    }
+
+    matches.push({
+      end: index + selectedText.length,
+      start: index,
+    });
+    searchStart = index + 1;
+  }
+
+  if (matches.length === 0) {
+    return null;
+  }
+
+  const exactContextMatches = matches.filter((match) => {
+    const candidatePrefix = beat.content.slice(Math.max(0, match.start - prefixText.length), match.start);
+    const candidateSuffix = beat.content.slice(match.end, match.end + suffixText.length);
+    return candidatePrefix === prefixText && candidateSuffix === suffixText;
   });
+
+  const localBounds =
+    exactContextMatches.length === 1
+      ? exactContextMatches[0]
+      : exactContextMatches.length > 1
+        ? null
+        : matches.length === 1 && !prefixText && !suffixText
+          ? matches[0]
+          : null;
 
   if (!localBounds) {
     return null;
@@ -1459,7 +1489,6 @@ function DocumentMetaPanel({
   documentId,
   thesis,
   title,
-  titleDraft,
   toneEditorRows,
   onThesisChange,
   onTitleBlur,
@@ -1470,7 +1499,6 @@ function DocumentMetaPanel({
   documentId: string;
   thesis: string;
   title: string;
-  titleDraft: string | null;
   toneEditorRows: string[];
   onThesisChange: (value: string) => void;
   onTitleBlur: (value: string) => void;
@@ -1484,6 +1512,7 @@ function DocumentMetaPanel({
         <Textarea
           autosize
           className="min-h-0 resize-none px-0 py-2 text-center font-serif tracking-[-0.04em] placeholder:text-[var(--placeholder)]"
+          {...getTrackedHistoryAttributes(`document-title:${documentId}`)}
           onBlur={(event) => {
             onTitleBlur(event.currentTarget.value);
           }}
@@ -1498,7 +1527,7 @@ function DocumentMetaPanel({
             lineHeight: 1.08,
             minHeight: "calc(clamp(2.75rem, 5vw, 4rem) * 1.08 + 1rem)",
           }}
-          value={titleDraft ?? title}
+          value={title}
         />
 
         <div className="space-y-4">
@@ -1594,7 +1623,6 @@ export function WorkspaceShell({
   const [openBlockMenu, setOpenBlockMenu] = useState<BlockMenuState | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [pendingEditorFocus, setPendingEditorFocus] = useState<PendingEditorFocus | null>(null);
-  const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveDragState | null>(null);
   const [activeDropId, setActiveDropId] = useState<string | null>(null);
   const [selectionHighlightSuppressed, setSelectionHighlightSuppressed] = useState(false);
@@ -1644,6 +1672,7 @@ export function WorkspaceShell({
   const acceptSuggestion = useWorkspaceStore((state) => state.acceptSuggestion);
   const undo = useWorkspaceStore((state) => state.undo);
   const redo = useWorkspaceStore((state) => state.redo);
+  const updateDocumentTitle = useWorkspaceStore((state) => state.updateDocumentTitle);
   const canUndo = useWorkspaceStore((state) => state.historyPast.length > 0);
   const canRedo = useWorkspaceStore((state) => state.historyFuture.length > 0);
 
@@ -1855,10 +1884,6 @@ export function WorkspaceShell({
       setActiveCommentOverlay(null);
     }
   }, [activeCommentOverlay, deferredComments]);
-
-  useEffect(() => {
-    setTitleDraft(null);
-  }, [selectedDocument?.id, selectedDocument?.title]);
 
   useEffect(() => {
     if (!activeCommentId) {
@@ -4366,11 +4391,10 @@ export function WorkspaceShell({
                 documentId={selectedDocument.id}
                 onThesisChange={(value) => updateDocumentMeta(selectedDocument.id, { thesis: value })}
                 onTitleBlur={(value) => {
-                  const nextTitle = value.trim() || DEFAULT_DOCUMENT_TITLE;
-                  setTitleDraft(null);
-                  updateDocumentMeta(selectedDocument.id, { title: nextTitle });
+                  updateDocumentTitle(selectedDocument.id, value, { normalize: true });
                 }}
-                onTitleChange={setTitleDraft}
+                onTitleChange={(value) =>
+                  updateDocumentTitle(selectedDocument.id, value, { normalize: false })}
                 onTitleFocus={(event) => {
                   const currentValue = event.currentTarget.value.trim();
 
@@ -4384,7 +4408,6 @@ export function WorkspaceShell({
                 onToneChange={updateToneAtIndex}
                 thesis={selectedDocument.thesis}
                 title={selectedDocument.title}
-                titleDraft={titleDraft}
                 toneEditorRows={toneEditorRows}
               />
 

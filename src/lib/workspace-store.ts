@@ -53,6 +53,10 @@ type WorkspaceHistoryOptions = {
   groupKey?: string;
 };
 
+type DocumentTitleUpdateOptions = {
+  normalize?: boolean;
+};
+
 type SaveCommentOptions = {
   history?: boolean;
 };
@@ -411,6 +415,11 @@ type WorkspaceStore = WorkspaceSnapshot & {
     patch: Partial<WritingDocument["sections"][number]["points"][number]["beats"][number]>,
   ) => void;
   updateDocumentMeta: (documentId: string, patch: DocumentMetaPatch) => void;
+  updateDocumentTitle: (
+    documentId: string,
+    title: string,
+    options?: DocumentTitleUpdateOptions,
+  ) => void;
   updatePointLabel: (documentId: string, sectionId: string, pointId: string, label: string) => void;
   updatePointColor: (documentId: string, sectionId: string, pointId: string, color: PointColor) => void;
   updateRevisionSettings: (patch: Partial<RevisionSettings>) => void;
@@ -1438,6 +1447,21 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
                 : patch.tone !== undefined && patch.title === undefined && patch.thesis === undefined
                   ? { groupKey: `document-tone:${documentId}` }
                   : undefined,
+          ),
+        updateDocumentTitle: (documentId, title, options) =>
+          updateWorkspace(
+            (state) => {
+              const document = findDocument(state, documentId);
+
+              if (!document || document.trashedAt) {
+                return;
+              }
+
+              document.title =
+                options?.normalize === false ? title : title.trim() || DEFAULT_DOCUMENT_TITLE;
+              touchDocument(document);
+            },
+            { groupKey: `document-title:${documentId}` },
           ),
         updatePointLabel: (documentId, sectionId, pointId, label) =>
           updateWorkspace(
