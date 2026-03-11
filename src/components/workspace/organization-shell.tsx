@@ -1651,113 +1651,6 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   return (
     <main className="min-h-screen bg-paper text-ink">
       <section className="mx-auto w-full max-w-[1500px] px-6 py-8 lg:px-10">
-        <div className="mb-8 flex flex-wrap items-start justify-between gap-6">
-          <div className="max-w-3xl">
-            <nav className="flex min-h-[1rem] flex-wrap items-center gap-2 text-[11px] text-muted">
-              {currentFolder?.id !== rootFolder?.id ? (
-                <FolderDropTarget folderId={rootFolder.id} id={`breadcrumb-home:${rootFolder.id}`}>
-                  {({ isOver, setNodeRef }) => (
-                    <div className="flex items-center gap-2">
-                      <button
-                        ref={setNodeRef}
-                        className={cn(
-                          "rounded-sm px-1.5 py-0.5",
-                          !isDragActive && "hover:text-ink",
-                          isOver && "bg-primary-soft text-ink",
-                        )}
-                        onClick={() => openFolder(rootFolder.id)}
-                        type="button"
-                      >
-                        Home
-                      </button>
-                      {breadcrumb.length > 0 ? <ChevronRight className="size-3" /> : null}
-                    </div>
-                  )}
-                </FolderDropTarget>
-              ) : null}
-              {breadcrumb.map((folder, index) => (
-                <FolderDropTarget folderId={folder.id} id={`breadcrumb-folder:${folder.id}`} key={folder.id}>
-                  {({ isOver, setNodeRef }) => (
-                    <div className="flex items-center gap-2">
-                      <button
-                        ref={setNodeRef}
-                        className={cn(
-                          "rounded-sm px-1.5 py-0.5",
-                          !isDragActive && "hover:text-ink",
-                          isOver && "bg-primary-soft text-ink",
-                        )}
-                        onClick={() => openFolder(folder.id)}
-                        type="button"
-                      >
-                        {folder.name}
-                      </button>
-                      {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
-                    </div>
-                  )}
-                </FolderDropTarget>
-              ))}
-            </nav>
-            {currentFolder && currentFolder.id !== rootFolder?.id ? (
-              <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">
-                {isEditingCurrentFolderName ? (
-                  <InlineRenameField
-                    ariaLabel="Rename current folder"
-                    className="text-inherit"
-                    onCancel={cancelCurrentFolderRename}
-                    onChange={setCurrentFolderNameDraft}
-                    onCommit={commitCurrentFolderRename}
-                    value={currentFolderNameDraft}
-                  />
-                ) : (
-                  <button
-                    className="text-left outline-none"
-                    onClick={() => {
-                      setIsEditingCurrentFolderName(true);
-                      setCurrentFolderNameDraft(currentFolder.name);
-                    }}
-                    style={{ font: "inherit" }}
-                    type="button"
-                  >
-                    {currentFolderName}
-                  </button>
-                )}
-              </h1>
-            ) : (
-              <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">{currentFolderName}</h1>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
-            <div className="relative" ref={settingsMenuRef}>
-              <IconButton ariaLabel="Open settings" onClick={() => setSettingsMenuOpen((open) => !open)} suppressHover={isDragActive}>
-                <Cog className="size-4" />
-              </IconButton>
-              <div className="absolute right-0 top-full z-30 mt-2 min-w-40">
-                <AnimatedMenu open={settingsMenuOpen}>
-                  <div className="divide-y divide-line">
-                    <MenuItemButton
-                      onClick={() => {
-                        setSettingsMenuOpen(false);
-                        setTrashOpen(true);
-                      }}
-                    >
-                      Trash
-                    </MenuItemButton>
-                    <MenuItemButton
-                      onClick={() => {
-                        setSettingsMenuOpen(false);
-                        setAccountOpen(true);
-                      }}
-                    >
-                      Account
-                    </MenuItemButton>
-                  </div>
-                </AnimatedMenu>
-              </div>
-            </div>
-          </div>
-        </div>
-
         <DndContext
           collisionDetection={pointerWithin}
           onDragCancel={clearActiveDrag}
@@ -1765,6 +1658,112 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           onDragStart={handleDragStart}
           sensors={sensors}
         >
+          <div className="mb-8 flex flex-wrap items-start justify-between gap-6">
+            <div className="max-w-3xl">
+              <nav className="flex min-h-[1rem] flex-wrap items-center gap-2 text-[11px] text-muted">
+                {currentFolder?.id !== rootFolder?.id ? (
+                  <FolderDropTarget folderId={rootFolder.id} id={`breadcrumb-home:${rootFolder.id}`}>
+                    {({ isOver, setNodeRef }) => (
+                      <div className="flex items-center gap-2">
+                        <button
+                          ref={setNodeRef}
+                          className={cn(
+                            "rounded-sm px-1.5 py-0.5",
+                            !isDragActive && "hover:text-ink",
+                            isOver && "bg-primary-soft text-ink",
+                          )}
+                          onClick={() => openFolder(rootFolder.id)}
+                          type="button"
+                        >
+                          Home
+                        </button>
+                        {breadcrumb.length > 0 ? <ChevronRight className="size-3" /> : null}
+                      </div>
+                    )}
+                  </FolderDropTarget>
+                ) : null}
+                {breadcrumb.map((folder, index) => (
+                  <FolderDropTarget folderId={folder.id} id={`breadcrumb-folder:${folder.id}`} key={folder.id}>
+                    {({ isOver, setNodeRef }) => (
+                      <div className="flex items-center gap-2">
+                        <button
+                          ref={setNodeRef}
+                          className={cn(
+                            "rounded-sm px-1.5 py-0.5",
+                            !isDragActive && "hover:text-ink",
+                            isOver && "bg-primary-soft text-ink",
+                          )}
+                          onClick={() => openFolder(folder.id)}
+                          type="button"
+                        >
+                          {folder.name}
+                        </button>
+                        {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
+                      </div>
+                    )}
+                  </FolderDropTarget>
+                ))}
+              </nav>
+              {currentFolder && currentFolder.id !== rootFolder?.id ? (
+                <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">
+                  {isEditingCurrentFolderName ? (
+                    <InlineRenameField
+                      ariaLabel="Rename current folder"
+                      className="text-inherit"
+                      onCancel={cancelCurrentFolderRename}
+                      onChange={setCurrentFolderNameDraft}
+                      onCommit={commitCurrentFolderRename}
+                      value={currentFolderNameDraft}
+                    />
+                  ) : (
+                    <button
+                      className="text-left outline-none"
+                      onClick={() => {
+                        setIsEditingCurrentFolderName(true);
+                        setCurrentFolderNameDraft(currentFolder.name);
+                      }}
+                      style={{ font: "inherit" }}
+                      type="button"
+                    >
+                      {currentFolderName}
+                    </button>
+                  )}
+                </h1>
+              ) : (
+                <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">{currentFolderName}</h1>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
+              <div className="relative" ref={settingsMenuRef}>
+                <IconButton ariaLabel="Open settings" onClick={() => setSettingsMenuOpen((open) => !open)} suppressHover={isDragActive}>
+                  <Cog className="size-4" />
+                </IconButton>
+                <div className="absolute right-0 top-full z-30 mt-2 min-w-40">
+                  <AnimatedMenu open={settingsMenuOpen}>
+                    <div className="divide-y divide-line">
+                      <MenuItemButton
+                        onClick={() => {
+                          setSettingsMenuOpen(false);
+                          setTrashOpen(true);
+                        }}
+                      >
+                        Trash
+                      </MenuItemButton>
+                      <MenuItemButton
+                        onClick={() => {
+                          setSettingsMenuOpen(false);
+                          setAccountOpen(true);
+                        }}
+                      >
+                        Account
+                      </MenuItemButton>
+                    </div>
+                  </AnimatedMenu>
+                </div>
+              </div>
+            </div>
+          </div>
           <div className="border border-line bg-paper shadow-[0_18px_60px_rgba(36,31,27,0.06)]">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-paper-2 px-5 py-4">
               <div className="flex flex-wrap items-center gap-2">
