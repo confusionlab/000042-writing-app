@@ -9,6 +9,7 @@ import { useAction } from "convex/react";
 import {
   DndContext,
   DragOverlay,
+  type Modifier,
   PointerSensor,
   type DragStartEvent,
   type DragEndEvent,
@@ -106,6 +107,12 @@ type InlineRenameFieldProps = {
   onChange: (value: string) => void;
   onCommit: () => void;
   value: string;
+};
+
+type FolderDropTargetProps = {
+  children: (state: { isOver: boolean }) => ReactNode;
+  folderId: string;
+  id: string;
 };
 
 const DRAFT_FROM_TEXT_MODE_OPTIONS: DraftFromTextModeOption[] = [
@@ -211,6 +218,18 @@ function InlineRenameField({
   );
 }
 
+function FolderDropTarget({ children, folderId, id }: FolderDropTargetProps) {
+  const { isOver, setNodeRef } = useDroppable({
+    data: {
+      folderId,
+      type: "folder",
+    },
+    id,
+  });
+
+  return <div ref={setNodeRef}>{children({ isOver })}</div>;
+}
+
 function FolderRowPreview({
   description,
   isSelected = false,
@@ -275,6 +294,7 @@ const FolderRow = memo(function FolderRow({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const dropDisabled = selectionMode && isSelected;
   const { attributes, isDragging, listeners, setNodeRef: setDraggableNodeRef } = useDraggable({
     data: {
       folderId: id,
@@ -289,6 +309,7 @@ const FolderRow = memo(function FolderRow({
       folderId: id,
       type: "folder",
     },
+    disabled: dropDisabled,
     id: `folder:${id}`,
   });
 
@@ -698,21 +719,18 @@ function DragPreview({ items }: { items: ExplorerItem[] }) {
     }
 
     return (
-      <div className="inline-flex w-fit max-w-[520px] items-center justify-between gap-4 border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
+      <div className="inline-flex w-fit max-w-[520px] items-center gap-4 border border-line bg-paper px-5 py-4 opacity-50 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
         {item.kind === "folder" ? (
           <FolderRowPreview description={item.description} label={item.label} />
         ) : (
           <DocumentRowPreview label={item.label} />
         )}
-        <div className="shrink-0 text-[11px] text-muted">
-          {item.updatedLabel}
-        </div>
       </div>
     );
   }
 
   return (
-    <div className="inline-flex w-fit max-w-[520px] flex-col border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
+    <div className="inline-flex w-fit max-w-[520px] flex-col border border-line bg-paper px-5 py-4 opacity-50 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
       <div className="text-lg font-medium text-ink">{items.length} items</div>
       <div className="mt-4 space-y-2">
         {items.slice(0, 3).map((item) => (
@@ -742,6 +760,28 @@ function getSelectionRange(orderedKeys: string[], fromKey: string, toKey: string
   const [rangeStart, rangeEnd] = startIndex <= endIndex ? [startIndex, endIndex] : [endIndex, startIndex];
 
   return orderedKeys.slice(rangeStart, rangeEnd + 1);
+}
+
+function getEventClientCoordinates(event: Event | null): { x: number; y: number } | null {
+  if (!event) {
+    return null;
+  }
+
+  if (typeof TouchEvent !== "undefined" && event instanceof TouchEvent) {
+    const touch = event.touches[0] ?? event.changedTouches[0];
+
+    if (!touch) {
+      return null;
+    }
+
+    return { x: touch.clientX, y: touch.clientY };
+  }
+
+  if ("clientX" in event && "clientY" in event) {
+    return { x: Number(event.clientX), y: Number(event.clientY) };
+  }
+
+  return null;
 }
 
 const todayTimeFormatter = new Intl.DateTimeFormat("en", {
@@ -923,6 +963,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const createMenuRef = useRef<HTMLDivElement | null>(null);
+  const explorerListRef = useRef<HTMLDivElement | null>(null);
   const settingsMenuRef = useRef<HTMLDivElement | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
@@ -1083,6 +1124,24 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const activeDragItems = useMemo(
     () => activeDragKeys.map((key) => explorerItemsByKey.get(key)).filter((item): item is ExplorerItem => Boolean(item)),
     [activeDragKeys, explorerItemsByKey],
+  );
+  const dragOverlayModifiers = useMemo<Modifier[]>(
+    () => [
+      ({ activeNodeRect, activatorEvent, transform }) => {
+        const coordinates = getEventClientCoordinates(activatorEvent);
+
+        if (!activeNodeRect || !coordinates) {
+          return transform;
+        }
+
+        return {
+          ...transform,
+          x: transform.x + coordinates.x - activeNodeRect.left,
+          y: transform.y + coordinates.y - activeNodeRect.top,
+        };
+      },
+    ],
+    [],
   );
   const selectedCreateFromTextMode =
     DRAFT_FROM_TEXT_MODE_OPTIONS.find((option) => option.id === createFromTextMode) ??
@@ -1399,6 +1458,28 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     };
   }, [selectionMode]);
 
+  useEffect(() => {
+    if (!selectionMode) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (explorerListRef.current?.contains(event.target as Node)) {
+        return;
+      }
+
+      setSelectionMode(false);
+      setSelectedItemKeys([]);
+      setSelectionAnchorKey(null);
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [selectionMode]);
+
   const startRenameItem = useCallback((itemKey: string, value: string) => {
     setEditingItemKey(itemKey);
     setEditingItemValue(value);
@@ -1546,20 +1627,36 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           <div className="max-w-3xl">
             <nav className="flex min-h-[1rem] flex-wrap items-center gap-2 text-[11px] text-muted">
               {currentFolder?.id !== rootFolder?.id ? (
-                <div className="flex items-center gap-2">
-                  <button className="hover:text-ink" onClick={() => rootFolder && openFolder(rootFolder.id)} type="button">
-                    Home
-                  </button>
-                  {breadcrumb.length > 0 ? <ChevronRight className="size-3" /> : null}
-                </div>
+                <FolderDropTarget folderId={rootFolder.id} id={`breadcrumb-home:${rootFolder.id}`}>
+                  {({ isOver }) => (
+                    <div className="flex items-center gap-2">
+                      <button
+                        className={cn("rounded-sm px-1 hover:text-ink", isOver && "bg-sage-soft text-ink")}
+                        onClick={() => openFolder(rootFolder.id)}
+                        type="button"
+                      >
+                        Home
+                      </button>
+                      {breadcrumb.length > 0 ? <ChevronRight className="size-3" /> : null}
+                    </div>
+                  )}
+                </FolderDropTarget>
               ) : null}
               {breadcrumb.map((folder, index) => (
-                <div className="flex items-center gap-2" key={folder.id}>
-                  <button className="hover:text-ink" onClick={() => openFolder(folder.id)} type="button">
-                    {folder.name}
-                  </button>
-                  {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
-                </div>
+                <FolderDropTarget folderId={folder.id} id={`breadcrumb-folder:${folder.id}`} key={folder.id}>
+                  {({ isOver }) => (
+                    <div className="flex items-center gap-2">
+                      <button
+                        className={cn("rounded-sm px-1 hover:text-ink", isOver && "bg-sage-soft text-ink")}
+                        onClick={() => openFolder(folder.id)}
+                        type="button"
+                      >
+                        {folder.name}
+                      </button>
+                      {index < breadcrumb.length - 1 ? <ChevronRight className="size-3" /> : null}
+                    </div>
+                  )}
+                </FolderDropTarget>
               ))}
             </nav>
             {currentFolder && currentFolder.id !== rootFolder?.id ? (
@@ -1628,13 +1725,17 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-paper-2 px-5 py-4">
               <div className="flex flex-wrap items-center gap-2">
                 {parentFolder ? (
-                  <IconButton
-                    ariaLabel="Go up"
-                    className="text-ink"
-                    onClick={() => openFolder(parentFolder.id)}
-                  >
-                    <ArrowLeft className="size-4" />
-                  </IconButton>
+                  <FolderDropTarget folderId={parentFolder.id} id={`parent-folder:${parentFolder.id}`}>
+                    {({ isOver }) => (
+                      <IconButton
+                        ariaLabel="Go up"
+                        className={cn("text-ink", isOver && "bg-sage-soft text-ink")}
+                        onClick={() => openFolder(parentFolder.id)}
+                      >
+                        <ArrowLeft className="size-4" />
+                      </IconButton>
+                    )}
+                  </FolderDropTarget>
                 ) : null}
                 <div className="relative" ref={createMenuRef}>
                   <IconButton ariaLabel="Open create menu" className="text-ink" onClick={() => setCreateMenuOpen((open) => !open)}>
@@ -1690,6 +1791,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
             </div>
 
             <div
+              ref={explorerListRef}
               className="divide-y divide-line"
               onClick={() => {
                 if (selectionMode) {
@@ -1749,7 +1851,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               ) : null}
             </div>
           </div>
-          <DragOverlay dropAnimation={null}>
+          <DragOverlay dropAnimation={null} modifiers={dragOverlayModifiers}>
             {activeDragItems.length > 0 ? <DragPreview items={activeDragItems} /> : null}
           </DragOverlay>
         </DndContext>
