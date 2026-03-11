@@ -17,7 +17,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { ChevronLeft, ChevronRight, Cog, Ellipsis, FileText, FolderOpen, Plus, RotateCcw, SquareCheck, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Cog, Ellipsis, FileText, FolderOpen, Plus, RotateCcw, SquareCheck, Trash2, X } from "lucide-react";
 
 import { api } from "../../../convex/_generated/api";
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
@@ -104,16 +104,34 @@ const DRAFT_FROM_TEXT_MODE_OPTIONS: DraftFromTextModeOption[] = [
   },
 ];
 
+function SelectionCheckbox({ checked }: { checked: boolean }) {
+  return (
+    <div
+      className={cn(
+        "inline-flex size-4 shrink-0 items-center justify-center border transition",
+        checked ? "border-ink bg-ink text-paper" : "border-line bg-paper",
+      )}
+    >
+      {checked ? <Check className="size-3" /> : null}
+    </div>
+  );
+}
+
 function FolderRowPreview({
   description,
+  isSelected = false,
   label,
+  selectionMode = false,
 }: {
   description?: string;
+  isSelected?: boolean;
   label: string;
+  selectionMode?: boolean;
 }) {
   return (
     <>
       <div className="min-w-0 flex items-center gap-3">
+        {selectionMode ? <SelectionCheckbox checked={isSelected} /> : null}
         <FolderOpen className="size-4 shrink-0 text-muted" />
         <div className="min-w-0">
           <div className="truncate font-medium">{label}</div>
@@ -205,7 +223,6 @@ const FolderRow = memo(function FolderRow({
       className={cn(
         "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2 active:cursor-grabbing",
         isDragging && "opacity-35",
-        isSelected && "bg-sky-soft/70",
         isOver && "bg-sage-soft",
       )}
       onClick={(event) => {
@@ -243,7 +260,12 @@ const FolderRow = memo(function FolderRow({
       {...listeners}
       {...attributes}
     >
-      <FolderRowPreview description={description} label={label} />
+      <FolderRowPreview
+        description={description}
+        isSelected={isSelected}
+        label={label}
+        selectionMode={selectionMode}
+      />
       <div className="flex shrink-0 items-center gap-3">
         <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
           {updatedLabel}
@@ -285,12 +307,17 @@ const FolderRow = memo(function FolderRow({
 });
 
 function DocumentRowPreview({
+  isSelected = false,
   label,
+  selectionMode = false,
 }: {
+  isSelected?: boolean;
   label: string;
+  selectionMode?: boolean;
 }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 flex items-center gap-3">
+      {selectionMode ? <SelectionCheckbox checked={isSelected} /> : null}
       <div className="truncate font-medium">{label}</div>
     </div>
   );
@@ -361,7 +388,6 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
       className={cn(
         "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2 active:cursor-grabbing",
         isDragging && "opacity-35",
-        isSelected && "bg-sky-soft/70",
       )}
       onClick={(event) => {
         event.stopPropagation();
@@ -398,7 +424,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
       {...listeners}
       {...attributes}
     >
-      <DocumentRowPreview label={label} />
+      <DocumentRowPreview isSelected={isSelected} label={label} selectionMode={selectionMode} />
       <div className="flex shrink-0 items-center gap-3">
         <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
           {updatedLabel}
@@ -1238,24 +1264,16 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       if (interaction.range && selectionAnchorKey) {
         const rangedKeys = getSelectionRange(orderedKeys, selectionAnchorKey, itemKey);
 
-        setSelectedItemKeys((currentKeys) =>
-          interaction.append ? Array.from(new Set([...currentKeys, ...rangedKeys])) : rangedKeys,
-        );
+        setSelectedItemKeys((currentKeys) => Array.from(new Set([...currentKeys, ...rangedKeys])));
         setSelectionAnchorKey(itemKey);
         return;
       }
 
-      if (interaction.append) {
-        setSelectedItemKeys((currentKeys) =>
-          currentKeys.includes(itemKey)
-            ? currentKeys.filter((currentKey) => currentKey !== itemKey)
-            : [...currentKeys, itemKey],
-        );
-        setSelectionAnchorKey(itemKey);
-        return;
-      }
-
-      setSelectedItemKeys([itemKey]);
+      setSelectedItemKeys((currentKeys) =>
+        currentKeys.includes(itemKey)
+          ? currentKeys.filter((currentKey) => currentKey !== itemKey)
+          : [...currentKeys, itemKey],
+      );
       setSelectionAnchorKey(itemKey);
     },
     [explorerItems, selectionAnchorKey],
