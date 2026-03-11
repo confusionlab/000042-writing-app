@@ -50,7 +50,7 @@ export function WorkspaceSync({ convexEnabled }: { convexEnabled: boolean }) {
         ? normalizeWorkspaceSnapshot({
             ...remoteSnapshot,
             version: WORKSPACE_SNAPSHOT_VERSION,
-          } satisfies WorkspaceSnapshot)
+          } as WorkspaceSnapshot)
         : undefined,
     [remoteSnapshot],
   );
