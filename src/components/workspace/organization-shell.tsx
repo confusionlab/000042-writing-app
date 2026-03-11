@@ -65,7 +65,6 @@ type ExplorerItem =
       updatedLabel: string;
     };
 
-type SettingsTab = "account" | "ai";
 type DraftFromTextModeOption = {
   description: string;
   id: OutlineMode;
@@ -673,94 +672,6 @@ function getTrashFolderSublabel(folder: Folder, folders: Folder[], documents: Wr
   return parts.length > 0 ? parts.join(" and ") : "Empty folder";
 }
 
-function SettingsTabButton({
-  active,
-  children,
-  onClick,
-}: {
-  active: boolean;
-  children: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      className={cn(
-        "border px-3 py-2 text-[11px] transition",
-        active
-          ? "border-ink bg-ink text-paper"
-          : "border-line bg-paper text-muted hover:border-ink hover:text-ink",
-      )}
-      onClick={onClick}
-      type="button"
-    >
-      {children}
-    </button>
-  );
-}
-
-function AiSettingsPanel({
-  autoGenerateSuggestions,
-  onModeChange,
-  onOptionsPerCommentChange,
-  optionsPerComment,
-}: {
-  autoGenerateSuggestions: boolean;
-  onModeChange: (value: boolean) => void;
-  onOptionsPerCommentChange: (value: number) => void;
-  optionsPerComment: number;
-}) {
-  return (
-    <div className="space-y-5">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_240px]">
-        <div className="space-y-3">
-          <div className="text-[11px] text-muted">AI suggestion mode</div>
-          <div className="grid gap-3 md:grid-cols-2">
-            <button
-              className={cn(
-                "border px-4 py-4 text-left transition",
-                autoGenerateSuggestions
-                  ? "border-sage-line bg-sage-soft"
-                  : "border-line bg-paper hover:bg-paper-2",
-              )}
-              onClick={() => onModeChange(true)}
-              type="button"
-            >
-              <div className="text-[11px] text-muted">Instant</div>
-              <div className="mt-2 text-sm font-medium text-ink">Generate suggestions as soon as a comment is added.</div>
-            </button>
-            <button
-              className={cn(
-                "border px-4 py-4 text-left transition",
-                !autoGenerateSuggestions
-                  ? "border-sky-line bg-sky-soft"
-                  : "border-line bg-paper hover:bg-paper-2",
-              )}
-              onClick={() => onModeChange(false)}
-              type="button"
-            >
-              <div className="text-[11px] text-muted">Batch</div>
-              <div className="mt-2 text-sm font-medium text-ink">Create comments first, then generate suggestions only when requested.</div>
-            </button>
-          </div>
-        </div>
-
-        <div className="border border-line bg-paper-2 p-4">
-          <div className="text-[11px] text-muted">Number of suggestions</div>
-          <div className="mt-2 text-sm text-muted">How many rewrite options AI should return for each comment.</div>
-          <Input
-            className="mt-4"
-            max={5}
-            min={3}
-            onChange={(event) => onOptionsPerCommentChange(Number(event.target.value))}
-            type="number"
-            value={String(optionsPerComment)}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function AccountSettingsPanel({ clerkEnabled }: { clerkEnabled: boolean }) {
   const { isSignedIn } = useAuth();
 
@@ -828,8 +739,6 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const moveFolder = useWorkspaceStore((state) => state.moveFolder);
   const restoreDocument = useWorkspaceStore((state) => state.restoreDocument);
   const restoreFolder = useWorkspaceStore((state) => state.restoreFolder);
-  const settings = useWorkspaceStore((state) => state.settings);
-  const updateRevisionSettings = useWorkspaceStore((state) => state.updateRevisionSettings);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
@@ -840,7 +749,6 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [createError, setCreateError] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<"fromText" | null>(null);
   const [activeDragKeys, setActiveDragKeys] = useState<string[]>([]);
-  const [activeSettingsTab, setActiveSettingsTab] = useState<SettingsTab>("ai");
   const [pendingFolderDeletion, setPendingFolderDeletion] = useState<{
     folderId: string;
     folderName: string;
@@ -854,17 +762,6 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [trashOpen, setTrashOpen] = useState(false);
   const createMenuRef = useRef<HTMLDivElement | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
-
-  const settingsTabs = useMemo<SettingsTab[]>(
-    () => (serviceStatus.clerk ? ["ai", "account"] : ["ai"]),
-    [serviceStatus.clerk],
-  );
-
-  useEffect(() => {
-    if (!settingsTabs.includes(activeSettingsTab)) {
-      setActiveSettingsTab(settingsTabs[0] ?? "ai");
-    }
-  }, [activeSettingsTab, settingsTabs]);
 
   useEffect(() => {
     if (!createMenuOpen) {
@@ -1280,6 +1177,26 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     });
   }, []);
 
+  const moveSelectionToTrash = useCallback(() => {
+    if (selectedItemKeys.length === 0) {
+      return;
+    }
+
+    selectedItemKeys.forEach((itemKey) => {
+      if (itemKey.startsWith("document:")) {
+        deleteDocument(itemKey.slice("document:".length));
+        return;
+      }
+
+      if (itemKey.startsWith("folder:")) {
+        deleteFolder(itemKey.slice("folder:".length));
+      }
+    });
+
+    setSelectedItemKeys([]);
+    setSelectionAnchorKey(null);
+  }, [deleteDocument, deleteFolder, selectedItemKeys]);
+
   const handleSelectItem = useCallback(
     (itemKey: string, interaction: SelectionInteraction) => {
       const orderedKeys = explorerItems.map((item) => item.key);
@@ -1445,6 +1362,11 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                {selectionMode && selectedItemKeys.length > 0 ? (
+                  <IconButton ariaLabel="Move selected items to trash" className="text-ink" onClick={moveSelectionToTrash}>
+                    <Trash2 className="size-4" />
+                  </IconButton>
+                ) : null}
                 <IconButton
                   active={selectionMode}
                   ariaLabel={selectionMode ? "Exit select mode" : "Enter select mode"}
@@ -1452,9 +1374,6 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   onClick={handleSelectionModeToggle}
                 >
                   <SquareCheck className="size-4" />
-                </IconButton>
-                <IconButton ariaLabel="Open trash" className="text-ink" onClick={() => setTrashOpen(true)}>
-                  <Trash2 className="size-4" />
                 </IconButton>
               </div>
             </div>
@@ -1658,51 +1577,44 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
             <div className="flex items-center justify-between border-b border-line bg-paper-2 px-6 py-5 lg:px-10">
               <div>
                 <div className="text-[11px] text-muted">Settings</div>
-                <div className="mt-1 text-sm text-muted">
-                  Manage your account and default AI revision behavior.
-                </div>
+                <div className="mt-1 text-sm text-muted">Manage your account and workspace tools.</div>
               </div>
               <IconButton ariaLabel="Close settings" onClick={() => setSettingsOpen(false)}>
                 <X className="size-4" />
               </IconButton>
             </div>
 
-            <div className="grid min-h-0 flex-1 lg:grid-cols-[280px_minmax(0,1fr)]">
-              <aside className="border-b border-line bg-paper-2 p-6 lg:border-b-0 lg:border-r lg:p-8">
-                <div className="flex flex-wrap gap-2 lg:flex-col">
-                  <SettingsTabButton active={activeSettingsTab === "ai"} onClick={() => setActiveSettingsTab("ai")}>
-                    AI
-                  </SettingsTabButton>
-                  {serviceStatus.clerk ? (
-                    <SettingsTabButton
-                      active={activeSettingsTab === "account"}
-                      onClick={() => setActiveSettingsTab("account")}
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 lg:px-10 lg:py-8">
+              <div className="space-y-8">
+                <section className="space-y-4">
+                  <div>
+                    <div className="text-xl font-medium tracking-[-0.02em] text-ink">Trash</div>
+                    <div className="mt-1 text-sm text-muted">
+                      Review deleted drafts and folders, then restore anything you still need.
+                    </div>
+                  </div>
+                  <div className="border border-line bg-paper-2 px-5 py-5">
+                    <Button
+                      onClick={() => {
+                        setSettingsOpen(false);
+                        setTrashOpen(true);
+                      }}
+                      type="button"
+                      variant="line"
                     >
-                      ConFusion Lab Account
-                    </SettingsTabButton>
-                  ) : null}
-                </div>
-              </aside>
+                      Open trash
+                    </Button>
+                  </div>
+                </section>
 
-              <div className="min-h-0 overflow-y-auto px-6 py-6 lg:px-10 lg:py-8">
-                {activeSettingsTab === "ai" ? (
-                  <AiSettingsPanel
-                    autoGenerateSuggestions={settings.autoGenerateSuggestions}
-                    onModeChange={(autoGenerateSuggestions) =>
-                      updateRevisionSettings({
-                        autoGenerateSuggestions,
-                      })
-                    }
-                    onOptionsPerCommentChange={(optionsPerComment) =>
-                      updateRevisionSettings({
-                        optionsPerComment,
-                      })
-                    }
-                    optionsPerComment={settings.optionsPerComment}
-                  />
-                ) : (
-                  <AccountSettingsPanel clerkEnabled={serviceStatus.clerk} />
-                )}
+                {serviceStatus.clerk ? (
+                  <section className="space-y-4">
+                    <div>
+                      <div className="text-xl font-medium tracking-[-0.02em] text-ink">ConFusion Lab Account</div>
+                    </div>
+                    <AccountSettingsPanel clerkEnabled={serviceStatus.clerk} />
+                  </section>
+                ) : null}
               </div>
             </div>
           </div>

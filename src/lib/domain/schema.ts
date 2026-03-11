@@ -146,7 +146,7 @@ export const workspaceSnapshotSchema = z.object({
   folders: z.array(folderSchema).default([]),
   settings: revisionSettingsSchema.default({
     autoGenerateSuggestions: true,
-    optionsPerComment: 4,
+    optionsPerComment: 3,
     preferredModel: "google/gemini-2.5-flash-lite",
   }),
   suggestions: z.array(suggestionSchema).default([]),

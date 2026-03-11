@@ -188,6 +188,7 @@ const POINT_COLOR_STYLES: Record<PointColor, { border: string; label: string; hi
 };
 
 const MODE_TOGGLE_ANIMATION_MS = 320;
+const COMMENT_SUGGESTION_OPTION_COUNT = 3;
 const MODE_OPTIONS: Array<{ label: string; value: EditorMode }> = [
   { label: "Outline", value: "outline" },
   { label: "Draft", value: "draft" },
@@ -1609,7 +1610,7 @@ function DocumentMetaPanel({
               className="min-h-0 resize-none px-0 py-0 font-serif placeholder:text-[var(--placeholder)]"
               {...getTrackedHistoryAttributes(`document-thesis:${documentId}`)}
               onChange={(event) => onThesisChange(event.target.value)}
-              placeholder="State the document's thesis in one or two sentences."
+              placeholder="Concisely state your goal."
               rows={1}
               style={{
                 fontFamily: "var(--font-serif)",
@@ -1777,7 +1778,6 @@ export function WorkspaceShell({
   const documents = useWorkspaceStore((state) => state.documents);
   const comments = useWorkspaceStore((state) => state.comments);
   const suggestions = useWorkspaceStore((state) => state.suggestions);
-  const settings = useWorkspaceStore((state) => state.settings);
   const updateDocumentMeta = useWorkspaceStore((state) => state.updateDocumentMeta);
   const updateSectionTitle = useWorkspaceStore((state) => state.updateSectionTitle);
   const updatePointLabel = useWorkspaceStore((state) => state.updatePointLabel);
@@ -2961,24 +2961,17 @@ export function WorkspaceShell({
       documentId: selectedDocument.id,
       id: createId("comment"),
       instruction: selectionInstruction.trim(),
-      optionCount: settings.optionsPerComment,
+      optionCount: COMMENT_SUGGESTION_OPTION_COUNT,
       origin: "user",
       pointId: selection.pointId,
       sectionId: selection.sectionId,
       status: "open",
-      suggestionStatus: settings.autoGenerateSuggestions ? "pending" : "idle",
+      suggestionStatus: "pending",
       updatedAt: stampNow(),
     };
 
     saveComment(comment);
     captureClientEvent("comment_created", { mode: "polish" });
-
-    if (!settings.autoGenerateSuggestions) {
-      setSelectionInstruction("");
-      setSelection(null);
-      setActiveCommentOverlay(null);
-      return;
-    }
 
     await generateSuggestionsForComment(comment, {
       onSuccess: () => {
@@ -2999,7 +2992,7 @@ export function WorkspaceShell({
       const result: ReviewResult = await reviewDocument({
         customPrompt: customPrompt || undefined,
         documentTitle: selectedDocument.title,
-        optionCount: settings.optionsPerComment,
+        optionCount: COMMENT_SUGGESTION_OPTION_COUNT,
         points: currentReviewPointSnapshots,
         thesis: selectedDocument.thesis,
         tone: selectedDocument.tone,
@@ -3037,12 +3030,12 @@ export function WorkspaceShell({
           documentId: selectedDocument.id,
           id: commentId,
           instruction: entry.instruction,
-          optionCount: settings.optionsPerComment,
+          optionCount: COMMENT_SUGGESTION_OPTION_COUNT,
           origin: "ai",
           pointId: entry.pointId,
           sectionId: entry.sectionId,
           status: "open",
-          suggestionStatus: settings.autoGenerateSuggestions ? "pending" : "idle",
+          suggestionStatus: "pending",
           updatedAt: timestamp,
         };
 
@@ -3066,7 +3059,7 @@ export function WorkspaceShell({
       setBusyTask(null);
     }
 
-    if (createdComments.length > 0 && settings.autoGenerateSuggestions) {
+    if (createdComments.length > 0) {
       void generateSuggestionsForComments(createdComments);
     }
   };
@@ -4075,15 +4068,14 @@ export function WorkspaceShell({
                             dragging={Boolean(activeDrag)}
                             dragHandleProps={{ attributes, listeners }}
                             menu={
-                              <>
+                              <div className="divide-y divide-line">
                                 <MenuItemButton onClick={() => handleDuplicateSections(sectionMenuIds)} shortcut={duplicateShortcutLabel}>
                                   Duplicate
                                 </MenuItemButton>
-                                <div className="border-t border-line" />
                                 <MenuItemButton destructive onClick={() => handleDeleteSections(sectionMenuIds)} shortcut="Del">
                                   Delete
                                 </MenuItemButton>
-                              </>
+                              </div>
                             }
                             menuOpen={
                               openBlockMenu?.kind === "section" && openBlockMenu.sectionId === section.id
@@ -4199,7 +4191,7 @@ export function WorkspaceShell({
                                       listeners: pointListeners,
                                   }}
                                   menu={
-                                    <>
+                                    <div className="divide-y divide-line">
                                       <div className="px-3 py-3">
                                         <div className="mx-auto grid w-fit grid-cols-3 gap-3">
                                           {POINT_COLOR_ORDER.map((color) => {
@@ -4239,7 +4231,6 @@ export function WorkspaceShell({
                                           })}
                                         </div>
                                       </div>
-                                      <div className="border-t border-line" />
                                       <MenuItemButton onClick={() => handleDuplicatePoints(pointMenuIds)} shortcut={duplicateShortcutLabel}>
                                         Duplicate
                                       </MenuItemButton>
@@ -4252,7 +4243,7 @@ export function WorkspaceShell({
                                       >
                                         Delete
                                       </MenuItemButton>
-                                    </>
+                                    </div>
                                   }
                                     menuOpen={
                                       openBlockMenu?.kind === "point" && openBlockMenu.pointId === point.id
@@ -4431,7 +4422,7 @@ export function WorkspaceShell({
                                                   listeners: beatListeners,
                                                 }}
                                                 menu={
-                                                  <>
+                                                  <div className="divide-y divide-line">
                                                     <MenuItemButton
                                                       disabled={beatBreakTargets.length === 0}
                                                       onClick={() => {
@@ -4453,7 +4444,6 @@ export function WorkspaceShell({
                                                     >
                                                       Line-break after
                                                     </MenuItemButton>
-                                                    <div className="border-t border-line" />
                                                     <MenuItemButton onClick={() => handleDuplicateBeats(beatMenuIds)} shortcut={duplicateShortcutLabel}>
                                                       Duplicate
                                                     </MenuItemButton>
@@ -4470,7 +4460,7 @@ export function WorkspaceShell({
                                                     >
                                                       Delete
                                                     </MenuItemButton>
-                                                  </>
+                                                  </div>
                                                 }
                                                 menuOpen={
                                                   openBlockMenu?.kind === "beat" && openBlockMenu.beatId === beat.id

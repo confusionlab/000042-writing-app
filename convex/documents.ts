@@ -71,7 +71,7 @@ export const getWorkspace = query({
       folders,
       settings: settings?.settings ?? {
         autoGenerateSuggestions: true,
-        optionsPerComment: 4,
+        optionsPerComment: 3,
         preferredModel: "google/gemini-2.5-flash-lite",
       },
       suggestions,

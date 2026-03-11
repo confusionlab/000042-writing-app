@@ -77,7 +77,7 @@ function createInitialWorkspace(): WorkspaceSnapshot {
       folders: [createFolderRecord("Workspace", "sage")],
       settings: {
         autoGenerateSuggestions: true,
-        optionsPerComment: 4,
+        optionsPerComment: 3,
         preferredModel: "google/gemini-2.5-flash-lite",
       },
       suggestions: [],
@@ -93,7 +93,7 @@ function parseWorkspaceSnapshot(value: Partial<WorkspaceSnapshot> | undefined): 
     folders: value?.folders ?? [],
     settings: value?.settings ?? {
       autoGenerateSuggestions: true,
-      optionsPerComment: 4,
+      optionsPerComment: 3,
       preferredModel: "google/gemini-2.5-flash-lite",
     },
     suggestions: value?.suggestions ?? [],
