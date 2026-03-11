@@ -757,9 +757,11 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedItemKeys, setSelectedItemKeys] = useState<string[]>([]);
   const [selectionAnchorKey, setSelectionAnchorKey] = useState<string | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const createMenuRef = useRef<HTMLDivElement | null>(null);
+  const settingsMenuRef = useRef<HTMLDivElement | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   useEffect(() => {
@@ -779,6 +781,24 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       window.removeEventListener("pointerdown", handlePointerDown);
     };
   }, [createMenuOpen]);
+
+  useEffect(() => {
+    if (!settingsMenuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!settingsMenuRef.current?.contains(event.target as Node)) {
+        setSettingsMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [settingsMenuOpen]);
 
   const activeFolders = useMemo(() => folders.filter((folder) => !folder.trashedAt), [folders]);
   const activeDocuments = useMemo(() => documents.filter((document) => !document.trashedAt), [documents]);
@@ -948,7 +968,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   }, []);
 
   useEffect(() => {
-    if (!settingsOpen && !pendingFolderDeletion && !createFromTextOpen && !trashOpen) {
+    if (!settingsMenuOpen && !accountOpen && !pendingFolderDeletion && !createFromTextOpen && !trashOpen) {
       return;
     }
 
@@ -972,8 +992,13 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         return;
       }
 
-      if (settingsOpen) {
-        setSettingsOpen(false);
+      if (accountOpen) {
+        setAccountOpen(false);
+        return;
+      }
+
+      if (settingsMenuOpen) {
+        setSettingsMenuOpen(false);
       }
     };
 
@@ -982,7 +1007,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [createFromTextOpen, pendingFolderDeletion, resetCreateFromText, settingsOpen, trashOpen]);
+  }, [accountOpen, createFromTextOpen, pendingFolderDeletion, resetCreateFromText, settingsMenuOpen, trashOpen]);
 
   const createDraftFromText = async () => {
     if (!currentFolder || !importText.trim()) {
@@ -1307,9 +1332,33 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-3">
             <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
-            <IconButton ariaLabel="Open settings" onClick={() => setSettingsOpen(true)}>
-              <Cog className="size-4" />
-            </IconButton>
+            <div className="relative" ref={settingsMenuRef}>
+              <IconButton ariaLabel="Open settings" onClick={() => setSettingsMenuOpen((open) => !open)}>
+                <Cog className="size-4" />
+              </IconButton>
+              <div className="absolute right-0 top-full z-30 mt-2 min-w-40">
+                <AnimatedMenu open={settingsMenuOpen}>
+                  <div className="divide-y divide-line">
+                    <MenuItemButton
+                      onClick={() => {
+                        setSettingsMenuOpen(false);
+                        setTrashOpen(true);
+                      }}
+                    >
+                      Trash bin
+                    </MenuItemButton>
+                    <MenuItemButton
+                      onClick={() => {
+                        setSettingsMenuOpen(false);
+                        setAccountOpen(true);
+                      }}
+                    >
+                      Account
+                    </MenuItemButton>
+                  </div>
+                </AnimatedMenu>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1574,51 +1623,22 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         </div>
       ) : null}
 
-      {settingsOpen ? (
-        <div className="fixed inset-0 z-50 bg-paper">
-          <div className="flex h-full min-h-0 flex-col">
-            <div className="flex items-center justify-between border-b border-line bg-paper-2 px-6 py-5 lg:px-10">
+      {accountOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 px-4 py-6" onClick={() => setAccountOpen(false)}>
+          <div
+            className="max-h-[min(88vh,920px)] w-full max-w-[980px] overflow-hidden border border-line bg-paper shadow-[0_24px_80px_rgba(15,23,42,0.22)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-line bg-paper-2 px-6 py-5">
               <div>
-                <div className="text-[11px] text-muted">Settings</div>
-                <div className="mt-1 text-sm text-muted">Manage your account and workspace tools.</div>
+                <div className="text-2xl font-medium tracking-[-0.02em] text-ink">Account</div>
               </div>
-              <IconButton ariaLabel="Close settings" onClick={() => setSettingsOpen(false)}>
+              <IconButton ariaLabel="Close account" onClick={() => setAccountOpen(false)}>
                 <X className="size-4" />
               </IconButton>
             </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 lg:px-10 lg:py-8">
-              <div className="space-y-8">
-                <section className="space-y-4">
-                  <div>
-                    <div className="text-xl font-medium tracking-[-0.02em] text-ink">Trash</div>
-                    <div className="mt-1 text-sm text-muted">
-                      Review deleted drafts and folders, then restore anything you still need.
-                    </div>
-                  </div>
-                  <div className="border border-line bg-paper-2 px-5 py-5">
-                    <Button
-                      onClick={() => {
-                        setSettingsOpen(false);
-                        setTrashOpen(true);
-                      }}
-                      type="button"
-                      variant="line"
-                    >
-                      Open trash
-                    </Button>
-                  </div>
-                </section>
-
-                {serviceStatus.clerk ? (
-                  <section className="space-y-4">
-                    <div>
-                      <div className="text-xl font-medium tracking-[-0.02em] text-ink">ConFusion Lab Account</div>
-                    </div>
-                    <AccountSettingsPanel clerkEnabled={serviceStatus.clerk} />
-                  </section>
-                ) : null}
-              </div>
+            <div className="max-h-[calc(min(88vh,920px)-84px)] overflow-y-auto p-6">
+              <AccountSettingsPanel clerkEnabled={serviceStatus.clerk} />
             </div>
           </div>
         </div>
