@@ -17,7 +17,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { ChevronLeft, ChevronRight, Cog, Ellipsis, FileText, FolderOpen, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cog, Ellipsis, FileText, FolderOpen, Plus, RotateCcw, SquareCheck, Trash2, X } from "lucide-react";
 
 import { api } from "../../../convex/_generated/api";
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
@@ -221,14 +221,6 @@ const FolderRow = memo(function FolderRow({
 
         handleOpen();
       }}
-      onDoubleClick={(event) => {
-        if (!selectionMode) {
-          return;
-        }
-
-        event.stopPropagation();
-        handleOpen();
-      }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) {
           return;
@@ -254,7 +246,7 @@ const FolderRow = memo(function FolderRow({
       <FolderRowPreview description={description} label={label} />
       <div className="flex shrink-0 items-center gap-3">
         <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
-          Updated {updatedLabel}
+          {updatedLabel}
         </div>
         <div className="relative" ref={menuRef}>
           <button
@@ -298,8 +290,7 @@ function DocumentRowPreview({
   label: string;
 }) {
   return (
-    <div className="min-w-0 flex items-center gap-3">
-      <FileText className="size-4 shrink-0 text-muted" />
+    <div className="min-w-0">
       <div className="truncate font-medium">{label}</div>
     </div>
   );
@@ -385,14 +376,6 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
 
         handleOpen();
       }}
-      onDoubleClick={(event) => {
-        if (!selectionMode) {
-          return;
-        }
-
-        event.stopPropagation();
-        handleOpen();
-      }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) {
           return;
@@ -418,7 +401,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
       <DocumentRowPreview label={label} />
       <div className="flex shrink-0 items-center gap-3">
         <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
-          Updated {updatedLabel}
+          {updatedLabel}
         </div>
         <div className="relative" ref={menuRef}>
           <button
@@ -515,7 +498,7 @@ function DragPreview({ items }: { items: ExplorerItem[] }) {
           <DocumentRowPreview label={item.label} />
         )}
         <div className="shrink-0 text-[11px] uppercase tracking-[0.16em] text-muted">
-          Updated {item.updatedLabel}
+          {item.updatedLabel}
         </div>
       </div>
     );
@@ -553,6 +536,28 @@ function getSelectionRange(orderedKeys: string[], fromKey: string, toKey: string
   const [rangeStart, rangeEnd] = startIndex <= endIndex ? [startIndex, endIndex] : [endIndex, startIndex];
 
   return orderedKeys.slice(rangeStart, rangeEnd + 1);
+}
+
+const todayTimeFormatter = new Intl.DateTimeFormat("en", {
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+const dateOnlyFormatter = new Intl.DateTimeFormat("en", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+function formatExplorerTimestamp(value: string) {
+  const date = new Date(value);
+  const now = new Date();
+  const isToday =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  return isToday ? todayTimeFormatter.format(date) : dateOnlyFormatter.format(date);
 }
 
 function findRootFolder(folders: Folder[]) {
@@ -905,14 +910,14 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         key: `folder:${folder.id}`,
         kind: "folder" as const,
         label: folder.name,
-        updatedLabel: formatTimestamp(folder.updatedAt),
+        updatedLabel: formatExplorerTimestamp(folder.updatedAt),
       })),
       ...currentDocuments.map((document) => ({
         id: document.id,
         key: `document:${document.id}`,
         kind: "document" as const,
         label: document.title,
-        updatedLabel: formatTimestamp(document.updatedAt),
+        updatedLabel: formatExplorerTimestamp(document.updatedAt),
       })),
     ],
     [activeDocuments, childFolderIdsByParent, childFolders, currentDocuments],
@@ -1322,20 +1327,6 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
 
   return (
     <main className="min-h-screen bg-paper text-ink">
-      <section className="border-b border-line bg-paper-2">
-        <div className="mx-auto flex w-full max-w-[1500px] flex-wrap items-center justify-between gap-4 px-6 py-6 lg:px-10">
-          <button
-            className="inline-flex size-10 items-center justify-center border border-line bg-paper text-muted transition hover:border-ink hover:text-ink"
-            onClick={() => setSettingsOpen(true)}
-            type="button"
-          >
-            <Cog className="size-4" />
-          </button>
-
-          <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
-        </div>
-      </section>
-
       <section className="mx-auto w-full max-w-[1500px] px-6 py-8 lg:px-10">
         <div className="mb-8 flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-3xl">
@@ -1352,28 +1343,21 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               </nav>
             ) : null}
             <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">{currentFolderName}</h1>
-            {selectionMode ? (
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-                Select files and folders, then drag them onto a folder to move the batch together.
-              </p>
-            ) : null}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              className="gap-2 border border-line"
-              onClick={() => setTrashOpen(true)}
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
+            <button
+              className="inline-flex size-10 items-center justify-center border border-line bg-paper text-muted transition hover:border-ink hover:text-ink"
+              onClick={() => setSettingsOpen(true)}
               type="button"
-              variant="line"
             >
-              <Trash2 className="size-4" />
-              Trash
-            </Button>
+              <Cog className="size-4" />
+            </button>
           </div>
         </div>
 
         <DndContext onDragCancel={clearActiveDrag} onDragEnd={handleDragEnd} onDragStart={handleDragStart} sensors={sensors}>
-          <div className="overflow-hidden border border-line bg-paper shadow-[0_18px_60px_rgba(36,31,27,0.06)]">
+          <div className="border border-line bg-paper shadow-[0_18px_60px_rgba(36,31,27,0.06)]">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-paper-2 px-5 py-4">
               <div className="flex flex-wrap items-center gap-2">
                 {parentFolder ? (
@@ -1430,21 +1414,30 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     </div>
                   ) : null}
                 </div>
-                <Button
-                  className="gap-2 border border-line"
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  aria-label={selectionMode ? "Exit select mode" : "Enter select mode"}
+                  className={cn(
+                    "inline-flex size-10 items-center justify-center border transition",
+                    selectionMode
+                      ? "border-ink bg-ink text-paper"
+                      : "border-line bg-paper text-ink hover:bg-paper-2",
+                  )}
                   onClick={handleSelectionModeToggle}
                   type="button"
-                  variant={selectionMode ? "ink" : "line"}
                 >
-                  {selectionMode ? "Done" : "Select"}
-                </Button>
+                  <SquareCheck className="size-4" />
+                </button>
+                <button
+                  aria-label="Open trash"
+                  className="inline-flex size-10 items-center justify-center border border-line bg-paper text-ink transition hover:bg-paper-2"
+                  onClick={() => setTrashOpen(true)}
+                  type="button"
+                >
+                  <Trash2 className="size-4" />
+                </button>
               </div>
-
-              {selectionMode ? (
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                  Click to select. Double-click to open. Drag onto a folder to move together.
-                </div>
-              ) : null}
             </div>
 
             <div
