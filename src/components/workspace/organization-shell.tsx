@@ -1897,7 +1897,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       {accountOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 px-4 py-6" onClick={() => setAccountOpen(false)}>
           <div
-            className="max-h-[min(88vh,920px)] w-full max-w-[980px] overflow-auto"
+            className="max-h-[min(88vh,920px)] w-full max-w-[980px] overflow-visible"
             onClick={(event) => event.stopPropagation()}
           >
             <AccountSettingsPanel clerkEnabled={serviceStatus.clerk} />
