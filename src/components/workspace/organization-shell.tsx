@@ -327,7 +327,7 @@ const FolderRow = memo(function FolderRow({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2 active:cursor-grabbing",
+        "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left outline-none transition hover:bg-paper-2 focus-visible:outline-none active:cursor-grabbing",
         isDragging && "opacity-35",
         isOver && "bg-sage-soft",
       )}
@@ -533,7 +533,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2 active:cursor-grabbing",
+        "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left outline-none transition hover:bg-paper-2 focus-visible:outline-none active:cursor-grabbing",
         isDragging && "opacity-35",
       )}
       onClick={(event) => {
