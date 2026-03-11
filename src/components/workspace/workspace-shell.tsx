@@ -182,6 +182,7 @@ const POINT_COLOR_STYLES: Record<PointColor, { border: string; label: string; hi
 };
 
 const MODE_TOGGLE_ANIMATION_MS = 320;
+const MENU_ANIMATION_MS = 200;
 const MODE_OPTIONS: Array<{ label: string; value: EditorMode }> = [
   { label: "Outline", value: "outline" },
   { label: "Draft", value: "draft" },
@@ -201,6 +202,53 @@ const DOCUMENT_SECTIONS_BODY_ATTR = "data-document-sections-body";
 const SECTION_POINTS_BODY_ATTR = "data-section-points-body";
 const POINT_BEATS_BODY_ATTR = "data-point-beats-body";
 type EditorBlockRole = "section" | "point" | "beat" | "beat-body";
+
+function useAnimatedMenuPresence(open: boolean) {
+  const [shouldRender, setShouldRender] = useState(open);
+  const [phase, setPhase] = useState<"open" | "closed">(open ? "open" : "closed");
+
+  useEffect(() => {
+    let firstFrame: number | null = null;
+    let secondFrame: number | null = null;
+    let timeout: number | null = null;
+
+    if (open) {
+      firstFrame = window.requestAnimationFrame(() => {
+        setShouldRender(true);
+        setPhase("closed");
+        secondFrame = window.requestAnimationFrame(() => {
+          setPhase("open");
+        });
+      });
+    } else if (shouldRender) {
+      firstFrame = window.requestAnimationFrame(() => {
+        setPhase("closed");
+      });
+      timeout = window.setTimeout(() => {
+        setShouldRender(false);
+      }, MENU_ANIMATION_MS);
+    }
+
+    return () => {
+      if (firstFrame !== null) {
+        window.cancelAnimationFrame(firstFrame);
+      }
+
+      if (secondFrame !== null) {
+        window.cancelAnimationFrame(secondFrame);
+      }
+
+      if (timeout !== null) {
+        window.clearTimeout(timeout);
+      }
+    };
+  }, [open, shouldRender]);
+
+  return {
+    menuStateClass: phase === "open" ? "is-open" : "is-closed",
+    shouldRender,
+  };
+}
 
 function isVisibleEditorBlock(element: HTMLElement) {
   return element.getClientRects().length > 0;
@@ -841,6 +889,8 @@ function BlockControls({
     listeners: Record<string, unknown> | undefined;
   };
 }) {
+  const { menuStateClass, shouldRender } = useAnimatedMenuPresence(Boolean(menuOpen));
+
   return (
     <div
       ref={containerRef}
@@ -870,9 +920,16 @@ function BlockControls({
           selected={selected}
           onClick={onMenuToggle}
         />
-        {menuOpen && menu ? (
-          <div className="workspace-menu-pop-right-center absolute right-full top-1/2 z-[60] mr-[6px] min-w-52 -translate-y-1/2 border border-line bg-paper shadow-[0_12px_36px_rgba(15,23,42,0.12)]">
-            {menu}
+        {shouldRender && menu ? (
+          <div className="absolute right-full top-1/2 z-[60] mr-[6px] min-w-52 -translate-y-1/2">
+            <div
+              className={cn(
+                "workspace-menu-pop-right-center border border-line bg-paper shadow-[0_12px_36px_rgba(15,23,42,0.12)]",
+                menuStateClass,
+              )}
+            >
+              {menu}
+            </div>
           </div>
         ) : null}
       </div>
@@ -1685,6 +1742,7 @@ export function WorkspaceShell({
   const updateDocumentTitle = useWorkspaceStore((state) => state.updateDocumentTitle);
   const canUndo = useWorkspaceStore((state) => state.historyPast.length > 0);
   const canRedo = useWorkspaceStore((state) => state.historyFuture.length > 0);
+  const exportMenuPresence = useAnimatedMenuPresence(exportMenuOpen);
 
   const activeDocuments = useMemo(
     () => documents.filter((document) => !document.trashedAt),
@@ -4224,7 +4282,6 @@ export function WorkspaceShell({
                                                             { leadingBreak: !breakAfterEnabled },
                                                           );
                                                         });
-                                                        setOpenBlockMenu(null);
                                                       }}
                                                       selected={breakAfterEnabled}
                                                     >
@@ -4483,8 +4540,13 @@ export function WorkspaceShell({
                 >
                   <Upload className="size-4" />
                 </Button>
-                {exportMenuOpen ? (
-                  <div className="workspace-menu-pop-top-right absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
+                {exportMenuPresence.shouldRender ? (
+                  <div
+                    className={cn(
+                      "workspace-menu-pop-top-right absolute right-0 top-full z-20 mt-2 min-w-44 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]",
+                      exportMenuPresence.menuStateClass,
+                    )}
+                  >
                     {[
                       { label: "Markdown", value: "markdown" as const },
                       { label: "Plain text", value: "plain" as const },
