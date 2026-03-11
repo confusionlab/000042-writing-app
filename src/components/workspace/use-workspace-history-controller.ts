@@ -16,6 +16,7 @@ import {
   isTrackedHistoryTarget,
   resolveHistoryTargetKey,
 } from "@/lib/workspace/history-targets";
+import { useWorkspaceStore } from "@/lib/workspace-store";
 
 const CARET_NAVIGATION_KEYS = new Set([
   "ArrowDown",
@@ -30,16 +31,24 @@ const CARET_NAVIGATION_KEYS = new Set([
 
 type PendingCaretRestore =
   | {
+      mode: "absolute";
+      end: number;
+      start: number;
+      target: { kind: "history-target"; value: string };
+    }
+  | {
+      mode: "text-control";
+      absolute?: false;
       direction: "backward" | "forward" | "none";
       end: number;
-      mode: "text-control";
       start: number;
       target: { kind: "history-target"; value: string };
       text: string;
     }
   | {
-      end: number;
       mode: "contenteditable";
+      absolute?: false;
+      end: number;
       start: number;
       target: { kind: "history-target"; value: string };
       text: string;
@@ -179,6 +188,7 @@ export function useWorkspaceHistoryController({
   const activeHistoryTargetRef = useRef<string | null>(null);
   const pendingCaretRestoreRef = useRef<PendingCaretRestore | null>(null);
   const [caretRestoreVersion, setCaretRestoreVersion] = useState(0);
+  const setActiveHistoryTarget = useWorkspaceStore((state) => state.setActiveHistoryTarget);
 
   const capturePendingCaretRestore = useCallback(() => {
     const activeElement = document.activeElement;
@@ -237,6 +247,20 @@ export function useWorkspaceHistoryController({
       return false;
     }
 
+    const historySelection = useWorkspaceStore.getState().takePendingHistorySelection();
+
+    if (historySelection) {
+      pendingCaretRestoreRef.current = {
+        end: historySelection.end,
+        mode: "absolute",
+        start: historySelection.start,
+        target: {
+          kind: "history-target",
+          value: historySelection.target,
+        },
+      };
+    }
+
     setCaretRestoreVersion((value) => value + 1);
     return true;
   }, [capturePendingCaretRestore, redo, undo]);
@@ -287,6 +311,7 @@ export function useWorkspaceHistoryController({
       if (activeHistoryTargetRef.current !== nextTargetKey) {
         resetHistoryMerge();
         activeHistoryTargetRef.current = nextTargetKey;
+        setActiveHistoryTarget(nextTargetKey);
       }
     };
 
@@ -307,6 +332,7 @@ export function useWorkspaceHistoryController({
 
       if (activeHistoryTargetRef.current === currentTargetKey) {
         activeHistoryTargetRef.current = null;
+        setActiveHistoryTarget(null);
       }
     };
 
@@ -317,7 +343,7 @@ export function useWorkspaceHistoryController({
       window.removeEventListener("focusin", handleFocusIn, true);
       window.removeEventListener("focusout", handleFocusOut, true);
     };
-  }, [resetHistoryMerge]);
+  }, [resetHistoryMerge, setActiveHistoryTarget]);
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
@@ -364,37 +390,46 @@ export function useWorkspaceHistoryController({
 
     target.focus({ preventScroll: true });
 
-    if (
-      pendingCaretRestore.mode === "text-control" &&
-      (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement)
-    ) {
+    if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) {
       const maxLength = target.value.length;
-      const start = Math.min(
-        mapOffsetThroughEdit(pendingCaretRestore.text, target.value, pendingCaretRestore.start),
-        maxLength,
+      const start = pendingCaretRestore.mode === "absolute"
+        ? Math.min(pendingCaretRestore.start, maxLength)
+        : Math.min(
+            mapOffsetThroughEdit(pendingCaretRestore.text, target.value, pendingCaretRestore.start),
+            maxLength,
+          );
+      const end = pendingCaretRestore.mode === "absolute"
+        ? Math.min(pendingCaretRestore.end, maxLength)
+        : Math.min(
+            mapOffsetThroughEdit(pendingCaretRestore.text, target.value, pendingCaretRestore.end),
+            maxLength,
+          );
+      target.setSelectionRange(
+        start,
+        end,
+        pendingCaretRestore.mode === "text-control" ? pendingCaretRestore.direction : "none",
       );
-      const end = Math.min(
-        mapOffsetThroughEdit(pendingCaretRestore.text, target.value, pendingCaretRestore.end),
-        maxLength,
-      );
-      target.setSelectionRange(start, end, pendingCaretRestore.direction);
       pendingCaretRestoreRef.current = null;
       return;
     }
 
-    if (pendingCaretRestore.mode === "contenteditable" && target.isContentEditable) {
+    if (target.isContentEditable) {
       const nextText = target.textContent ?? "";
       const textLength = nextText.length;
       restoreContentEditableSelection(
         target,
-        Math.min(
-          mapOffsetThroughEdit(pendingCaretRestore.text, nextText, pendingCaretRestore.start),
-          textLength,
-        ),
-        Math.min(
-          mapOffsetThroughEdit(pendingCaretRestore.text, nextText, pendingCaretRestore.end),
-          textLength,
-        ),
+        pendingCaretRestore.mode === "absolute"
+          ? Math.min(pendingCaretRestore.start, textLength)
+          : Math.min(
+              mapOffsetThroughEdit(pendingCaretRestore.text, nextText, pendingCaretRestore.start),
+              textLength,
+            ),
+        pendingCaretRestore.mode === "absolute"
+          ? Math.min(pendingCaretRestore.end, textLength)
+          : Math.min(
+              mapOffsetThroughEdit(pendingCaretRestore.text, nextText, pendingCaretRestore.end),
+              textLength,
+            ),
       );
     }
 

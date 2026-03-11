@@ -42,11 +42,19 @@ type WorkspaceDataState = Pick<
 type WorkspaceHistoryEntry = {
   inversePatches: Patch[];
   patches: Patch[];
+  redoSelection: WorkspaceHistorySelection | null;
+  undoSelection: WorkspaceHistorySelection | null;
 };
 
 type WorkspaceHistoryGroup = {
   key: string;
   timestamp: number;
+};
+
+type WorkspaceHistorySelection = {
+  end: number;
+  start: number;
+  target: string;
 };
 
 type WorkspaceHistoryOptions = {
@@ -127,6 +135,8 @@ function mergeHistoryEntry(
   return {
     inversePatches: [...nextEntry.inversePatches, ...previousEntry.inversePatches],
     patches: [...previousEntry.patches, ...nextEntry.patches],
+    redoSelection: nextEntry.redoSelection,
+    undoSelection: previousEntry.undoSelection,
   };
 }
 
@@ -140,6 +150,165 @@ function findSection(document: WritingDocument, sectionId: string) {
 
 function findPoint(document: WritingDocument, sectionId: string, pointId: string) {
   return findSection(document, sectionId)?.points.find((point) => point.id === pointId);
+}
+
+function findDocumentById(state: WorkspaceDataState, documentId: string) {
+  return state.documents.find((document) => document.id === documentId);
+}
+
+function findSectionById(state: WorkspaceDataState, sectionId: string) {
+  for (const document of state.documents) {
+    const section = document.sections.find((candidate) => candidate.id === sectionId);
+
+    if (section) {
+      return section;
+    }
+  }
+
+  return null;
+}
+
+function findPointById(state: WorkspaceDataState, pointId: string) {
+  for (const document of state.documents) {
+    for (const section of document.sections) {
+      const point = section.points.find((candidate) => candidate.id === pointId);
+
+      if (point) {
+        return point;
+      }
+    }
+  }
+
+  return null;
+}
+
+function findBeatById(state: WorkspaceDataState, beatId: string) {
+  for (const document of state.documents) {
+    for (const section of document.sections) {
+      for (const point of section.points) {
+        const beat = point.beats.find((candidate) => candidate.id === beatId);
+
+        if (beat) {
+          return beat;
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function resolveHistoryTargetText(state: WorkspaceDataState, target: string) {
+  if (target.startsWith("document-title:")) {
+    return findDocumentById(state, target.slice("document-title:".length))?.title ?? null;
+  }
+
+  if (target.startsWith("document-thesis:")) {
+    return findDocumentById(state, target.slice("document-thesis:".length))?.thesis ?? null;
+  }
+
+  if (target.startsWith("document-tone:")) {
+    const payload = target.slice("document-tone:".length);
+    const separatorIndex = payload.lastIndexOf(":");
+
+    if (separatorIndex < 0) {
+      return null;
+    }
+
+    const documentId = payload.slice(0, separatorIndex);
+    const toneIndex = Number.parseInt(payload.slice(separatorIndex + 1), 10);
+
+    if (Number.isNaN(toneIndex)) {
+      return null;
+    }
+
+    return findDocumentById(state, documentId)?.tone[toneIndex] ?? "";
+  }
+
+  if (target.startsWith("section:")) {
+    return findSectionById(state, target.slice("section:".length))?.title ?? null;
+  }
+
+  if (target.startsWith("point:")) {
+    return findPointById(state, target.slice("point:".length))?.label ?? "";
+  }
+
+  if (target.startsWith("beat-body:")) {
+    return findBeatById(state, target.slice("beat-body:".length))?.content ?? null;
+  }
+
+  if (target.startsWith("beat:")) {
+    return findBeatById(state, target.slice("beat:".length))?.label ?? "";
+  }
+
+  if (target.startsWith("polish-point:")) {
+    const point = findPointById(state, target.slice("polish-point:".length));
+    return point ? pointToParagraph(point).text : null;
+  }
+
+  return null;
+}
+
+function deriveHistorySelection(text: string, editEnd: number, target: string): WorkspaceHistorySelection {
+  const offset = Math.min(Math.max(editEnd, 0), text.length);
+
+  return {
+    end: offset,
+    start: offset,
+    target,
+  };
+}
+
+function deriveHistorySelections(
+  previousState: WorkspaceDataState,
+  nextState: WorkspaceDataState,
+  target: string | null,
+) {
+  if (!target) {
+    return {
+      redoSelection: null,
+      undoSelection: null,
+    };
+  }
+
+  const previousText = resolveHistoryTargetText(previousState, target);
+  const nextText = resolveHistoryTargetText(nextState, target);
+
+  if (previousText == null || nextText == null) {
+    return {
+      redoSelection: null,
+      undoSelection: null,
+    };
+  }
+
+  const maxSharedPrefix = Math.min(previousText.length, nextText.length);
+  let prefixLength = 0;
+
+  while (
+    prefixLength < maxSharedPrefix &&
+    previousText[prefixLength] === nextText[prefixLength]
+  ) {
+    prefixLength += 1;
+  }
+
+  let suffixLength = 0;
+  const maxSharedSuffix = Math.min(
+    previousText.length - prefixLength,
+    nextText.length - prefixLength,
+  );
+
+  while (
+    suffixLength < maxSharedSuffix &&
+    previousText[previousText.length - 1 - suffixLength] ===
+      nextText[nextText.length - 1 - suffixLength]
+  ) {
+    suffixLength += 1;
+  }
+
+  return {
+    redoSelection: deriveHistorySelection(nextText, nextText.length - suffixLength, target),
+    undoSelection: deriveHistorySelection(previousText, previousText.length - suffixLength, target),
+  };
 }
 
 function chooseNearbySafePointColor(
@@ -231,6 +400,7 @@ function applyWorkspaceHistory(
   const nextEntry = {
     inversePatches,
     patches,
+    ...deriveHistorySelections(currentSnapshot, nextSnapshot, state.activeHistoryTarget),
   } satisfies WorkspaceHistoryEntry;
 
   const nextHistoryPast = shouldMerge
@@ -261,10 +431,12 @@ function restoreWorkspaceFromHistory(state: WorkspaceStore, direction: "undo" | 
 
     return {
       ...state,
+      activeHistoryTarget: entry.undoSelection?.target ?? null,
       ...normalizeWorkspaceSnapshot(applyPatches(currentSnapshot, entry.inversePatches)),
       historyFuture: [entry, ...state.historyFuture].slice(0, HISTORY_LIMIT),
       historyPast: state.historyPast.slice(0, -1),
       lastHistoryGroup: null,
+      pendingHistorySelection: entry.undoSelection,
     } satisfies WorkspaceStore;
   }
 
@@ -276,10 +448,12 @@ function restoreWorkspaceFromHistory(state: WorkspaceStore, direction: "undo" | 
 
   return {
     ...state,
+    activeHistoryTarget: entry.redoSelection?.target ?? null,
     ...normalizeWorkspaceSnapshot(applyPatches(currentSnapshot, entry.patches)),
     historyFuture: state.historyFuture.slice(1),
     historyPast: trimHistory([...state.historyPast, entry]),
     lastHistoryGroup: null,
+    pendingHistorySelection: entry.redoSelection,
   } satisfies WorkspaceStore;
 }
 
@@ -324,6 +498,7 @@ function collectFolderTreeIds(folders: Folder[], folderId: string) {
 
 type WorkspaceStore = WorkspaceSnapshot & {
   acceptSuggestion: (suggestionId: string) => void;
+  activeHistoryTarget: string | null;
   addBeat: (documentId: string, sectionId: string, pointId: string) => string | null;
   insertBeatAfter: (
     documentId: string,
@@ -359,6 +534,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   historyPast: WorkspaceHistoryEntry[];
   lastHistoryGroup: WorkspaceHistoryGroup | null;
   markHydrated: () => void;
+  pendingHistorySelection: WorkspaceHistorySelection | null;
   moveDocument: (documentId: string, folderId: string) => void;
   moveFolder: (folderId: string, parentId: string) => void;
   renameFolder: (folderId: string, name: string) => void;
@@ -404,8 +580,10 @@ type WorkspaceStore = WorkspaceSnapshot & {
   redo: () => boolean;
   removeComment: (commentId: string) => void;
   resetHistoryMerge: () => void;
+  setActiveHistoryTarget: (target: string | null) => void;
   saveComment: (comment: CommentThread, options?: SaveCommentOptions) => void;
   saveSuggestions: (commentId: string, suggestions: Suggestion[]) => void;
+  takePendingHistorySelection: () => WorkspaceHistorySelection | null;
   undo: () => boolean;
   updateBeat: (
     documentId: string,
@@ -428,7 +606,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
 
 export const useWorkspaceStore = create<WorkspaceStore>()(
   persist(
-    (set) => {
+    (set, get): WorkspaceStore => {
       const updateWorkspace = (
         recipe: (snapshot: WorkspaceSnapshot) => void,
         options?: WorkspaceHistoryOptions,
@@ -436,9 +614,11 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
       return {
         ...createInitialWorkspace(),
-        historyFuture: [],
-        historyPast: [],
-        lastHistoryGroup: null,
+        activeHistoryTarget: null as string | null,
+        historyFuture: [] as WorkspaceHistoryEntry[],
+        historyPast: [] as WorkspaceHistoryEntry[],
+        lastHistoryGroup: null as WorkspaceHistoryGroup | null,
+        pendingHistorySelection: null as WorkspaceHistorySelection | null,
         acceptSuggestion: (suggestionId) =>
           updateWorkspace((state) => {
             const suggestion = state.suggestions.find((item) => item.id === suggestionId);
@@ -947,11 +1127,13 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           }),
         replaceWorkspace: (snapshot) =>
           set({
+            activeHistoryTarget: null,
             ...normalizeWorkspaceSnapshot(snapshot),
             historyFuture: [],
             historyPast: [],
             hydrated: true,
             lastHistoryGroup: null,
+            pendingHistorySelection: null,
           }),
         replaceDocument: (documentId, nextDocument) =>
           updateWorkspace((state) => {
@@ -1246,11 +1428,13 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           }),
         resetWorkspace: () =>
           set({
+            activeHistoryTarget: null,
             ...createInitialWorkspace(),
             historyFuture: [],
             historyPast: [],
             hydrated: true,
             lastHistoryGroup: null,
+            pendingHistorySelection: null,
           }),
         restoreDocument: (documentId) =>
           updateWorkspace((state) => {
@@ -1325,6 +1509,11 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             ...state,
             lastHistoryGroup: null,
           })),
+        setActiveHistoryTarget: (target) =>
+          set((state) => ({
+            ...state,
+            activeHistoryTarget: target,
+          })),
         saveComment: (comment, options) => {
           const recipe = (state: WorkspaceSnapshot) => {
             const existing = state.comments.find((item) => item.id === comment.id);
@@ -1377,6 +1566,18 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
               ...normalizeWorkspaceSnapshot(nextSnapshot),
             };
           }),
+        takePendingHistorySelection: (): WorkspaceHistorySelection | null => {
+          const selection: WorkspaceHistorySelection | null = get().pendingHistorySelection;
+
+          if (selection) {
+            set((state) => ({
+              ...state,
+              pendingHistorySelection: null,
+            }));
+          }
+
+          return selection;
+        },
         undo: () => {
           let undone = false;
 
