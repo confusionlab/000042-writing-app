@@ -38,6 +38,8 @@ export type CommentRewriteContext = {
   sentenceText: string;
 };
 
+const ANCHOR_CONTEXT_WINDOW = 24;
+
 export function defaultPointLabel(index: number) {
   return `Point #${index + 1}`;
 }
@@ -413,6 +415,126 @@ function replaceTextRangeWithOverlap(
   };
 }
 
+function clampOffset(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function findBeatAnchorLocation(
+  point: Point,
+  anchor: Pick<CommentAnchor, "beatIds" | "end" | "start">,
+) {
+  const beatId = anchor.beatIds[0];
+
+  if (!beatId) {
+    return null;
+  }
+
+  const paragraph = pointToParagraph(point);
+  const range = paragraph.ranges.find((candidate) => candidate.beatId === beatId);
+  const beat = point.beats.find((candidate) => candidate.id === beatId);
+
+  if (!range || !beat) {
+    return null;
+  }
+
+  const startInBeat = clampOffset(anchor.start - range.contentStart, 0, beat.content.length);
+  const endInBeat = clampOffset(anchor.end - range.contentStart, startInBeat, beat.content.length);
+
+  return {
+    beat,
+    beatId,
+    endInBeat,
+    range,
+    startInBeat,
+  };
+}
+
+function scoreAnchorContextMatch(
+  text: string,
+  index: number,
+  selectedLength: number,
+  mappedStart: number,
+  prefix: string,
+  suffix: string,
+) {
+  let score = -Math.abs(index - mappedStart);
+
+  if (prefix) {
+    const candidatePrefix = text.slice(Math.max(0, index - prefix.length), index);
+    score += candidatePrefix === prefix ? prefix.length * 4 : 0;
+  }
+
+  if (suffix) {
+    const candidateSuffix = text.slice(index + selectedLength, index + selectedLength + suffix.length);
+    score += candidateSuffix === suffix ? suffix.length * 4 : 0;
+  }
+
+  return score;
+}
+
+function reanchorRangeInBeat(
+  previousText: string,
+  nextText: string,
+  startInBeat: number,
+  endInBeat: number,
+  selectedText: string,
+) {
+  const mappedStart = clampOffset(mapOffsetThroughEdit(previousText, nextText, startInBeat), 0, nextText.length);
+  const mappedEnd = clampOffset(mapOffsetThroughEdit(previousText, nextText, endInBeat), mappedStart, nextText.length);
+
+  if (nextText.slice(mappedStart, mappedEnd) === selectedText) {
+    return {
+      end: mappedEnd,
+      start: mappedStart,
+    };
+  }
+
+  if (!selectedText) {
+    return null;
+  }
+
+  const prefix = previousText.slice(Math.max(0, startInBeat - ANCHOR_CONTEXT_WINDOW), startInBeat);
+  const suffix = previousText.slice(endInBeat, Math.min(previousText.length, endInBeat + ANCHOR_CONTEXT_WINDOW));
+  let bestMatch: { end: number; score: number; start: number } | null = null;
+  let searchStart = 0;
+
+  while (searchStart <= nextText.length) {
+    const index = nextText.indexOf(selectedText, searchStart);
+
+    if (index < 0) {
+      break;
+    }
+
+    const score = scoreAnchorContextMatch(
+      nextText,
+      index,
+      selectedText.length,
+      mappedStart,
+      prefix,
+      suffix,
+    );
+
+    if (!bestMatch || score > bestMatch.score) {
+      bestMatch = {
+        end: index + selectedText.length,
+        score,
+        start: index,
+      };
+    }
+
+    searchStart = index + 1;
+  }
+
+  if (!bestMatch) {
+    return null;
+  }
+
+  return {
+    end: bestMatch.end,
+    start: bestMatch.start,
+  };
+}
+
 export function resegmentPoint(point: Point, paragraphText: string): Point {
   const normalizedText = paragraphText.replace(/\r/g, "").trim();
   const groups = paragraphToSentenceGroups(normalizedText, point);
@@ -560,6 +682,53 @@ export function resolveCommentRewriteContext(
     sentenceStart,
     sentenceText,
   };
+}
+
+export function reanchorCommentAnchor(
+  previousPoint: Point,
+  nextPoint: Point,
+  anchor: CommentAnchor,
+) {
+  const previousLocation = findBeatAnchorLocation(previousPoint, anchor);
+
+  if (!previousLocation) {
+    return null;
+  }
+
+  const nextParagraph = pointToParagraph(nextPoint);
+  const nextRange = nextParagraph.ranges.find((candidate) => candidate.beatId === previousLocation.beatId);
+  const nextBeat = nextPoint.beats.find((candidate) => candidate.id === previousLocation.beatId);
+
+  if (!nextRange || !nextBeat) {
+    return null;
+  }
+
+  const nextLocalRange =
+    previousLocation.beat.content === nextBeat.content
+      ? {
+          end: clampOffset(previousLocation.endInBeat, previousLocation.startInBeat, nextBeat.content.length),
+          start: clampOffset(previousLocation.startInBeat, 0, nextBeat.content.length),
+        }
+      : reanchorRangeInBeat(
+          previousLocation.beat.content,
+          nextBeat.content,
+          previousLocation.startInBeat,
+          previousLocation.endInBeat,
+          anchor.selectedText,
+        );
+
+  if (!nextLocalRange) {
+    return null;
+  }
+
+  const nextStart = nextRange.contentStart + nextLocalRange.start;
+  const nextEnd = nextRange.contentStart + nextLocalRange.end;
+
+  if (nextEnd <= nextStart) {
+    return null;
+  }
+
+  return resolveSelectionAnchor(nextPoint, nextStart, nextEnd);
 }
 
 export function pointWordCount(point: Point) {

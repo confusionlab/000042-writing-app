@@ -4,7 +4,7 @@ import { applyPatches, enablePatches, produceWithPatches, type Patch } from "imm
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-import { pointToParagraph, replaceParagraphRange, reorderList } from "@/lib/domain/editor";
+import { pointToParagraph, reanchorCommentAnchor, replaceParagraphRange, reorderList } from "@/lib/domain/editor";
 import {
   DEFAULT_DOCUMENT_TITLE,
   type CommentThread,
@@ -20,6 +20,7 @@ import {
   createEmptyPoint,
   createEmptySection,
   normalizeWorkspaceSnapshot,
+  pointSchema,
   stampNow,
   type WorkspaceSnapshot,
   WORKSPACE_SNAPSHOT_VERSION,
@@ -162,6 +163,44 @@ function removeCommentsAndSuggestionsForPointIds(
   state.suggestions = state.suggestions.filter(
     (suggestion) => suggestion.documentId !== documentId || !pointIds.has(suggestion.pointId),
   );
+}
+
+function reanchorCommentsForPointChange(
+  state: WorkspaceSnapshot,
+  documentId: string,
+  pointId: string,
+  previousPoint: WritingDocument["sections"][number]["points"][number],
+  nextPoint: WritingDocument["sections"][number]["points"][number],
+  options?: { excludeCommentId?: string },
+) {
+  const removedCommentIds = new Set<string>();
+
+  state.comments = state.comments.flatMap((comment) => {
+    if (comment.documentId !== documentId || comment.pointId !== pointId || comment.id === options?.excludeCommentId) {
+      return [comment];
+    }
+
+    const nextAnchor = reanchorCommentAnchor(previousPoint, nextPoint, comment.anchor);
+
+    if (!nextAnchor) {
+      removedCommentIds.add(comment.id);
+      return [];
+    }
+
+    return [
+      {
+        ...comment,
+        anchor: nextAnchor,
+        updatedAt: stampNow(),
+      },
+    ];
+  });
+
+  if (removedCommentIds.size === 0) {
+    return;
+  }
+
+  state.suggestions = state.suggestions.filter((suggestion) => !removedCommentIds.has(suggestion.commentId));
 }
 
 function applyWorkspaceHistory(
@@ -411,6 +450,8 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
               return;
             }
 
+            const previousPoint = pointSchema.parse(point);
+
             const nextPoint = replaceParagraphRange(
               point,
               comment.anchor.start,
@@ -424,6 +465,9 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             }
 
             section.points = section.points.map((item) => (item.id === point.id ? nextPoint : item));
+            reanchorCommentsForPointChange(state, suggestion.documentId, point.id, previousPoint, nextPoint, {
+              excludeCommentId: comment.id,
+            });
             touchDocument(document);
             comment.status = "accepted";
             comment.updatedAt = stampNow();
@@ -1343,10 +1387,16 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
                 return;
               }
 
+              const previousPoint = pointSchema.parse(point);
+
               Object.assign(beat, patch);
 
               if (Object.prototype.hasOwnProperty.call(patch, "content") && beat.label) {
                 beat.labelStatus = "stale";
+              }
+
+              if (Object.prototype.hasOwnProperty.call(patch, "content")) {
+                reanchorCommentsForPointChange(state, documentId, pointId, previousPoint, point);
               }
 
               touchDocument(document);
