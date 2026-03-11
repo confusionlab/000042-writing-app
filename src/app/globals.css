@@ -8,6 +8,8 @@
   --muted: #6f645b;
   --placeholder: rgba(36, 31, 27, 0.3);
   --line: #cdbfae;
+  --primary-soft: #f2d398;
+  --primary-line: #d6a24b;
   --rose-soft: #f0dfda;
   --rose-line: #d7b8af;
   --sage-soft: #e0eadb;
@@ -26,6 +28,8 @@
   --color-line: var(--line);
   --color-muted: var(--muted);
   --color-placeholder: var(--placeholder);
+  --color-primary-line: var(--primary-line);
+  --color-primary-soft: var(--primary-soft);
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
   --color-paper-3: var(--paper-3);

@@ -1,12 +1,13 @@
 "use client";
 
-import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { UserProfile, useAuth } from "@clerk/nextjs";
 import { useAction } from "convex/react";
 import {
+  pointerWithin,
   DndContext,
   DragOverlay,
   type Modifier,
@@ -98,6 +99,7 @@ type IconButtonProps = {
   children: ReactNode;
   className?: string;
   onClick: () => void;
+  suppressHover?: boolean;
 };
 
 type InlineRenameFieldProps = {
@@ -110,7 +112,7 @@ type InlineRenameFieldProps = {
 };
 
 type FolderDropTargetProps = {
-  children: (state: { isOver: boolean }) => ReactNode;
+  children: (state: { isOver: boolean; setNodeRef: (node: HTMLElement | null) => void }) => ReactNode;
   folderId: string;
   id: string;
 };
@@ -143,7 +145,10 @@ function SelectionCheckbox({ checked }: { checked: boolean }) {
   );
 }
 
-function IconButton({ active = false, ariaLabel, children, className, onClick }: IconButtonProps) {
+const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
+  { active = false, ariaLabel, children, className, onClick, suppressHover = false },
+  ref,
+) {
   return (
     <button
       aria-label={ariaLabel}
@@ -151,16 +156,19 @@ function IconButton({ active = false, ariaLabel, children, className, onClick }:
         "inline-flex h-7 w-7 items-center justify-center rounded-sm bg-transparent transition focus-visible:outline-none",
         active
           ? "bg-[rgba(36,31,27,0.12)] text-ink"
-          : "text-muted hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink",
+          : suppressHover
+            ? "text-muted"
+            : "text-muted hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink",
         className,
       )}
       onClick={onClick}
+      ref={ref}
       type="button"
     >
       {children}
     </button>
   );
-}
+});
 
 function InlineRenameField({
   ariaLabel,
@@ -227,7 +235,7 @@ function FolderDropTarget({ children, folderId, id }: FolderDropTargetProps) {
     id,
   });
 
-  return <div ref={setNodeRef}>{children({ isOver })}</div>;
+  return <>{children({ isOver, setNodeRef })}</>;
 }
 
 function FolderRowPreview({
@@ -271,6 +279,7 @@ const FolderRow = memo(function FolderRow({
   onRenameStart,
   onSelectItem,
   selectionMode,
+  suppressHover,
   renameValue,
   updatedLabel,
 }: {
@@ -289,6 +298,7 @@ const FolderRow = memo(function FolderRow({
   onRenameStart: (itemKey: string, label: string) => void;
   onSelectItem: (itemKey: string, interaction: SelectionInteraction) => void;
   selectionMode: boolean;
+  suppressHover: boolean;
   renameValue: string;
   updatedLabel: string;
 }) {
@@ -348,9 +358,10 @@ const FolderRow = memo(function FolderRow({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left outline-none transition hover:bg-paper-2 focus-visible:outline-none active:cursor-grabbing",
+        "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left outline-none transition focus-visible:outline-none active:cursor-grabbing",
+        !suppressHover && "hover:bg-paper-2",
         isDragging && "opacity-35",
-        isOver && "bg-sage-soft",
+        isOver && "bg-primary-soft",
       )}
       onClick={(event) => {
         event.stopPropagation();
@@ -419,7 +430,10 @@ const FolderRow = memo(function FolderRow({
         </div>
         <div className="relative" ref={menuRef}>
           <button
-            className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-transparent text-muted transition hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink focus-visible:outline-none"
+            className={cn(
+              "inline-flex h-7 w-7 items-center justify-center rounded-sm bg-transparent text-muted transition focus-visible:outline-none",
+              !suppressHover && "hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink",
+            )}
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
@@ -493,6 +507,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
   onRenameStart,
   onSelectItem,
   selectionMode,
+  suppressHover,
   renameValue,
   updatedLabel,
 }: {
@@ -509,6 +524,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
   onRenameStart: (itemKey: string, label: string) => void;
   onSelectItem: (itemKey: string, interaction: SelectionInteraction) => void;
   selectionMode: boolean;
+  suppressHover: boolean;
   renameValue: string;
   updatedLabel: string;
 }) {
@@ -554,7 +570,8 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left outline-none transition hover:bg-paper-2 focus-visible:outline-none active:cursor-grabbing",
+        "flex w-full cursor-pointer select-none items-center justify-between gap-4 px-5 py-4 text-left outline-none transition focus-visible:outline-none active:cursor-grabbing",
+        !suppressHover && "hover:bg-paper-2",
         isDragging && "opacity-35",
       )}
       onClick={(event) => {
@@ -623,7 +640,10 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
         </div>
         <div className="relative" ref={menuRef}>
           <button
-            className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-transparent text-muted transition hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink focus-visible:outline-none"
+            className={cn(
+              "inline-flex h-7 w-7 items-center justify-center rounded-sm bg-transparent text-muted transition focus-visible:outline-none",
+              !suppressHover && "hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink",
+            )}
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
@@ -1125,6 +1145,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     () => activeDragKeys.map((key) => explorerItemsByKey.get(key)).filter((item): item is ExplorerItem => Boolean(item)),
     [activeDragKeys, explorerItemsByKey],
   );
+  const isDragActive = activeDragKeys.length > 0;
   const dragOverlayModifiers = useMemo<Modifier[]>(
     () => [
       ({ activeNodeRect, activatorEvent, transform }) => {
@@ -1628,10 +1649,15 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
             <nav className="flex min-h-[1rem] flex-wrap items-center gap-2 text-[11px] text-muted">
               {currentFolder?.id !== rootFolder?.id ? (
                 <FolderDropTarget folderId={rootFolder.id} id={`breadcrumb-home:${rootFolder.id}`}>
-                  {({ isOver }) => (
+                  {({ isOver, setNodeRef }) => (
                     <div className="flex items-center gap-2">
                       <button
-                        className={cn("rounded-sm px-1 hover:text-ink", isOver && "bg-sage-soft text-ink")}
+                        ref={setNodeRef}
+                        className={cn(
+                          "rounded-sm px-1.5 py-0.5",
+                          !isDragActive && "hover:text-ink",
+                          isOver && "bg-primary-soft text-ink",
+                        )}
                         onClick={() => openFolder(rootFolder.id)}
                         type="button"
                       >
@@ -1644,10 +1670,15 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               ) : null}
               {breadcrumb.map((folder, index) => (
                 <FolderDropTarget folderId={folder.id} id={`breadcrumb-folder:${folder.id}`} key={folder.id}>
-                  {({ isOver }) => (
+                  {({ isOver, setNodeRef }) => (
                     <div className="flex items-center gap-2">
                       <button
-                        className={cn("rounded-sm px-1 hover:text-ink", isOver && "bg-sage-soft text-ink")}
+                        ref={setNodeRef}
+                        className={cn(
+                          "rounded-sm px-1.5 py-0.5",
+                          !isDragActive && "hover:text-ink",
+                          isOver && "bg-primary-soft text-ink",
+                        )}
                         onClick={() => openFolder(folder.id)}
                         type="button"
                       >
@@ -1691,7 +1722,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           <div className="flex flex-wrap items-center justify-end gap-3">
             <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
             <div className="relative" ref={settingsMenuRef}>
-              <IconButton ariaLabel="Open settings" onClick={() => setSettingsMenuOpen((open) => !open)}>
+              <IconButton ariaLabel="Open settings" onClick={() => setSettingsMenuOpen((open) => !open)} suppressHover={isDragActive}>
                 <Cog className="size-4" />
               </IconButton>
               <div className="absolute right-0 top-full z-30 mt-2 min-w-40">
@@ -1720,17 +1751,25 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           </div>
         </div>
 
-        <DndContext onDragCancel={clearActiveDrag} onDragEnd={handleDragEnd} onDragStart={handleDragStart} sensors={sensors}>
+        <DndContext
+          collisionDetection={pointerWithin}
+          onDragCancel={clearActiveDrag}
+          onDragEnd={handleDragEnd}
+          onDragStart={handleDragStart}
+          sensors={sensors}
+        >
           <div className="border border-line bg-paper shadow-[0_18px_60px_rgba(36,31,27,0.06)]">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-paper-2 px-5 py-4">
               <div className="flex flex-wrap items-center gap-2">
                 {parentFolder ? (
                   <FolderDropTarget folderId={parentFolder.id} id={`parent-folder:${parentFolder.id}`}>
-                    {({ isOver }) => (
+                    {({ isOver, setNodeRef }) => (
                       <IconButton
                         ariaLabel="Go up"
-                        className={cn("text-ink", isOver && "bg-sage-soft text-ink")}
+                        className={cn("text-ink", isOver && "bg-primary-soft text-ink")}
                         onClick={() => openFolder(parentFolder.id)}
+                        ref={setNodeRef}
+                        suppressHover={isDragActive}
                       >
                         <ArrowLeft className="size-4" />
                       </IconButton>
@@ -1738,7 +1777,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   </FolderDropTarget>
                 ) : null}
                 <div className="relative" ref={createMenuRef}>
-                  <IconButton ariaLabel="Open create menu" className="text-ink" onClick={() => setCreateMenuOpen((open) => !open)}>
+                  <IconButton ariaLabel="Open create menu" className="text-ink" onClick={() => setCreateMenuOpen((open) => !open)} suppressHover={isDragActive}>
                     <Plus className="size-4" />
                   </IconButton>
                   <div className="absolute left-0 top-full z-20 mt-2 min-w-56">
@@ -1775,7 +1814,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               </div>
               <div className="flex items-center gap-2">
                 {selectionMode && selectedItemKeys.length > 0 ? (
-                  <IconButton ariaLabel="Move selected items to trash" className="text-ink" onClick={moveSelectionToTrash}>
+                  <IconButton ariaLabel="Move selected items to trash" className="text-ink" onClick={moveSelectionToTrash} suppressHover={isDragActive}>
                     <Trash2 className="size-4" />
                   </IconButton>
                 ) : null}
@@ -1784,6 +1823,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   ariaLabel={selectionMode ? "Exit select mode" : "Enter select mode"}
                   className="text-ink"
                   onClick={handleSelectionModeToggle}
+                  suppressHover={isDragActive}
                 >
                   <SquareCheck className="size-4" />
                 </IconButton>
@@ -1820,6 +1860,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     onSelectItem={handleSelectItem}
                     renameValue={editingItemValue}
                     selectionMode={selectionMode}
+                    suppressHover={isDragActive}
                     updatedLabel={item.updatedLabel}
                   />
                 ) : (
@@ -1839,6 +1880,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     onSelectItem={handleSelectItem}
                     renameValue={editingItemValue}
                     selectionMode={selectionMode}
+                    suppressHover={isDragActive}
                     updatedLabel={item.updatedLabel}
                   />
                 ),
