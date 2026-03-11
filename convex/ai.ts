@@ -11,7 +11,9 @@ import {
 import {
   formatStructuredOutputError,
 } from "../src/lib/ai/structured-output";
+import { parseRefreshLabelsResult } from "../src/lib/ai/refresh-label-result";
 import { parseReviewResult } from "../src/lib/ai/review-result";
+import { parseRewriteResult } from "../src/lib/ai/rewrite-result";
 import {
   outlineInputSchema,
   outlineResultSchema,
@@ -24,7 +26,6 @@ import {
   structureInputSchema,
   structureResultSchema,
 } from "../src/lib/ai/schemas";
-import { validateRefreshLabelsResult } from "../src/lib/ai/refresh-labels";
 import OpenAI from "openai";
 import { z } from "zod";
 
@@ -183,7 +184,9 @@ export const rewriteSelection = action({
   args: rewriteInputValidator,
   handler: async (_, payload) => {
     const input = rewriteInputSchema.parse(payload);
-    return callStructuredAction(input, rewritePrompt, rewriteResultSchema, "convex_rewrite");
+    return callStructuredAction(input, rewritePrompt, rewriteResultSchema, "convex_rewrite", {
+      parse: (raw) => parseRewriteResult(raw, input),
+    });
   },
 });
 
@@ -209,12 +212,14 @@ export const refreshLabels = action({
   args: refreshLabelsInputValidator,
   handler: async (_, payload) => {
     const input = refreshLabelsInputSchema.parse(payload);
-    const result = await callStructuredAction(
+    return callStructuredAction(
       input,
       refreshLabelsPrompt,
       refreshLabelsResultSchema,
       "convex_labels",
+      {
+        parse: (raw) => parseRefreshLabelsResult(raw, input),
+      },
     );
-    return validateRefreshLabelsResult(input, result);
   },
 });
