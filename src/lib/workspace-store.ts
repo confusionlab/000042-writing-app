@@ -83,6 +83,15 @@ type DocumentTitleUpdateOptions = {
   normalize?: boolean;
 };
 
+type RefreshedLabelUpdate = {
+  beats: Array<{
+    beatId: string;
+    label: string;
+  }>;
+  label: string;
+  pointId: string;
+};
+
 type SaveCommentOptions = {
   history?: boolean;
   historyCommentRestore?: {
@@ -708,6 +717,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   moveDocument: (documentId: string, folderId: string) => void;
   moveFolder: (folderId: string, parentId: string) => void;
   renameFolder: (folderId: string, name: string) => void;
+  refreshLabels: (documentId: string, updates: RefreshedLabelUpdate[]) => void;
   replaceWorkspace: (snapshot: WorkspaceSnapshot) => void;
   replaceDocument: (documentId: string, nextDocument: WritingDocument) => void;
   replacePoint: (
@@ -1448,6 +1458,63 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
 
             folder.name = name;
             folder.updatedAt = stampNow();
+          }),
+        refreshLabels: (documentId, updates) =>
+          updateWorkspace((state) => {
+            const document = findDocument(state, documentId);
+
+            if (!document || document.trashedAt || updates.length === 0) {
+              return;
+            }
+
+            const pointUpdatesById = new Map(updates.map((update) => [update.pointId, update]));
+            let didChange = false;
+
+            document.sections.forEach((section) => {
+              section.points.forEach((point) => {
+                const pointUpdate = pointUpdatesById.get(point.id);
+
+                if (!pointUpdate) {
+                  return;
+                }
+
+                if (point.label !== pointUpdate.label) {
+                  point.label = pointUpdate.label;
+                  didChange = true;
+                }
+
+                if (point.labelStatus !== "fresh") {
+                  point.labelStatus = "fresh";
+                  didChange = true;
+                }
+
+                const beatUpdatesById = new Map(
+                  pointUpdate.beats.map((beatUpdate) => [beatUpdate.beatId, beatUpdate.label]),
+                );
+
+                point.beats.forEach((beat) => {
+                  const nextLabel = beatUpdatesById.get(beat.id);
+
+                  if (nextLabel === undefined) {
+                    return;
+                  }
+
+                  if (beat.label !== nextLabel) {
+                    beat.label = nextLabel;
+                    didChange = true;
+                  }
+
+                  if (beat.labelStatus !== "fresh") {
+                    beat.labelStatus = "fresh";
+                    didChange = true;
+                  }
+                });
+              });
+            });
+
+            if (didChange) {
+              touchDocument(document);
+            }
           }),
         replaceWorkspace: (snapshot) =>
           set({
