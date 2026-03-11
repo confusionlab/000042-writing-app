@@ -1311,32 +1311,6 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     setPendingFolderDeletion(null);
   }, [deleteFolder, pendingFolderDeletion]);
 
-  const deletionSummary = useMemo(() => {
-    if (!pendingFolderDeletion) {
-      return null;
-    }
-
-    const parts = [];
-
-    if (pendingFolderDeletion.nestedFolderCount > 0) {
-      parts.push(
-        `${pendingFolderDeletion.nestedFolderCount} subfolder${pendingFolderDeletion.nestedFolderCount === 1 ? "" : "s"}`,
-      );
-    }
-
-    if (pendingFolderDeletion.nestedDocumentCount > 0) {
-      parts.push(
-        `${pendingFolderDeletion.nestedDocumentCount} document${pendingFolderDeletion.nestedDocumentCount === 1 ? "" : "s"}`,
-      );
-    }
-
-    if (!parts.length) {
-      return "items inside it";
-    }
-
-    return parts.join(" and ");
-  }, [pendingFolderDeletion]);
-
   const handleDeleteModalClose = useCallback(() => {
     setPendingFolderDeletion(null);
   }, []);
@@ -1715,7 +1689,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
 
               {explorerItems.length === 0 ? (
                 <div className="px-5 py-10 text-sm text-muted">
-                  This folder is empty. Create a draft or make a subfolder here.
+                  Empty folder.
                 </div>
               ) : null}
             </div>
@@ -1882,26 +1856,24 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           onClick={handleDeleteModalBackdrop}
         >
           <div
-            className="w-full max-w-lg border border-line bg-paper shadow-[0_24px_80px_rgba(15,23,42,0.2)]"
+            className="w-full max-w-lg border border-line bg-paper-2 shadow-[0_24px_80px_rgba(15,23,42,0.2)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="border-b border-line bg-paper-2 px-6 py-5">
-              <div className="text-[11px] text-muted">Move folder to trash</div>
-              <div className="mt-2 text-xl font-medium text-ink">
+            <div className="px-6 py-6">
+              <div className="text-xl font-medium text-ink">
                 Move &ldquo;{pendingFolderDeletion.folderName}&rdquo; and everything inside it to trash?
               </div>
-            </div>
-            <div className="px-6 py-5 text-sm leading-6 text-muted">
-              This will move this folder plus {deletionSummary} into Trash. You can restore it for
-              the next {TRASH_RETENTION_DAYS} days.
-            </div>
-            <div className="flex flex-wrap justify-end gap-3 border-t border-line bg-paper-2 px-6 py-4">
-              <Button onClick={handleDeleteModalClose} type="button" variant="line">
+              <div className="mt-3 text-sm leading-6 text-muted">
+                You can restore it for the next {TRASH_RETENTION_DAYS} days.
+              </div>
+              <div className="mt-6 flex flex-wrap justify-end gap-3">
+              <Button className="bg-ink text-paper hover:bg-slate-700" onClick={handleDeleteModalClose} type="button">
                 Cancel
               </Button>
-              <Button onClick={confirmFolderDeletion} type="button" variant="ink">
+              <Button className="bg-[#b42318] text-paper hover:bg-[#912018]" onClick={confirmFolderDeletion} type="button">
                 Move to trash
               </Button>
+              </div>
             </div>
           </div>
         </div>
