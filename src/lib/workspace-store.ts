@@ -496,6 +496,32 @@ function collectFolderTreeIds(folders: Folder[], folderId: string) {
   return folderIds;
 }
 
+function findWorkspaceRootFolder(folders: Folder[]) {
+  return folders.find((folder) => !folder.parentId) ?? null;
+}
+
+function findNearestRestorableFolder(folders: Folder[], folderId: string | undefined) {
+  let cursorId = folderId;
+  const visited = new Set<string>();
+
+  while (cursorId && !visited.has(cursorId)) {
+    const folder = folders.find((candidate) => candidate.id === cursorId);
+
+    if (!folder) {
+      break;
+    }
+
+    if (!folder.trashedAt) {
+      return folder;
+    }
+
+    visited.add(cursorId);
+    cursorId = folder.parentId;
+  }
+
+  return findWorkspaceRootFolder(folders);
+}
+
 type WorkspaceStore = WorkspaceSnapshot & {
   acceptSuggestion: (suggestionId: string) => void;
   activeHistoryTarget: string | null;
@@ -1439,12 +1465,13 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         restoreDocument: (documentId) =>
           updateWorkspace((state) => {
             const document = state.documents.find((item) => item.id === documentId);
-            const folder = document ? state.folders.find((item) => item.id === document.folderId) : undefined;
+            const folder = document ? findNearestRestorableFolder(state.folders, document.folderId) : null;
 
-            if (!document || !document.trashedAt || !folder || folder.trashedAt) {
+            if (!document || !document.trashedAt || !folder) {
               return;
             }
 
+            document.folderId = folder.id;
             document.trashedAt = undefined;
             touchDocument(document);
           }),
@@ -1456,14 +1483,16 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
               return;
             }
 
-            const parentFolder = state.folders.find((item) => item.id === folder.parentId);
+            const parentFolder = findNearestRestorableFolder(state.folders, folder.parentId);
 
-            if (!parentFolder || parentFolder.trashedAt) {
+            if (!parentFolder) {
               return;
             }
 
             const folderIdsToRestore = collectFolderTreeIds(state.folders, folderId);
             const restoredAt = stampNow();
+
+            folder.parentId = parentFolder.id;
 
             for (const item of state.folders) {
               if (folderIdsToRestore.has(item.id)) {

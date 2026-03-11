@@ -272,7 +272,7 @@ const FolderRow = memo(function FolderRow({
         </div>
         <div className="relative" ref={menuRef}>
           <button
-            className="inline-flex size-9 items-center justify-center border border-transparent bg-transparent text-muted transition hover:border-line hover:bg-paper"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-transparent text-muted transition hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink focus-visible:outline-none"
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
@@ -431,7 +431,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
         </div>
         <div className="relative" ref={menuRef}>
           <button
-            className="inline-flex size-9 items-center justify-center border border-transparent bg-transparent text-muted transition hover:border-line hover:bg-paper"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-transparent text-muted transition hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink focus-visible:outline-none"
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
@@ -486,7 +486,7 @@ const TrashRow = memo(function TrashRow({
   }, [id, kind, onRestoreDocument, onRestoreFolder]);
 
   return (
-    <div className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-paper-2">
+    <div className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left">
       <div className="min-w-0">
         {kind === "folder" ? (
           <FolderRowPreview description={sublabel} label={label} />
@@ -495,9 +495,9 @@ const TrashRow = memo(function TrashRow({
         )}
       </div>
       <div className="flex shrink-0 items-center gap-4">
-        <div className="text-right text-[11px] uppercase tracking-[0.16em] text-muted">
+        <div className="text-right text-[11px] text-muted">
           <div>{deletedLabel}</div>
-          <div className="mt-1 text-[10px] tracking-[0.14em]">{retentionLabel}</div>
+          <div className="mt-1 text-[10px] uppercase tracking-[0.14em]">{retentionLabel}</div>
         </div>
         <Button className="gap-2" onClick={handleRestore} type="button" variant="soft">
           <RotateCcw className="size-4" />
@@ -1365,7 +1365,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           <div className="flex flex-wrap items-center justify-end gap-3">
             <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
             <button
-              className="inline-flex size-10 items-center justify-center border border-line bg-paper text-muted transition hover:border-ink hover:text-ink"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-muted transition hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink focus-visible:outline-none"
               onClick={() => setSettingsOpen(true)}
               type="button"
             >
@@ -1391,7 +1391,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                 ) : null}
                 <div className="relative" ref={createMenuRef}>
                   <button
-                    className="inline-flex size-10 items-center justify-center border border-line bg-paper text-ink transition hover:bg-paper-2"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-ink transition hover:bg-[rgba(36,31,27,0.08)] focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:outline-none"
                     onClick={() => setCreateMenuOpen((open) => !open)}
                     type="button"
                   >
@@ -1437,10 +1437,10 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                 <button
                   aria-label={selectionMode ? "Exit select mode" : "Enter select mode"}
                   className={cn(
-                    "inline-flex size-10 items-center justify-center border transition",
+                    "inline-flex h-7 w-7 items-center justify-center rounded-sm transition focus-visible:outline-none",
                     selectionMode
-                      ? "border-ink bg-ink text-paper"
-                      : "border-line bg-paper text-ink hover:bg-paper-2",
+                      ? "bg-[rgba(36,31,27,0.12)] text-ink"
+                      : "text-ink hover:bg-[rgba(36,31,27,0.08)] focus-visible:bg-[rgba(36,31,27,0.08)]",
                   )}
                   onClick={handleSelectionModeToggle}
                   type="button"
@@ -1449,7 +1449,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                 </button>
                 <button
                   aria-label="Open trash"
-                  className="inline-flex size-10 items-center justify-center border border-line bg-paper text-ink transition hover:bg-paper-2"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-ink transition hover:bg-[rgba(36,31,27,0.08)] focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:outline-none"
                   onClick={() => setTrashOpen(true)}
                   type="button"
                 >
@@ -1625,13 +1625,13 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           >
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-paper-2 px-6 py-5">
               <div>
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Trash</div>
+                <div className="text-2xl font-medium tracking-[-0.02em] text-ink sm:text-3xl">Trash</div>
                 <div className="mt-2 text-sm leading-6 text-muted">
                   Deleted drafts and folders can be restored until the {TRASH_RETENTION_DAYS}-day window ends.
                 </div>
               </div>
               <button
-                className="inline-flex size-10 items-center justify-center border border-line bg-paper text-muted transition hover:border-ink hover:text-ink"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-transparent text-muted transition hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink focus-visible:outline-none"
                 onClick={() => setTrashOpen(false)}
                 type="button"
               >
