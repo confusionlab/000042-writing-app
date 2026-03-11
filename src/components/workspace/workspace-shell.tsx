@@ -3475,6 +3475,7 @@ export function WorkspaceShell({
     const requestedSnapshots = currentRefreshLabelSnapshots;
 
     setBusyTask("labels");
+    setAiMessage(null);
     try {
       const result: RefreshLabelsResult = await refreshLabelsAction({
         points: requestedSnapshots,
@@ -3516,8 +3517,6 @@ export function WorkspaceShell({
       });
 
       refreshDocumentLabels(documentId, result.points);
-
-      setAiMessage("Point and beat labels refreshed.");
       captureClientEvent("labels_refreshed");
     } catch (error) {
       setAiMessage(error instanceof Error ? error.message : "Label refresh failed.");
