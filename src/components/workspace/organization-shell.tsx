@@ -17,12 +17,13 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { Check, ChevronLeft, ChevronRight, Cog, Ellipsis, FolderOpen, Plus, RotateCcw, SquareCheck, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Cog, Ellipsis, FolderOpen, Plus, RotateCcw, SquareCheck, Trash2, X } from "lucide-react";
 
 import { api } from "../../../convex/_generated/api";
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
 import { AnimatedMenu, MenuItemButton } from "@/components/ui/animated-menu";
 import { Button } from "@/components/ui/button";
+import { EditableField } from "@/components/ui/editable-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { type OutlineMode, type OutlineResult } from "@/lib/ai/schemas";
@@ -97,6 +98,15 @@ type IconButtonProps = {
   onClick: () => void;
 };
 
+type InlineRenameFieldProps = {
+  ariaLabel: string;
+  className?: string;
+  onCancel: () => void;
+  onChange: (value: string) => void;
+  onCommit: () => void;
+  value: string;
+};
+
 const DRAFT_FROM_TEXT_MODE_OPTIONS: DraftFromTextModeOption[] = [
   {
     description: "Writes a fresh structured essay from loose material while keeping the prose flowing naturally.",
@@ -144,6 +154,41 @@ function IconButton({ active = false, ariaLabel, children, className, onClick }:
   );
 }
 
+function InlineRenameField({
+  ariaLabel,
+  className,
+  onCancel,
+  onChange,
+  onCommit,
+  value,
+}: InlineRenameFieldProps) {
+  return (
+    <div onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+      <EditableField
+        aria-label={ariaLabel}
+        autoFocus
+        baseClassName={cn("w-full outline-none", className)}
+        onBlur={onCommit}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onCommit();
+            return;
+          }
+
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onCancel();
+          }
+        }}
+        spellCheck={false}
+        value={value}
+      />
+    </div>
+  );
+}
+
 function FolderRowPreview({
   description,
   isSelected = false,
@@ -152,7 +197,7 @@ function FolderRowPreview({
 }: {
   description?: string;
   isSelected?: boolean;
-  label: string;
+  label: ReactNode;
   selectionMode?: boolean;
 }) {
   return (
@@ -175,11 +220,17 @@ const FolderRow = memo(function FolderRow({
   dragSelectionKeys,
   hasContent,
   id,
+  isRenaming,
   isSelected,
   label,
   onActivateFolder,
+  onRenameCancel,
+  onRenameChange,
+  onRenameCommit,
+  onRenameStart,
   onSelectItem,
   selectionMode,
+  renameValue,
   updatedLabel,
 }: {
   description?: string;
@@ -187,11 +238,17 @@ const FolderRow = memo(function FolderRow({
   dragSelectionKeys: string[];
   hasContent: boolean;
   id: string;
+  isRenaming: boolean;
   isSelected: boolean;
   label: string;
   onActivateFolder: (folderId: string) => void;
+  onRenameCancel: () => void;
+  onRenameChange: (value: string) => void;
+  onRenameCommit: () => void;
+  onRenameStart: (itemKey: string, label: string) => void;
   onSelectItem: (itemKey: string, interaction: SelectionInteraction) => void;
   selectionMode: boolean;
+  renameValue: string;
   updatedLabel: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -263,6 +320,10 @@ const FolderRow = memo(function FolderRow({
           return;
         }
 
+        if (isRenaming) {
+          return;
+        }
+
         handleOpen();
       }}
       onKeyDown={(event) => {
@@ -281,6 +342,9 @@ const FolderRow = memo(function FolderRow({
 
         if (event.key === "Enter") {
           event.preventDefault();
+          if (isRenaming) {
+            return;
+          }
           handleOpen();
         }
       }}
@@ -290,7 +354,20 @@ const FolderRow = memo(function FolderRow({
       <FolderRowPreview
         description={description}
         isSelected={isSelected}
-        label={label}
+        label={
+          isRenaming ? (
+            <InlineRenameField
+              ariaLabel="Rename folder"
+              className="font-medium"
+              onCancel={onRenameCancel}
+              onChange={onRenameChange}
+              onCommit={onRenameCommit}
+              value={renameValue}
+            />
+          ) : (
+            label
+          )
+        }
         selectionMode={selectionMode}
       />
       <div className="flex shrink-0 items-center gap-3">
@@ -311,17 +388,29 @@ const FolderRow = memo(function FolderRow({
           </button>
           <div className="absolute right-0 top-full z-20 mt-2 min-w-40">
             <AnimatedMenu open={menuOpen}>
-              <MenuItemButton
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setMenuOpen(false);
-                  handleDelete();
-                }}
-                title={hasContent ? "Move folder and everything inside it to trash" : "Move empty folder to trash"}
-              >
-                {hasContent ? "Move to trash..." : "Move to trash"}
-              </MenuItemButton>
+              <div className="divide-y divide-line">
+                <MenuItemButton
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setMenuOpen(false);
+                    onRenameStart(`folder:${id}`, label);
+                  }}
+                >
+                  Rename
+                </MenuItemButton>
+                <MenuItemButton
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setMenuOpen(false);
+                    handleDelete();
+                  }}
+                  title={hasContent ? "Move folder and everything inside it to trash" : "Move empty folder to trash"}
+                >
+                  {hasContent ? "Move to trash..." : "Move to trash"}
+                </MenuItemButton>
+              </div>
             </AnimatedMenu>
           </div>
         </div>
@@ -336,7 +425,7 @@ function DocumentRowPreview({
   selectionMode = false,
 }: {
   isSelected?: boolean;
-  label: string;
+  label: ReactNode;
   selectionMode?: boolean;
 }) {
   return (
@@ -351,21 +440,33 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
   deleteDocumentById,
   dragSelectionKeys,
   id,
+  isRenaming,
   isSelected,
   label,
   onActivateDocument,
+  onRenameCancel,
+  onRenameChange,
+  onRenameCommit,
+  onRenameStart,
   onSelectItem,
   selectionMode,
+  renameValue,
   updatedLabel,
 }: {
   deleteDocumentById: (documentId: string) => void;
   dragSelectionKeys: string[];
   id: string;
+  isRenaming: boolean;
   isSelected: boolean;
   label: string;
   onActivateDocument: (documentId: string) => void;
+  onRenameCancel: () => void;
+  onRenameChange: (value: string) => void;
+  onRenameCommit: () => void;
+  onRenameStart: (itemKey: string, label: string) => void;
   onSelectItem: (itemKey: string, interaction: SelectionInteraction) => void;
   selectionMode: boolean;
+  renameValue: string;
   updatedLabel: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -424,6 +525,10 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
           return;
         }
 
+        if (isRenaming) {
+          return;
+        }
+
         handleOpen();
       }}
       onKeyDown={(event) => {
@@ -442,13 +547,33 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
 
         if (event.key === "Enter") {
           event.preventDefault();
+          if (isRenaming) {
+            return;
+          }
           handleOpen();
         }
       }}
       {...listeners}
       {...attributes}
     >
-      <DocumentRowPreview isSelected={isSelected} label={label} selectionMode={selectionMode} />
+      <DocumentRowPreview
+        isSelected={isSelected}
+        label={
+          isRenaming ? (
+            <InlineRenameField
+              ariaLabel="Rename document"
+              className="font-medium"
+              onCancel={onRenameCancel}
+              onChange={onRenameChange}
+              onCommit={onRenameCommit}
+              value={renameValue}
+            />
+          ) : (
+            label
+          )
+        }
+        selectionMode={selectionMode}
+      />
       <div className="flex shrink-0 items-center gap-3">
         <div className="text-[11px] text-muted">
           {updatedLabel}
@@ -467,16 +592,28 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
           </button>
           <div className="absolute right-0 top-full z-20 mt-2 min-w-40">
             <AnimatedMenu open={menuOpen}>
-              <MenuItemButton
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setMenuOpen(false);
-                  handleDelete();
-                }}
-              >
-                Move to trash
-              </MenuItemButton>
+              <div className="divide-y divide-line">
+                <MenuItemButton
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setMenuOpen(false);
+                    onRenameStart(`document:${id}`, label);
+                  }}
+                >
+                  Rename
+                </MenuItemButton>
+                <MenuItemButton
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setMenuOpen(false);
+                    handleDelete();
+                  }}
+                >
+                  Move to trash
+                </MenuItemButton>
+              </div>
             </AnimatedMenu>
           </div>
         </div>
@@ -703,24 +840,22 @@ function AccountSettingsPanel({ clerkEnabled }: { clerkEnabled: boolean }) {
   }
 
   return (
-    <div className="overflow-hidden border border-line bg-paper">
-      <UserProfile
-        appearance={{
-          elements: {
-            card: "shadow-none",
-            navbar: "border-r border-line bg-paper-2",
-            pageScrollBox: "bg-paper",
-            rootBox: "w-full",
-          },
-          variables: {
-            colorBackground: "#f5efe7",
-            colorPrimary: "#241f1b",
-            colorText: "#241f1b",
-          },
-        }}
-        routing="hash"
-      />
-    </div>
+    <UserProfile
+      appearance={{
+        elements: {
+          card: "shadow-none",
+          navbar: "border-r border-line bg-paper-2",
+          pageScrollBox: "bg-paper",
+          rootBox: "w-full",
+        },
+        variables: {
+          colorBackground: "#f5efe7",
+          colorPrimary: "#241f1b",
+          colorText: "#241f1b",
+        },
+      }}
+      routing="hash"
+    />
   );
 }
 
@@ -738,6 +873,8 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const moveFolder = useWorkspaceStore((state) => state.moveFolder);
   const restoreDocument = useWorkspaceStore((state) => state.restoreDocument);
   const restoreFolder = useWorkspaceStore((state) => state.restoreFolder);
+  const renameFolder = useWorkspaceStore((state) => state.renameFolder);
+  const updateDocumentTitle = useWorkspaceStore((state) => state.updateDocumentTitle);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
@@ -757,6 +894,10 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedItemKeys, setSelectedItemKeys] = useState<string[]>([]);
   const [selectionAnchorKey, setSelectionAnchorKey] = useState<string | null>(null);
+  const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
+  const [editingItemValue, setEditingItemValue] = useState("");
+  const [isEditingCurrentFolderName, setIsEditingCurrentFolderName] = useState(false);
+  const [currentFolderNameDraft, setCurrentFolderNameDraft] = useState("");
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
@@ -861,7 +1002,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       path.unshift(rootFolder);
     }
 
-    return path.filter((folder) => folder.id !== rootFolder.id);
+    return path.filter((folder) => folder.id !== rootFolder.id && folder.id !== currentFolder.id);
   }, [currentFolder, foldersById, rootFolder]);
 
   const explorerItems = useMemo<ExplorerItem[]>(
@@ -931,6 +1072,20 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     setSelectedItemKeys((currentKeys) => currentKeys.filter((key) => explorerItemsByKey.has(key)));
     setSelectionAnchorKey((currentKey) => (currentKey && explorerItemsByKey.has(currentKey) ? currentKey : null));
   }, [explorerItemsByKey]);
+
+  useEffect(() => {
+    if (editingItemKey && !explorerItemsByKey.has(editingItemKey)) {
+      setEditingItemKey(null);
+      setEditingItemValue("");
+    }
+  }, [editingItemKey, explorerItemsByKey]);
+
+  useEffect(() => {
+    if (!currentFolder || currentFolder.id === rootFolder?.id) {
+      setIsEditingCurrentFolderName(false);
+      setCurrentFolderNameDraft("");
+    }
+  }, [currentFolder, rootFolder?.id]);
 
   const createNewFolder = () => {
     if (!currentFolder) {
@@ -1221,6 +1376,56 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     setSelectionAnchorKey(null);
   }, [deleteDocument, deleteFolder, selectedItemKeys]);
 
+  const startRenameItem = useCallback((itemKey: string, value: string) => {
+    setEditingItemKey(itemKey);
+    setEditingItemValue(value);
+  }, []);
+
+  const cancelRenameItem = useCallback(() => {
+    setEditingItemKey(null);
+    setEditingItemValue("");
+  }, []);
+
+  const commitRenameItem = useCallback(() => {
+    if (!editingItemKey) {
+      return;
+    }
+
+    const currentItem = explorerItemsByKey.get(editingItemKey);
+
+    if (!currentItem) {
+      cancelRenameItem();
+      return;
+    }
+
+    const nextValue = editingItemValue.trim() || currentItem.label;
+
+    if (editingItemKey.startsWith("folder:")) {
+      renameFolder(editingItemKey.slice("folder:".length), nextValue);
+    } else if (editingItemKey.startsWith("document:")) {
+      updateDocumentTitle(editingItemKey.slice("document:".length), nextValue, { normalize: true });
+    }
+
+    cancelRenameItem();
+  }, [cancelRenameItem, editingItemKey, editingItemValue, explorerItemsByKey, renameFolder, updateDocumentTitle]);
+
+  const commitCurrentFolderRename = useCallback(() => {
+    if (!currentFolder || currentFolder.id === rootFolder?.id) {
+      setIsEditingCurrentFolderName(false);
+      setCurrentFolderNameDraft("");
+      return;
+    }
+
+    renameFolder(currentFolder.id, currentFolderNameDraft.trim() || currentFolder.name);
+    setIsEditingCurrentFolderName(false);
+    setCurrentFolderNameDraft("");
+  }, [currentFolder, currentFolderNameDraft, renameFolder, rootFolder?.id]);
+
+  const cancelCurrentFolderRename = useCallback(() => {
+    setIsEditingCurrentFolderName(false);
+    setCurrentFolderNameDraft("");
+  }, []);
+
   const handleSelectItem = useCallback(
     (itemKey: string, interaction: SelectionInteraction) => {
       if (!selectionMode) {
@@ -1328,7 +1533,34 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                 ))}
               </nav>
             ) : null}
-            <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">{currentFolderName}</h1>
+            {currentFolder && currentFolder.id !== rootFolder?.id ? (
+              <div className="mt-3">
+                {isEditingCurrentFolderName ? (
+                  <InlineRenameField
+                    ariaLabel="Rename current folder"
+                    className="text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl"
+                    onCancel={cancelCurrentFolderRename}
+                    onChange={setCurrentFolderNameDraft}
+                    onCommit={commitCurrentFolderRename}
+                    value={currentFolderNameDraft}
+                  />
+                ) : (
+                  <button
+                    className="text-left text-4xl font-medium tracking-[-0.03em] text-ink outline-none sm:text-5xl"
+                    onClick={() => {
+                      setIsEditingCurrentFolderName(true);
+                      setCurrentFolderNameDraft(currentFolder.name);
+                    }}
+                    style={{ font: "inherit" }}
+                    type="button"
+                  >
+                    {currentFolderName}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">{currentFolderName}</h1>
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-3">
             <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
@@ -1345,7 +1577,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                         setTrashOpen(true);
                       }}
                     >
-                      Trash bin
+                      Trash
                     </MenuItemButton>
                     <MenuItemButton
                       onClick={() => {
@@ -1367,15 +1599,13 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-paper-2 px-5 py-4">
               <div className="flex flex-wrap items-center gap-2">
                 {parentFolder ? (
-                  <Button
-                    className="gap-2 border border-line"
+                  <IconButton
+                    ariaLabel="Go up"
+                    className="text-ink"
                     onClick={() => openFolder(parentFolder.id)}
-                    type="button"
-                    variant="line"
                   >
-                    <ChevronLeft className="size-4" />
-                    Up
-                  </Button>
+                    <ArrowLeft className="size-4" />
+                  </IconButton>
                 ) : null}
                 <div className="relative" ref={createMenuRef}>
                   <IconButton ariaLabel="Open create menu" className="text-ink" onClick={() => setCreateMenuOpen((open) => !open)}>
@@ -1448,10 +1678,16 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     dragSelectionKeys={selectionMode && selectedItemKeySet.has(item.key) ? selectedItemKeys : [item.key]}
                     hasContent={item.hasContent}
                     id={item.id}
+                    isRenaming={editingItemKey === item.key}
                     isSelected={selectedItemKeySet.has(item.key)}
                     label={item.label}
                     onActivateFolder={openFolder}
+                    onRenameCancel={cancelRenameItem}
+                    onRenameChange={setEditingItemValue}
+                    onRenameCommit={commitRenameItem}
+                    onRenameStart={startRenameItem}
                     onSelectItem={handleSelectItem}
+                    renameValue={editingItemValue}
                     selectionMode={selectionMode}
                     updatedLabel={item.updatedLabel}
                   />
@@ -1460,11 +1696,17 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     deleteDocumentById={removeDocument}
                     dragSelectionKeys={selectionMode && selectedItemKeySet.has(item.key) ? selectedItemKeys : [item.key]}
                     id={item.id}
+                    isRenaming={editingItemKey === item.key}
                     isSelected={selectedItemKeySet.has(item.key)}
                     key={item.id}
                     label={item.label}
                     onActivateDocument={openDocument}
+                    onRenameCancel={cancelRenameItem}
+                    onRenameChange={setEditingItemValue}
+                    onRenameCommit={commitRenameItem}
+                    onRenameStart={startRenameItem}
                     onSelectItem={handleSelectItem}
+                    renameValue={editingItemValue}
                     selectionMode={selectionMode}
                     updatedLabel={item.updatedLabel}
                   />
@@ -1626,20 +1868,10 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       {accountOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 px-4 py-6" onClick={() => setAccountOpen(false)}>
           <div
-            className="max-h-[min(88vh,920px)] w-full max-w-[980px] overflow-hidden border border-line bg-paper shadow-[0_24px_80px_rgba(15,23,42,0.22)]"
+            className="max-h-[min(88vh,920px)] w-full max-w-[980px] overflow-auto"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-line bg-paper-2 px-6 py-5">
-              <div>
-                <div className="text-2xl font-medium tracking-[-0.02em] text-ink">Account</div>
-              </div>
-              <IconButton ariaLabel="Close account" onClick={() => setAccountOpen(false)}>
-                <X className="size-4" />
-              </IconButton>
-            </div>
-            <div className="max-h-[calc(min(88vh,920px)-84px)] overflow-y-auto p-6">
-              <AccountSettingsPanel clerkEnabled={serviceStatus.clerk} />
-            </div>
+            <AccountSettingsPanel clerkEnabled={serviceStatus.clerk} />
           </div>
         </div>
       ) : null}
