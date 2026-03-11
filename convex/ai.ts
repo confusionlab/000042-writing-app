@@ -26,6 +26,7 @@ import {
   structureResultSchema,
 } from "../src/lib/ai/schemas";
 import { validateRefreshLabelsResult } from "../src/lib/ai/refresh-labels";
+import OpenAI from "openai";
 import { z } from "zod";
 
 type StructuredMessage = {
@@ -129,42 +130,33 @@ async function callStructuredAction<TSchema extends z.ZodType>(
     throw new Error("Missing OPENROUTER_API_KEY.");
   }
 
+  const client = new OpenAI({
+    apiKey,
+    baseURL: "https://openrouter.ai/api/v1",
+    defaultHeaders: {
+      "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+      "X-Title": process.env.OPENROUTER_APP_NAME ?? "Writing App",
+    },
+  });
   const conversation: StructuredMessage[] = [{ content: JSON.stringify(input), role: "user" }];
 
   for (let attempt = 1; attempt <= STRUCTURED_OUTPUT_MAX_ATTEMPTS; attempt += 1) {
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      body: JSON.stringify({
-        messages: [
-          { content: prompt, role: "system" },
-          ...conversation,
-        ],
-        model: process.env.OPENROUTER_MODEL ?? "google/gemini-2.5-flash-lite",
-        response_format: {
-          json_schema: {
-            name,
-            schema: z.toJSONSchema(schema),
-            strict: true,
-          },
-          type: "json_schema",
+    const response = await client.chat.completions.create({
+      messages: [
+        { content: prompt, role: "system" },
+        ...conversation,
+      ],
+      model: process.env.OPENROUTER_MODEL ?? "google/gemini-2.5-flash-lite",
+      response_format: {
+        json_schema: {
+          name,
+          schema: z.toJSONSchema(schema),
+          strict: true,
         },
-      }),
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-        "X-Title": process.env.OPENROUTER_APP_NAME ?? "Writing App",
+        type: "json_schema",
       },
-      method: "POST",
     });
-
-    if (!response.ok) {
-      throw new Error(await response.text());
-    }
-
-    const json = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const rawContent = json.choices?.[0]?.message?.content;
+    const rawContent = response.choices?.[0]?.message?.content;
 
     if (!rawContent) {
       throw new Error("OpenRouter returned an empty response.");
