@@ -63,6 +63,7 @@ import { captureClientEvent } from "@/lib/analytics";
 import {
   defaultBeatLabel,
   defaultPointLabel,
+  mapOffsetThroughEdit,
   pointToParagraph,
   resolveCommentRewriteContext,
   resolveSelectionAnchor,
@@ -113,6 +114,27 @@ type PendingEditorFocus = {
   blockId: string;
   role: EditorBlockRole;
 };
+
+type PendingCaretRestore =
+  | {
+      end: number;
+      mode: "contenteditable";
+      start: number;
+      text: string;
+      target:
+        | { kind: "editor-block"; id: string; role: string }
+        | { kind: "history-target"; value: string };
+    }
+  | {
+      direction: "backward" | "forward" | "none";
+      end: number;
+      mode: "text-control";
+      start: number;
+      text: string;
+      target:
+        | { kind: "editor-block"; id: string; role: string }
+        | { kind: "history-target"; value: string };
+    };
 
 type BlockMenuState =
   | { kind: "section"; sectionId: string }
@@ -199,6 +221,17 @@ const SECTION_POINTS_BODY_ATTR = "data-section-points-body";
 const POINT_BEATS_BODY_ATTR = "data-point-beats-body";
 type EditorBlockRole = "section" | "point" | "beat" | "beat-body";
 const WORKSPACE_HISTORY_ATTR = "data-workspace-history";
+const HISTORY_TARGET_ATTR = "data-history-target";
+const CARET_NAVIGATION_KEYS = new Set([
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "End",
+  "Home",
+  "PageDown",
+  "PageUp",
+]);
 
 function isVisibleEditorBlock(element: HTMLElement) {
   return element.getClientRects().length > 0;
@@ -600,6 +633,153 @@ function shouldHandleWorkspaceHistoryShortcut(target: EventTarget | null) {
     target.closest(`[${WORKSPACE_HISTORY_ATTR}="tracked"]`) !== null ||
     target.closest("[data-editor-block]") !== null
   );
+}
+
+function isTrackedEditableHistoryTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  if (target.closest(`[${HISTORY_TARGET_ATTR}]`)) {
+    return true;
+  }
+
+  return target.closest("[data-editor-block][data-editor-id]") !== null;
+}
+
+function resolveHistoryTargetKey(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) {
+    return null;
+  }
+
+  const explicitTarget = target.closest<HTMLElement>(`[${HISTORY_TARGET_ATTR}]`);
+
+  if (explicitTarget?.dataset.historyTarget) {
+    return explicitTarget.dataset.historyTarget;
+  }
+
+  const editorTarget = target.closest<HTMLElement>("[data-editor-block][data-editor-id]");
+
+  if (editorTarget?.dataset.editorBlock && editorTarget.dataset.editorId) {
+    return `${editorTarget.dataset.editorBlock}:${editorTarget.dataset.editorId}`;
+  }
+
+  return null;
+}
+
+function resolveCaretRestoreTarget(target: HTMLElement) {
+  const historyTarget = target.closest<HTMLElement>(`[${HISTORY_TARGET_ATTR}]`)?.dataset.historyTarget;
+
+  if (historyTarget) {
+    return {
+      kind: "history-target" as const,
+      value: historyTarget,
+    };
+  }
+
+  const editorTarget = target.closest<HTMLElement>("[data-editor-block][data-editor-id]");
+
+  if (editorTarget?.dataset.editorBlock && editorTarget.dataset.editorId) {
+    return {
+      id: editorTarget.dataset.editorId,
+      kind: "editor-block" as const,
+      role: editorTarget.dataset.editorBlock,
+    };
+  }
+
+  return null;
+}
+
+function findCaretRestoreElement(
+  container: HTMLElement | null,
+  target:
+    | { kind: "editor-block"; id: string; role: string }
+    | { kind: "history-target"; value: string },
+) {
+  if (!container) {
+    return null;
+  }
+
+  if (target.kind === "history-target") {
+    return Array.from(container.querySelectorAll<HTMLElement>(`[${HISTORY_TARGET_ATTR}]`)).find(
+      (element) => element.dataset.historyTarget === target.value,
+    ) ?? null;
+  }
+
+  return (
+    Array.from(container.querySelectorAll<HTMLElement>("[data-editor-block][data-editor-id]")).find(
+      (element) =>
+        element.dataset.editorBlock === target.role && element.dataset.editorId === target.id,
+    ) ?? null
+  );
+}
+
+function getContentEditableSelectionOffsets(element: HTMLElement) {
+  const selection = window.getSelection();
+
+  if (!selection || selection.rangeCount === 0) {
+    return null;
+  }
+
+  const range = selection.getRangeAt(0);
+
+  if (!element.contains(range.startContainer) || !element.contains(range.endContainer)) {
+    return null;
+  }
+
+  const startRange = document.createRange();
+  startRange.selectNodeContents(element);
+  startRange.setEnd(range.startContainer, range.startOffset);
+
+  const endRange = document.createRange();
+  endRange.selectNodeContents(element);
+  endRange.setEnd(range.endContainer, range.endOffset);
+
+  return {
+    end: endRange.toString().length,
+    start: startRange.toString().length,
+  };
+}
+
+function resolveTextNodeOffset(root: HTMLElement, targetOffset: number) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let traversed = 0;
+
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const length = node.textContent?.length ?? 0;
+
+    if (targetOffset <= traversed + length) {
+      return {
+        node,
+        offset: Math.max(0, targetOffset - traversed),
+      };
+    }
+
+    traversed += length;
+  }
+
+  return {
+    node: root,
+    offset: root.childNodes.length,
+  };
+}
+
+function restoreContentEditableSelection(element: HTMLElement, start: number, end: number) {
+  const selection = window.getSelection();
+
+  if (!selection) {
+    return;
+  }
+
+  const startTarget = resolveTextNodeOffset(element, start);
+  const endTarget = resolveTextNodeOffset(element, end);
+  const range = document.createRange();
+
+  range.setStart(startTarget.node, startTarget.offset);
+  range.setEnd(endTarget.node, endTarget.offset);
+  selection.removeAllRanges();
+  selection.addRange(range);
 }
 
 function doesBlockMenuTargetExist(document: WritingDocument, menu: BlockMenuState | null) {
@@ -1527,6 +1707,7 @@ function DocumentMetaPanel({
             <Textarea
               autosize
               className="min-h-0 resize-none px-0 py-0 font-serif placeholder:text-[var(--placeholder)]"
+              data-history-target={`document-thesis:${documentId}`}
               data-workspace-history="tracked"
               onChange={(event) => onThesisChange(event.target.value)}
               placeholder="State the document's thesis in one or two sentences."
@@ -1562,6 +1743,7 @@ function DocumentMetaPanel({
                 <Textarea
                   autosize
                   className="min-h-0 resize-none border-0 px-0 py-0 font-serif placeholder:text-[var(--placeholder)]"
+                  data-history-target={`document-tone:${documentId}:${index}`}
                   data-workspace-history="tracked"
                   onChange={(event) => onToneChange(index, event.target.value)}
                   placeholder={index === toneEditorRows.length - 1 ? "Add a tone" : "Tone"}
@@ -1619,6 +1801,9 @@ export function WorkspaceShell({
   const editorCanvasRef = useRef<HTMLDivElement | null>(null);
   const selectionComposerRef = useRef<HTMLDivElement | null>(null);
   const commentPopoverRef = useRef<HTMLDivElement | null>(null);
+  const activeHistoryTargetRef = useRef<string | null>(null);
+  const pendingCaretRestoreRef = useRef<PendingCaretRestore | null>(null);
+  const [caretRestoreVersion, setCaretRestoreVersion] = useState(0);
 
   const hydrated = useWorkspaceStore((state) => state.hydrated);
   const documents = useWorkspaceStore((state) => state.documents);
@@ -1653,6 +1838,7 @@ export function WorkspaceShell({
   const replaceDocument = useWorkspaceStore((state) => state.replaceDocument);
   const saveComment = useWorkspaceStore((state) => state.saveComment);
   const removeComment = useWorkspaceStore((state) => state.removeComment);
+  const resetHistoryMerge = useWorkspaceStore((state) => state.resetHistoryMerge);
   const saveSuggestions = useWorkspaceStore((state) => state.saveSuggestions);
   const acceptSuggestion = useWorkspaceStore((state) => state.acceptSuggestion);
   const undo = useWorkspaceStore((state) => state.undo);
@@ -1672,6 +1858,67 @@ export function WorkspaceShell({
   const activeCommentId = activeCommentOverlay?.commentId ?? null;
   const selectedFolderId = selectedDocument?.folderId ?? null;
   const selectedBlockIds = useMemo(() => new Set(blockSelection?.ids ?? []), [blockSelection]);
+
+  const capturePendingCaretRestore = useCallback(() => {
+    const activeElement = document.activeElement;
+
+    if (!(activeElement instanceof HTMLElement)) {
+      pendingCaretRestoreRef.current = null;
+      return;
+    }
+
+    const target = resolveCaretRestoreTarget(activeElement);
+
+    if (!target) {
+      pendingCaretRestoreRef.current = null;
+      return;
+    }
+
+    if (activeElement instanceof HTMLTextAreaElement || activeElement instanceof HTMLInputElement) {
+      pendingCaretRestoreRef.current = {
+        direction: activeElement.selectionDirection ?? "none",
+        end: activeElement.selectionEnd ?? activeElement.selectionStart ?? 0,
+        mode: "text-control",
+        start: activeElement.selectionStart ?? 0,
+        target,
+        text: activeElement.value,
+      };
+      return;
+    }
+
+    if (!activeElement.isContentEditable) {
+      pendingCaretRestoreRef.current = null;
+      return;
+    }
+
+    const offsets = getContentEditableSelectionOffsets(activeElement);
+
+    if (!offsets) {
+      pendingCaretRestoreRef.current = null;
+      return;
+    }
+
+    pendingCaretRestoreRef.current = {
+      end: offsets.end,
+      mode: "contenteditable",
+      start: offsets.start,
+      target,
+      text: activeElement.textContent ?? "",
+    };
+  }, []);
+
+  const runWorkspaceHistoryAction = useCallback((direction: "redo" | "undo") => {
+    capturePendingCaretRestore();
+    const handled = direction === "undo" ? undo() : redo();
+
+    if (!handled) {
+      pendingCaretRestoreRef.current = null;
+      return false;
+    }
+
+    setCaretRestoreVersion((value) => value + 1);
+    return true;
+  }, [capturePendingCaretRestore, redo, undo]);
 
   const documentComments = useMemo(
     () =>
@@ -1758,6 +2005,8 @@ export function WorkspaceShell({
 
   const handleModeChange = (nextMode: EditorMode) => {
     finalizeActiveBeatBody();
+    resetHistoryMerge();
+    activeHistoryTargetRef.current = null;
     setMode(nextMode);
   };
 
@@ -1998,7 +2247,7 @@ export function WorkspaceShell({
         return;
       }
 
-      const handled = isUndo ? undo() : redo();
+      const handled = runWorkspaceHistoryAction(isUndo ? "undo" : "redo");
       event.preventDefault();
 
       if (!handled) {
@@ -2014,7 +2263,147 @@ export function WorkspaceShell({
     return () => {
       window.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [redo, undo]);
+  }, [runWorkspaceHistoryAction]);
+
+  useEffect(() => {
+    const handleFocusIn = (event: globalThis.FocusEvent) => {
+      const nextTargetKey = resolveHistoryTargetKey(event.target);
+
+      if (!nextTargetKey) {
+        return;
+      }
+
+      if (activeHistoryTargetRef.current !== nextTargetKey) {
+        resetHistoryMerge();
+        activeHistoryTargetRef.current = nextTargetKey;
+      }
+    };
+
+    const handleFocusOut = (event: globalThis.FocusEvent) => {
+      const currentTargetKey = resolveHistoryTargetKey(event.target);
+
+      if (!currentTargetKey) {
+        return;
+      }
+
+      const relatedTargetKey = resolveHistoryTargetKey(event.relatedTarget);
+
+      if (relatedTargetKey === currentTargetKey) {
+        return;
+      }
+
+      resetHistoryMerge();
+
+      if (activeHistoryTargetRef.current === currentTargetKey) {
+        activeHistoryTargetRef.current = null;
+      }
+    };
+
+    window.addEventListener("focusin", handleFocusIn, true);
+    window.addEventListener("focusout", handleFocusOut, true);
+
+    return () => {
+      window.removeEventListener("focusin", handleFocusIn, true);
+      window.removeEventListener("focusout", handleFocusOut, true);
+    };
+  }, [resetHistoryMerge]);
+
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) {
+        return;
+      }
+
+      if (!isTrackedEditableHistoryTarget(event.target)) {
+        return;
+      }
+
+      resetHistoryMerge();
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!CARET_NAVIGATION_KEYS.has(event.key)) {
+        return;
+      }
+
+      if (!isTrackedEditableHistoryTarget(event.target)) {
+        return;
+      }
+
+      resetHistoryMerge();
+    };
+
+    window.addEventListener("pointerdown", handlePointerDown, true);
+    window.addEventListener("keydown", handleKeyDown, true);
+
+    return () => {
+      window.removeEventListener("pointerdown", handlePointerDown, true);
+      window.removeEventListener("keydown", handleKeyDown, true);
+    };
+  }, [resetHistoryMerge]);
+
+  useLayoutEffect(() => {
+    const pendingCaretRestore = pendingCaretRestoreRef.current;
+
+    if (!pendingCaretRestore) {
+      return;
+    }
+
+    const target = findCaretRestoreElement(
+      editorScrollAreaRef.current ?? editorCanvasRef.current,
+      pendingCaretRestore.target,
+    );
+
+    if (!target) {
+      pendingCaretRestoreRef.current = null;
+      return;
+    }
+
+    target.focus({ preventScroll: true });
+
+    if (
+      pendingCaretRestore.mode === "text-control" &&
+      (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement)
+    ) {
+      const maxLength = target.value.length;
+      const start = Math.min(
+        mapOffsetThroughEdit(pendingCaretRestore.text, target.value, pendingCaretRestore.start),
+        maxLength,
+      );
+      const end = Math.min(
+        mapOffsetThroughEdit(pendingCaretRestore.text, target.value, pendingCaretRestore.end),
+        maxLength,
+      );
+      target.setSelectionRange(start, end, pendingCaretRestore.direction);
+      pendingCaretRestoreRef.current = null;
+      return;
+    }
+
+    if (pendingCaretRestore.mode === "contenteditable" && target.isContentEditable) {
+      const textLength = target.textContent?.length ?? 0;
+      restoreContentEditableSelection(
+        target,
+        Math.min(
+          mapOffsetThroughEdit(
+            pendingCaretRestore.text,
+            target.textContent ?? "",
+            pendingCaretRestore.start,
+          ),
+          textLength,
+        ),
+        Math.min(
+          mapOffsetThroughEdit(
+            pendingCaretRestore.text,
+            target.textContent ?? "",
+            pendingCaretRestore.end,
+          ),
+          textLength,
+        ),
+      );
+    }
+
+    pendingCaretRestoreRef.current = null;
+  }, [caretRestoreVersion, selectedDocument]);
 
   useEffect(() => {
     if (!pendingEditorFocus || !editorCanvasRef.current) {
@@ -4322,8 +4711,9 @@ export function WorkspaceShell({
                 aria-label="Undo"
                 className="h-8 w-8 px-0"
                 disabled={!canUndo}
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
-                  undo();
+                  runWorkspaceHistoryAction("undo");
                   setExportMenuOpen(false);
                   setOpenBlockMenu(null);
                 }}
@@ -4336,8 +4726,9 @@ export function WorkspaceShell({
                 aria-label="Redo"
                 className="h-8 w-8 px-0"
                 disabled={!canRedo}
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
-                  redo();
+                  runWorkspaceHistoryAction("redo");
                   setExportMenuOpen(false);
                   setOpenBlockMenu(null);
                 }}

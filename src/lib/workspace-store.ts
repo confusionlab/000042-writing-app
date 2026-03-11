@@ -399,6 +399,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   restoreFolder: (folderId: string) => void;
   redo: () => boolean;
   removeComment: (commentId: string) => void;
+  resetHistoryMerge: () => void;
   saveComment: (comment: CommentThread, options?: SaveCommentOptions) => void;
   saveSuggestions: (commentId: string, suggestions: Suggestion[]) => void;
   undo: () => boolean;
@@ -1310,6 +1311,11 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             state.comments = state.comments.filter((comment) => comment.id !== commentId);
             state.suggestions = state.suggestions.filter((suggestion) => suggestion.commentId !== commentId);
           }),
+        resetHistoryMerge: () =>
+          set((state) => ({
+            ...state,
+            lastHistoryGroup: null,
+          })),
         saveComment: (comment, options) => {
           const recipe = (state: WorkspaceSnapshot) => {
             const existing = state.comments.find((item) => item.id === comment.id);

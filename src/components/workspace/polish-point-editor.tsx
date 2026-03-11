@@ -503,6 +503,7 @@ export function PolishPointEditor({
     editorProps: {
       attributes: {
         class: "polish-point-editor-content font-serif text-ink",
+        "data-history-target": `polish-point:${pointId}`,
         "data-workspace-history": "tracked",
         style:
           "font-size: var(--beat-label-size); line-height: var(--editorial-copy-line-height);",

@@ -236,7 +236,7 @@ export function findSentenceSpans(text: string) {
   return findSentenceSpansWithFallback(text);
 }
 
-function mapOffsetThroughEdit(oldText: string, nextText: string, oldOffset: number) {
+export function mapOffsetThroughEdit(oldText: string, nextText: string, oldOffset: number) {
   const maxSharedPrefix = Math.min(oldText.length, nextText.length);
   let prefixLength = 0;
 
