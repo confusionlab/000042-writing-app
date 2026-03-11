@@ -856,7 +856,7 @@ function MenuAction({
     >
       <span>{children}</span>
       {selected ? <Check className="size-3 shrink-0 text-ink" /> : null}
-      {!selected && shortcut ? <span className="shrink-0 text-muted">{shortcut}</span> : null}
+      {!selected && shortcut ? <span className="shrink-0 text-[10px] text-muted">{shortcut}</span> : null}
     </button>
   );
 }
@@ -1691,6 +1691,7 @@ export function WorkspaceShell({
   const [activeDropId, setActiveDropId] = useState<string | null>(null);
   const [selectionHighlightSuppressed, setSelectionHighlightSuppressed] = useState(false);
   const [isNavigating, startNavigation] = useTransition();
+  const [isMacPlatform, setIsMacPlatform] = useState(false);
   const blockMenuRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const editorScrollAreaRef = useRef<HTMLDivElement | null>(null);
@@ -1743,6 +1744,21 @@ export function WorkspaceShell({
   const canUndo = useWorkspaceStore((state) => state.historyPast.length > 0);
   const canRedo = useWorkspaceStore((state) => state.historyFuture.length > 0);
   const exportMenuPresence = useAnimatedMenuPresence(exportMenuOpen);
+  const duplicateShortcutLabel = isMacPlatform ? "⌘ D" : "Ctrl D";
+
+  useEffect(() => {
+    if (typeof navigator === "undefined") {
+      return;
+    }
+
+    const platform =
+      ("userAgentData" in navigator
+        ? (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform
+        : undefined) ??
+      navigator.platform ??
+      navigator.userAgent;
+    setIsMacPlatform(/mac/i.test(platform));
+  }, []);
 
   const activeDocuments = useMemo(
     () => documents.filter((document) => !document.trashedAt),
@@ -3910,11 +3926,11 @@ export function WorkspaceShell({
                             dragHandleProps={{ attributes, listeners }}
                             menu={
                               <>
-                                <MenuAction onClick={() => handleDuplicateSections(sectionMenuIds)} shortcut="Cmd/Ctrl+D">
+                                <MenuAction onClick={() => handleDuplicateSections(sectionMenuIds)} shortcut={duplicateShortcutLabel}>
                                   Duplicate
                                 </MenuAction>
                                 <div className="border-t border-line" />
-                                <MenuAction destructive onClick={() => handleDeleteSections(sectionMenuIds)} shortcut="Delete">
+                                <MenuAction destructive onClick={() => handleDeleteSections(sectionMenuIds)} shortcut="Del">
                                   Delete
                                 </MenuAction>
                               </>
@@ -4074,7 +4090,7 @@ export function WorkspaceShell({
                                         </div>
                                       </div>
                                       <div className="border-t border-line" />
-                                      <MenuAction onClick={() => handleDuplicatePoints(pointMenuIds)} shortcut="Cmd/Ctrl+D">
+                                      <MenuAction onClick={() => handleDuplicatePoints(pointMenuIds)} shortcut={duplicateShortcutLabel}>
                                         Duplicate
                                       </MenuAction>
                                       <MenuAction
@@ -4082,7 +4098,7 @@ export function WorkspaceShell({
                                         onClick={() =>
                                           handleDeletePoints(pointMenuIds, { pointId: point.id, sectionId: section.id })
                                         }
-                                        shortcut="Delete"
+                                        shortcut="Del"
                                       >
                                         Delete
                                       </MenuAction>
@@ -4288,7 +4304,7 @@ export function WorkspaceShell({
                                                       Line-break after
                                                     </MenuAction>
                                                     <div className="border-t border-line" />
-                                                    <MenuAction onClick={() => handleDuplicateBeats(beatMenuIds)} shortcut="Cmd/Ctrl+D">
+                                                    <MenuAction onClick={() => handleDuplicateBeats(beatMenuIds)} shortcut={duplicateShortcutLabel}>
                                                       Duplicate
                                                     </MenuAction>
                                                     <MenuAction
@@ -4300,7 +4316,7 @@ export function WorkspaceShell({
                                                           sectionId: section.id,
                                                         })
                                                       }
-                                                      shortcut="Delete"
+                                                      shortcut="Del"
                                                     >
                                                       Delete
                                                     </MenuAction>
