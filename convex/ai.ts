@@ -48,12 +48,25 @@ const beatSnapshotValidator = v.object({
 });
 
 const rewriteInputValidator = v.object({
+  anchor: v.object({
+    end: v.number(),
+    scope: v.union(v.literal("fragment"), v.literal("sentence")),
+    sentenceEnd: v.number(),
+    sentenceStart: v.number(),
+    start: v.number(),
+  }),
   baseSuggestion: v.optional(v.string()),
+  beat: beatSnapshotValidator,
   customPrompt: v.optional(v.string()),
   documentTitle: v.string(),
   instruction: v.string(),
   optionCount: v.number(),
   point: pointSnapshotValidator,
+  rewriteContext: v.object({
+    afterSelection: v.string(),
+    beforeSelection: v.string(),
+    sentenceText: v.string(),
+  }),
   selectedText: v.string(),
   thesis: v.string(),
   tone: v.array(v.string()),

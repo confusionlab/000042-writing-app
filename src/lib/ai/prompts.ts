@@ -58,12 +58,18 @@ Input notes:
 - The input always includes the original instruction.
 - The input may include customPrompt. Treat it as an additional retry or follow-up request from the user.
 - The input may include baseSuggestion. When present, treat it as the current best draft for the selected passage and refine from it instead of starting from scratch.
+- The input includes the exact selected text, the containing sentence, and the text immediately before and after the selection inside that sentence.
+- The input includes a scope value: fragment or sentence.
 
 Rules:
 - Stay inside the local paragraph context.
 - Keep the tone aligned with the document guidance.
 - Honor both instruction and customPrompt when customPrompt is provided.
 - When baseSuggestion is provided, preserve what already works in it while still meaningfully improving it.
+- Use the full containing sentence as context, but only rewrite the selected span.
+- If scope is fragment, return only a replacement fragment that fits directly between the provided beforeSelection and afterSelection text.
+- If scope is fragment, do not return a full standalone sentence when the selected text is only part of a sentence.
+- If scope is sentence, return one rewritten sentence for that sentence-sized selection.
 - Generate distinct options, not minor variants.
 - Return rewrite options only. Do not include labels, headings, explanations, or rationales.
 - Do not mention that you are an AI model.
@@ -85,9 +91,8 @@ Rules:
 - selectedText must be a verbatim contiguous excerpt from that one beat only.
 - Keep selectedText tight, usually a clause or short phrase, and avoid broad spans or whole-paragraph rewrites.
 - Keep diagnosis and instruction concrete and local.
-- Rewrite options should rewrite only the selected passage in place, not adjacent beats or the larger structure.
 - It is better to return fewer comments than to force broad or weak ones.
-- Each rewrite option should contain only the rewritten text, with no labels or rationale.
+- Do not generate rewrite options in this pass. This pass is for comments only.
 - Return valid JSON only.`;
 
 export const structurePrompt = `You refine structure for a writing document with sections, points, and beats.

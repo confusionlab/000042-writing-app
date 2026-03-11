@@ -64,6 +64,7 @@ import {
   defaultBeatLabel,
   defaultPointLabel,
   pointToParagraph,
+  resolveCommentRewriteContext,
   resolveSelectionAnchor,
 } from "@/lib/domain/editor";
 import { documentToJson, documentToMarkdown, documentToPlainText } from "@/lib/domain/export";
@@ -1393,6 +1394,58 @@ function findReviewSelectionBounds(point: WritingDocument["sections"][number]["p
   };
 }
 
+function normalizeSuggestionText(value: string) {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+function startsWithWordishText(value: string) {
+  return /^[\s]*[\p{L}\p{N}"'([{]/u.test(value);
+}
+
+function hasTerminalSentencePunctuation(value: string) {
+  return /[.!?…]["')\]}»”’]*$/u.test(value.trim());
+}
+
+function suggestionFitsComment(comment: CommentThread, suggestion: string) {
+  const normalizedSuggestion = normalizeSuggestionText(suggestion);
+
+  if (!normalizedSuggestion) {
+    return false;
+  }
+
+  if (comment.anchor.scope === "sentence") {
+    return true;
+  }
+
+  const sentenceText = comment.anchor.sentenceText.trim();
+  const trailingText = comment.anchor.sentenceText.slice(
+    Math.max(0, comment.anchor.end - comment.anchor.sentenceStart),
+  );
+  const selectedLength = comment.anchor.selectedText.trim().length;
+
+  if (sentenceText && normalizedSuggestion === sentenceText) {
+    return false;
+  }
+
+  if (
+    selectedLength > 0 &&
+    sentenceText.length > selectedLength + 20 &&
+    normalizedSuggestion.length > Math.max(selectedLength * 3, selectedLength + 60)
+  ) {
+    return false;
+  }
+
+  if (
+    trailingText.trim() &&
+    hasTerminalSentencePunctuation(normalizedSuggestion) &&
+    startsWithWordishText(trailingText)
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
 function isWordCharacter(character: string | undefined) {
   return character ? /[\p{L}\p{N}\p{M}'’_-]/u.test(character) : false;
 }
@@ -2398,28 +2451,82 @@ export function WorkspaceShell({
     }
 
     const point = currentPointSnapshots.find((snapshot) => snapshot.id === comment.pointId);
+    const selectedPoint = findPointRecord(selectedDocument, comment.sectionId, comment.pointId);
 
-    if (!point) {
+    if (!point || !selectedPoint) {
       return;
     }
 
+    const rewriteContext = resolveCommentRewriteContext(selectedPoint, comment.anchor);
+    const beatId = comment.anchor.beatIds[0];
+    const beat = beatId ? selectedPoint.beats.find((candidate) => candidate.id === beatId) : null;
+
+    if (!beat) {
+      return;
+    }
+
+    if (!useWorkspaceStore.getState().comments.some((item) => item.id === comment.id)) {
+      return;
+    }
+
+    saveComment({
+      ...comment,
+      suggestionStatus: "pending",
+    });
     setBusyTask(comment.id);
     try {
+      const requestedPointText = point.text;
       const result: RewriteResult = await rewriteSelection({
+        anchor: {
+          end: comment.anchor.end,
+          scope: comment.anchor.scope,
+          sentenceEnd: comment.anchor.sentenceEnd,
+          sentenceStart: comment.anchor.sentenceStart,
+          start: comment.anchor.start,
+        },
         baseSuggestion: options?.baseSuggestion,
+        beat: {
+          id: beat.id,
+          label: beat.label,
+          text: beat.content,
+        },
         customPrompt: options?.customPrompt,
         documentTitle: selectedDocument.title,
         instruction: comment.instruction,
         optionCount: comment.optionCount,
         point,
+        rewriteContext: {
+          afterSelection: rewriteContext.afterSelection,
+          beforeSelection: rewriteContext.beforeSelection,
+          sentenceText: rewriteContext.sentenceText,
+        },
         selectedText: comment.anchor.selectedText,
         thesis: selectedDocument.thesis,
         tone: selectedDocument.tone,
       });
+      const validOptions = result.options
+        .map((option) => ({
+          content: normalizeSuggestionText(option.content),
+        }))
+        .filter((option) => suggestionFitsComment(comment, option.content));
+      const latestState = useWorkspaceStore.getState();
+      const latestComment = latestState.comments.find((item) => item.id === comment.id);
+      const latestDocument = latestState.documents.find((document) => document.id === selectedDocument.id);
+      const latestPoint = latestDocument
+        ? findPointRecord(latestDocument, comment.sectionId, comment.pointId)
+        : null;
+
+      if (!latestComment || !latestDocument || !latestPoint) {
+        return;
+      }
+
+      if (pointToParagraph(latestPoint).text !== requestedPointText) {
+        throw new Error("Comment context changed while suggestions were generating. Retry.");
+      }
 
       saveSuggestions(
         comment.id,
-        result.options.map((option, index) => ({
+        validOptions.map((option, index) => ({
           commentId: comment.id,
           content: option.content,
           createdAt: stampNow(),
@@ -2440,11 +2547,25 @@ export function WorkspaceShell({
         setAiMessage(options.successMessage);
       }
     } catch (error) {
+      if (useWorkspaceStore.getState().comments.some((item) => item.id === comment.id)) {
+        saveComment({
+          ...comment,
+          suggestionStatus: "failed",
+        });
+      }
       setAiMessage(error instanceof Error ? error.message : "Suggestion generation failed.");
     } finally {
       setBusyTask(null);
     }
   }
+
+  const generateSuggestionsForComments = async (comments: CommentThread[]) => {
+    for (const comment of comments) {
+      await generateSuggestionsForComment(comment, {
+        source: "batch",
+      });
+    }
+  };
 
   const submitCommentPrompt = async (comment: CommentThread, baseSuggestion?: Suggestion | null) => {
     const prompt = commentPromptDraft.trim();
@@ -2515,7 +2636,7 @@ export function WorkspaceShell({
       pointId: selection.pointId,
       sectionId: selection.sectionId,
       status: "open",
-      suggestionStatus: settings.autoGenerateSuggestions ? "pending" : "pending",
+      suggestionStatus: settings.autoGenerateSuggestions ? "pending" : "idle",
       updatedAt: stampNow(),
     };
 
@@ -2541,6 +2662,7 @@ export function WorkspaceShell({
 
   const reviewWholeDocument = async () => {
     const customPrompt = reviewPromptDraft.trim();
+    const createdComments: CommentThread[] = [];
 
     setBusyTask("review");
     try {
@@ -2556,12 +2678,11 @@ export function WorkspaceShell({
       let appliedCommentCount = 0;
 
       result.comments.forEach((entry) => {
-        const pointSnapshot = currentReviewPointSnapshots.find((snapshot) => snapshot.id === entry.pointId);
         const selectedPoint = selectedDocument.sections
           .find((section) => section.id === entry.sectionId)
           ?.points.find((candidate) => candidate.id === entry.pointId);
 
-        if (!pointSnapshot || !selectedPoint) {
+        if (!selectedPoint) {
           return;
         }
 
@@ -2572,10 +2693,10 @@ export function WorkspaceShell({
         }
 
         const commentId = createId("comment");
-
-        saveComment({
+        const timestamp = stampNow();
+        const comment: CommentThread = {
           anchor: resolveSelectionAnchor(selectedPoint, bounds.start, bounds.end),
-          createdAt: stampNow(),
+          createdAt: timestamp,
           diagnosis: entry.diagnosis,
           documentId: selectedDocument.id,
           id: commentId,
@@ -2585,25 +2706,13 @@ export function WorkspaceShell({
           pointId: entry.pointId,
           sectionId: entry.sectionId,
           status: "open",
-          suggestionStatus: "ready",
-          updatedAt: stampNow(),
-        });
-        appliedCommentCount += 1;
+          suggestionStatus: settings.autoGenerateSuggestions ? "pending" : "idle",
+          updatedAt: timestamp,
+        };
 
-        saveSuggestions(
-          commentId,
-          entry.suggestions.map((option, index) => ({
-            commentId,
-            content: option.content,
-            createdAt: stampNow(),
-            documentId: selectedDocument.id,
-            id: createId("suggestion"),
-            index,
-            pointId: entry.pointId,
-            sectionId: entry.sectionId,
-            status: "ready",
-          })),
-        );
+        saveComment(comment);
+        appliedCommentCount += 1;
+        createdComments.push(comment);
       });
 
       setReviewPromptOpen(false);
@@ -2619,6 +2728,10 @@ export function WorkspaceShell({
       setAiMessage(error instanceof Error ? error.message : "Document review failed.");
     } finally {
       setBusyTask(null);
+    }
+
+    if (createdComments.length > 0 && settings.autoGenerateSuggestions) {
+      void generateSuggestionsForComments(createdComments);
     }
   };
 
@@ -3462,12 +3575,14 @@ export function WorkspaceShell({
                                       ))
                                     ) : (
                                       <Button
-                                        disabled={busyTask === comment.id}
+                                        disabled={comment.suggestionStatus === "pending" || busyTask === comment.id}
                                         onClick={() => void generateSuggestionsForComment(comment)}
                                         type="button"
                                         variant="soft"
                                       >
-                                        Generate suggestions
+                                        {comment.suggestionStatus === "pending"
+                                          ? "Generating suggestions..."
+                                          : "Generate suggestions"}
                                       </Button>
                                     )}
                                   </div>

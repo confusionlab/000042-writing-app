@@ -92,7 +92,11 @@ export type Folder = z.infer<typeof folderSchema>;
 export const commentAnchorSchema = z.object({
   beatIds: z.array(z.string()).default([]),
   end: z.number().int().min(0),
+  scope: z.enum(["fragment", "sentence"]).default("fragment"),
   selectedText: z.string().default(""),
+  sentenceEnd: z.number().int().min(0).default(0),
+  sentenceStart: z.number().int().min(0).default(0),
+  sentenceText: z.string().default(""),
   start: z.number().int().min(0),
 });
 export type CommentAnchor = z.infer<typeof commentAnchorSchema>;
@@ -109,7 +113,7 @@ export const commentThreadSchema = z.object({
   pointId: z.string(),
   sectionId: z.string(),
   status: z.enum(["accepted", "open", "resolved"]).default("open"),
-  suggestionStatus: z.enum(["failed", "pending", "ready"]).default("pending"),
+  suggestionStatus: z.enum(["failed", "idle", "pending", "ready"]).default("idle"),
   updatedAt: z.string(),
 });
 export type CommentThread = z.infer<typeof commentThreadSchema>;

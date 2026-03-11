@@ -17,7 +17,7 @@ export const save = mutation({
     pointId: v.string(),
     sectionId: v.string(),
     status: v.union(v.literal("accepted"), v.literal("open"), v.literal("resolved")),
-    suggestionStatus: v.union(v.literal("failed"), v.literal("pending"), v.literal("ready")),
+    suggestionStatus: v.union(v.literal("failed"), v.literal("idle"), v.literal("pending"), v.literal("ready")),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);

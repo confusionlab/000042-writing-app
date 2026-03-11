@@ -4,6 +4,7 @@ import {
   DOCUMENT_THESIS_MAX_LENGTH,
   STRUCTURE_LABEL_MAX_LENGTH,
 } from "@/lib/domain/limits";
+import { commentAnchorSchema } from "@/lib/domain/schema";
 
 export const aiTaskSchema = z.enum([
   "outline",
@@ -76,12 +77,25 @@ export const refreshLabelsPointSchema = pointSnapshotSchema.extend({
 });
 
 export const rewriteInputSchema = z.object({
+  anchor: commentAnchorSchema.pick({
+    end: true,
+    scope: true,
+    sentenceEnd: true,
+    sentenceStart: true,
+    start: true,
+  }),
   baseSuggestion: z.string().trim().min(1).optional(),
+  beat: reviewBeatSnapshotSchema,
   customPrompt: z.string().trim().max(320).optional(),
   documentTitle: z.string().trim().min(1),
   instruction: z.string().trim().min(1).max(320),
   optionCount: z.number().int().min(3).max(5),
   point: pointSnapshotSchema,
+  rewriteContext: z.object({
+    afterSelection: z.string(),
+    beforeSelection: z.string(),
+    sentenceText: z.string().trim().min(1),
+  }),
   selectedText: z.string().trim().min(1),
   thesis: z.string().trim().max(DOCUMENT_THESIS_MAX_LENGTH),
   tone: z.array(z.string().trim().min(1).max(48)).default([]),
@@ -113,11 +127,6 @@ export const reviewResultSchema = z.object({
       pointId: z.string(),
       sectionId: z.string(),
       selectedText: z.string().trim().min(1),
-      suggestions: z.array(
-        z.object({
-          content: z.string().min(1),
-        }),
-      ),
     }),
   ),
 });

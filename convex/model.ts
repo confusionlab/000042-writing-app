@@ -58,7 +58,11 @@ export const documentValidator = v.object({
 export const commentAnchorValidator = v.object({
   beatIds: v.array(v.string()),
   end: v.number(),
+  scope: v.union(v.literal("fragment"), v.literal("sentence")),
   selectedText: v.string(),
+  sentenceEnd: v.number(),
+  sentenceStart: v.number(),
+  sentenceText: v.string(),
   start: v.number(),
 });
 
@@ -74,7 +78,7 @@ export const commentThreadValidator = v.object({
   pointId: v.string(),
   sectionId: v.string(),
   status: v.union(v.literal("accepted"), v.literal("open"), v.literal("resolved")),
-  suggestionStatus: v.union(v.literal("failed"), v.literal("pending"), v.literal("ready")),
+  suggestionStatus: v.union(v.literal("failed"), v.literal("idle"), v.literal("pending"), v.literal("ready")),
   updatedAt: v.string(),
 });
 

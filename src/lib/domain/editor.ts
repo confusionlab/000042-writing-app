@@ -29,6 +29,15 @@ export type SentenceSpan = {
   text: string;
 };
 
+export type CommentRewriteContext = {
+  afterSelection: string;
+  beforeSelection: string;
+  scope: CommentAnchor["scope"];
+  sentenceEnd: number;
+  sentenceStart: number;
+  sentenceText: string;
+};
+
 export function defaultPointLabel(index: number) {
   return `Point #${index + 1}`;
 }
@@ -482,12 +491,62 @@ export function resolveSelectionAnchor(point: Point, start: number, end: number)
   const beatIds = ranges
     .filter((range) => range.contentEnd > start && range.contentStart < end)
     .map((range) => range.beatId);
+  const sentence =
+    findSentenceSpans(text).find((span) => start >= span.start && end <= span.end) ?? {
+      end,
+      start,
+      text: text.slice(start, end),
+    };
 
   return {
     beatIds,
     end,
+    scope: start === sentence.start && end === sentence.end ? "sentence" : "fragment",
     selectedText: text.slice(start, end),
+    sentenceEnd: sentence.end,
+    sentenceStart: sentence.start,
+    sentenceText: sentence.text,
     start,
+  };
+}
+
+export function resolveCommentRewriteContext(
+  point: Point,
+  anchor: Pick<CommentAnchor, "end" | "scope" | "sentenceEnd" | "sentenceStart" | "sentenceText" | "start">,
+): CommentRewriteContext {
+  const { text } = pointToParagraph(point);
+  const sentenceFallback =
+    findSentenceSpans(text).find((span) => anchor.start >= span.start && anchor.end <= span.end) ?? {
+      end: anchor.end,
+      start: anchor.start,
+      text: text.slice(anchor.start, anchor.end),
+    };
+  const sentenceStart =
+    anchor.sentenceStart >= 0 &&
+    anchor.sentenceStart <= anchor.start &&
+    anchor.sentenceEnd >= anchor.end &&
+    anchor.sentenceEnd <= text.length
+      ? anchor.sentenceStart
+      : sentenceFallback.start;
+  const sentenceEnd =
+    anchor.sentenceStart >= 0 &&
+    anchor.sentenceStart <= anchor.start &&
+    anchor.sentenceEnd >= anchor.end &&
+    anchor.sentenceEnd <= text.length
+      ? anchor.sentenceEnd
+      : sentenceFallback.end;
+  const sentenceText = text.slice(sentenceStart, sentenceEnd) || anchor.sentenceText || sentenceFallback.text;
+
+  return {
+    afterSelection: text.slice(anchor.end, sentenceEnd),
+    beforeSelection: text.slice(sentenceStart, anchor.start),
+    scope:
+      anchor.scope === "sentence" && anchor.start === sentenceStart && anchor.end === sentenceEnd
+        ? "sentence"
+        : "fragment",
+    sentenceEnd,
+    sentenceStart,
+    sentenceText,
   };
 }
 

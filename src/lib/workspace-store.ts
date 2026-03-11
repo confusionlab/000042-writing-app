@@ -1273,10 +1273,12 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
           updateWorkspace((state) => {
             const comment = state.comments.find((item) => item.id === commentId);
 
-            if (comment) {
-              comment.suggestionStatus = suggestions.length ? "ready" : "failed";
-              comment.updatedAt = stampNow();
+            if (!comment) {
+              return;
             }
+
+            comment.suggestionStatus = suggestions.length ? "ready" : "failed";
+            comment.updatedAt = stampNow();
 
             state.suggestions = [
               ...state.suggestions.filter((suggestion) => suggestion.commentId !== commentId),
