@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  type CSSProperties,
   type ComponentProps,
   type FocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -168,16 +169,16 @@ type SortableBlockProps = {
   id: string;
 };
 
-const POINT_COLOR_STYLES: Record<PointColor, { label: string; highlight: string; swatch: string }> = {
-  blue: { label: "Blue", highlight: "#bfdbfe", swatch: "#60a5fa" },
-  brown: { label: "Brown", highlight: "#d6c0ae", swatch: "#9a6d4d" },
-  gray: { label: "Gray", highlight: "#d4d4d8", swatch: "#71717a" },
-  green: { label: "Green", highlight: "#bbf7d0", swatch: "#4ade80" },
-  orange: { label: "Orange", highlight: "#fed7aa", swatch: "#fb923c" },
-  pink: { label: "Pink", highlight: "#fbcfe8", swatch: "#f472b6" },
-  purple: { label: "Purple", highlight: "#ddd6fe", swatch: "#a78bfa" },
-  red: { label: "Red", highlight: "#fecaca", swatch: "#f87171" },
-  yellow: { label: "Yellow", highlight: "#fde68a", swatch: "#facc15" },
+const POINT_COLOR_STYLES: Record<PointColor, { border: string; label: string; highlight: string; swatch: string }> = {
+  blue: { border: "#2563eb", label: "Blue", highlight: "#bfdbfe", swatch: "#60a5fa" },
+  brown: { border: "#7c543a", label: "Brown", highlight: "#d6c0ae", swatch: "#9a6d4d" },
+  gray: { border: "#52525b", label: "Gray", highlight: "#d4d4d8", swatch: "#71717a" },
+  green: { border: "#15803d", label: "Green", highlight: "#bbf7d0", swatch: "#4ade80" },
+  orange: { border: "#c2410c", label: "Orange", highlight: "#fed7aa", swatch: "#fb923c" },
+  pink: { border: "#be185d", label: "Pink", highlight: "#fbcfe8", swatch: "#f472b6" },
+  purple: { border: "#7c3aed", label: "Purple", highlight: "#ddd6fe", swatch: "#a78bfa" },
+  red: { border: "#b91c1c", label: "Red", highlight: "#fecaca", swatch: "#f87171" },
+  yellow: { border: "#a16207", label: "Yellow", highlight: "#fde68a", swatch: "#facc15" },
 };
 
 const MODE_TOGGLE_ANIMATION_MS = 320;
@@ -3854,10 +3855,7 @@ export function WorkspaceShell({
                                   menu={
                                     <>
                                       <div className="px-3 py-3">
-                                        <div className="text-[11px] text-muted">
-                                          Point color
-                                        </div>
-                                        <div className="mt-3 grid grid-cols-3 gap-2">
+                                        <div className="mx-auto grid w-fit grid-cols-3 gap-3">
                                           {POINT_COLOR_ORDER.map((color) => {
                                             const colorStyle = POINT_COLOR_STYLES[color];
                                             const isActive = point.color === color;
@@ -3867,10 +3865,9 @@ export function WorkspaceShell({
                                                 key={color}
                                                 aria-label={colorStyle.label}
                                                 className={cn(
-                                                  "flex h-9 items-center justify-center border transition",
-                                                  isActive
-                                                    ? "border-ink"
-                                                    : "border-line hover:border-muted",
+                                                  "size-8 rounded-lg border-2 transition",
+                                                  "hover:border-[var(--chip-outline)]",
+                                                  isActive ? "border-[var(--chip-outline)]" : "border-transparent",
                                                 )}
                                                 onClick={() => {
                                                   pointMenuIds.forEach((pointId) => {
@@ -3884,14 +3881,14 @@ export function WorkspaceShell({
                                                   });
                                                   setOpenBlockMenu(null);
                                                 }}
+                                                style={
+                                                  {
+                                                    "--chip-outline": colorStyle.border,
+                                                    backgroundColor: colorStyle.swatch,
+                                                  } as CSSProperties
+                                                }
                                                 type="button"
-                                              >
-                                                <span
-                                                  aria-hidden="true"
-                                                  className="h-4 w-4"
-                                                  style={{ backgroundColor: colorStyle.swatch }}
-                                                />
-                                              </button>
+                                              />
                                             );
                                           })}
                                         </div>
