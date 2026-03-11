@@ -62,6 +62,7 @@ export function WorkspaceSync({ convexEnabled }: { convexEnabled: boolean }) {
 
   const lastAppliedRemoteRef = useRef<string | null>(null);
   const lastSyncedLocalRef = useRef<string | null>(null);
+  const initializedFromRemoteRef = useRef(false);
 
   useEffect(() => {
     if (!convexEnabled || !hydrated || !normalizedRemoteSnapshot) {
@@ -73,6 +74,7 @@ export function WorkspaceSync({ convexEnabled }: { convexEnabled: boolean }) {
     }
 
     const remoteFingerprint = JSON.stringify(normalizedRemoteSnapshot);
+    const localFingerprint = JSON.stringify(localSnapshot);
 
     if (
       remoteFingerprint === lastAppliedRemoteRef.current ||
@@ -82,9 +84,25 @@ export function WorkspaceSync({ convexEnabled }: { convexEnabled: boolean }) {
       return;
     }
 
-    replaceWorkspace(normalizedRemoteSnapshot);
+    if (localFingerprint === remoteFingerprint) {
+      lastAppliedRemoteRef.current = remoteFingerprint;
+      initializedFromRemoteRef.current = true;
+      return;
+    }
+
+    // Only let the remote snapshot hydrate an empty local workspace.
+    // After initial bootstrap, keep the current session's local state authoritative
+    // so stale query results can't roll back local edits like restore/delete.
+    if (!initializedFromRemoteRef.current && isWorkspaceEmpty(localSnapshot)) {
+      replaceWorkspace(normalizedRemoteSnapshot);
+      lastAppliedRemoteRef.current = remoteFingerprint;
+      initializedFromRemoteRef.current = true;
+      return;
+    }
+
+    initializedFromRemoteRef.current = true;
     lastAppliedRemoteRef.current = remoteFingerprint;
-  }, [convexEnabled, hydrated, normalizedRemoteSnapshot, replaceWorkspace]);
+  }, [convexEnabled, hydrated, localSnapshot, normalizedRemoteSnapshot, replaceWorkspace]);
 
   useEffect(() => {
     if (!convexEnabled || !hydrated || !isLoaded || !isSignedIn || normalizedRemoteSnapshot === undefined) {

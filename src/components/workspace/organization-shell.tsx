@@ -36,6 +36,7 @@ import {
   WORKSPACE_ROOT_NAME,
 } from "@/lib/domain/schema";
 import { type AppServiceStatus } from "@/lib/service-status";
+import { isEditableElement } from "@/lib/workspace/history-targets";
 import { useWorkspaceStore } from "@/lib/workspace-store";
 import { cn, createId, formatTimestamp, normalizeLabelText } from "@/lib/utils";
 
@@ -885,11 +886,10 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   const [createError, setCreateError] = useState<string | null>(null);
   const [busyTask, setBusyTask] = useState<"fromText" | null>(null);
   const [activeDragKeys, setActiveDragKeys] = useState<string[]>([]);
-  const [pendingFolderDeletion, setPendingFolderDeletion] = useState<{
-    folderId: string;
-    folderName: string;
-    nestedDocumentCount: number;
-    nestedFolderCount: number;
+  const [pendingTrashConfirmation, setPendingTrashConfirmation] = useState<{
+    documentIds: string[];
+    folderIds: string[];
+    heading: string;
   } | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedItemKeys, setSelectedItemKeys] = useState<string[]>([]);
@@ -1123,7 +1123,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   }, []);
 
   useEffect(() => {
-    if (!settingsMenuOpen && !accountOpen && !pendingFolderDeletion && !createFromTextOpen && !trashOpen) {
+    if (!settingsMenuOpen && !accountOpen && !pendingTrashConfirmation && !createFromTextOpen && !trashOpen) {
       return;
     }
 
@@ -1132,8 +1132,8 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         return;
       }
 
-      if (pendingFolderDeletion) {
-        setPendingFolderDeletion(null);
+      if (pendingTrashConfirmation) {
+        setPendingTrashConfirmation(null);
         return;
       }
 
@@ -1162,7 +1162,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [accountOpen, createFromTextOpen, pendingFolderDeletion, resetCreateFromText, settingsMenuOpen, trashOpen]);
+  }, [accountOpen, createFromTextOpen, pendingTrashConfirmation, resetCreateFromText, settingsMenuOpen, trashOpen]);
 
   const createDraftFromText = async () => {
     if (!currentFolder || !importText.trim()) {
@@ -1247,42 +1247,6 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
     [restoreFolder],
   );
 
-  const getFolderDeletionImpact = useCallback(
-    (folderId: string) => {
-      const visited = new Set<string>();
-      const queue = [folderId];
-      let nestedFolderCount = 0;
-
-      while (queue.length > 0) {
-        const currentId = queue.shift();
-
-        if (!currentId || visited.has(currentId)) {
-          continue;
-        }
-
-        visited.add(currentId);
-
-        const childIds = childFolderIdsByParent.get(currentId) ?? [];
-        nestedFolderCount += childIds.length;
-        queue.push(...childIds);
-      }
-
-      let nestedDocumentCount = 0;
-
-      for (const document of activeDocuments) {
-        if (visited.has(document.folderId)) {
-          nestedDocumentCount += 1;
-        }
-      }
-
-      return {
-        nestedDocumentCount,
-        nestedFolderCount,
-      };
-    },
-    [activeDocuments, childFolderIdsByParent],
-  );
-
   const removeFolder = useCallback(
     (folderId: string, options: { hasContent: boolean; label: string }) => {
       if (!options.hasContent) {
@@ -1290,33 +1254,37 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         return;
       }
 
-      const impact = getFolderDeletionImpact(folderId);
-
-      setPendingFolderDeletion({
-        folderId,
-        folderName: options.label,
-        nestedDocumentCount: impact.nestedDocumentCount,
-        nestedFolderCount: impact.nestedFolderCount,
+      setPendingTrashConfirmation({
+        documentIds: [],
+        folderIds: [folderId],
+        heading: `Move “${options.label}” and everything inside it to trash?`,
       });
     },
-    [deleteFolder, getFolderDeletionImpact],
+    [deleteFolder],
   );
 
-  const confirmFolderDeletion = useCallback(() => {
-    if (!pendingFolderDeletion) {
+  const confirmTrashConfirmation = useCallback(() => {
+    if (!pendingTrashConfirmation) {
       return;
     }
 
-    deleteFolder(pendingFolderDeletion.folderId);
-    setPendingFolderDeletion(null);
-  }, [deleteFolder, pendingFolderDeletion]);
+    pendingTrashConfirmation.documentIds.forEach((documentId) => {
+      deleteDocument(documentId);
+    });
+    pendingTrashConfirmation.folderIds.forEach((folderId) => {
+      deleteFolder(folderId);
+    });
+    setPendingTrashConfirmation(null);
+    setSelectedItemKeys([]);
+    setSelectionAnchorKey(null);
+  }, [deleteDocument, deleteFolder, pendingTrashConfirmation]);
 
   const handleDeleteModalClose = useCallback(() => {
-    setPendingFolderDeletion(null);
+    setPendingTrashConfirmation(null);
   }, []);
 
   const handleDeleteModalBackdrop = useCallback(() => {
-    setPendingFolderDeletion(null);
+    setPendingTrashConfirmation(null);
   }, []);
 
   const handleSelectionModeToggle = useCallback(() => {
@@ -1335,20 +1303,50 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       return;
     }
 
-    selectedItemKeys.forEach((itemKey) => {
-      if (itemKey.startsWith("document:")) {
-        deleteDocument(itemKey.slice("document:".length));
+    const documentIds = selectedItemKeys
+      .filter((itemKey) => itemKey.startsWith("document:"))
+      .map((itemKey) => itemKey.slice("document:".length));
+    const folderIds = selectedItemKeys
+      .filter((itemKey) => itemKey.startsWith("folder:"))
+      .map((itemKey) => itemKey.slice("folder:".length));
+
+    setPendingTrashConfirmation({
+      documentIds,
+      folderIds,
+      heading: "Move selected items to trash?",
+    });
+  }, [selectedItemKeys]);
+
+  useEffect(() => {
+    if (!selectionMode || selectedItemKeys.length === 0) {
+      return;
+    }
+
+    const handleDeleteKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
         return;
       }
 
-      if (itemKey.startsWith("folder:")) {
-        deleteFolder(itemKey.slice("folder:".length));
+      if (event.key !== "Backspace" && event.key !== "Delete") {
+        return;
       }
-    });
 
-    setSelectedItemKeys([]);
-    setSelectionAnchorKey(null);
-  }, [deleteDocument, deleteFolder, selectedItemKeys]);
+      const target = event.target;
+
+      if (target instanceof HTMLElement && isEditableElement(target)) {
+        return;
+      }
+
+      event.preventDefault();
+      moveSelectionToTrash();
+    };
+
+    window.addEventListener("keydown", handleDeleteKey);
+
+    return () => {
+      window.removeEventListener("keydown", handleDeleteKey);
+    };
+  }, [moveSelectionToTrash, selectedItemKeys.length, selectionMode]);
 
   const startRenameItem = useCallback((itemKey: string, value: string) => {
     setEditingItemKey(itemKey);
@@ -1850,7 +1848,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         </div>
       ) : null}
 
-      {pendingFolderDeletion ? (
+      {pendingTrashConfirmation ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 px-4"
           onClick={handleDeleteModalBackdrop}
@@ -1861,18 +1859,18 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           >
             <div className="px-6 py-6">
               <div className="text-xl font-medium text-ink">
-                Move &ldquo;{pendingFolderDeletion.folderName}&rdquo; and everything inside it to trash?
+                {pendingTrashConfirmation.heading}
               </div>
               <div className="mt-3 text-sm leading-6 text-muted">
                 You can restore it for the next {TRASH_RETENTION_DAYS} days.
               </div>
               <div className="mt-6 flex flex-wrap justify-end gap-3">
-              <Button className="bg-ink text-paper hover:bg-slate-700" onClick={handleDeleteModalClose} type="button">
-                Cancel
-              </Button>
-              <Button className="bg-[#b42318] text-paper hover:bg-[#912018]" onClick={confirmFolderDeletion} type="button">
-                Move to trash
-              </Button>
+                <Button className="bg-ink text-paper hover:bg-slate-700" onClick={handleDeleteModalClose} type="button">
+                  Cancel
+                </Button>
+                <Button className="bg-[#b42318] text-paper hover:bg-[#912018]" onClick={confirmTrashConfirmation} type="button">
+                  Move to trash
+                </Button>
               </div>
             </div>
           </div>
