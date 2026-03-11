@@ -9,10 +9,9 @@ import {
   structurePrompt,
 } from "../src/lib/ai/prompts";
 import {
-  buildStructuredOutputRetryMessage,
   formatStructuredOutputError,
-  STRUCTURED_OUTPUT_MAX_ATTEMPTS,
 } from "../src/lib/ai/structured-output";
+import { parseReviewResult } from "../src/lib/ai/review-result";
 import {
   outlineInputSchema,
   outlineResultSchema,
@@ -29,9 +28,8 @@ import { validateRefreshLabelsResult } from "../src/lib/ai/refresh-labels";
 import OpenAI from "openai";
 import { z } from "zod";
 
-type StructuredMessage = {
-  content: string;
-  role: "assistant" | "system" | "user";
+type StructuredActionOptions<TResult> = {
+  parse?: (raw: unknown) => TResult;
 };
 
 const pointSnapshotValidator = v.object({
@@ -123,6 +121,7 @@ async function callStructuredAction<TSchema extends z.ZodType>(
   prompt: string,
   schema: TSchema,
   name: string,
+  options?: StructuredActionOptions<z.infer<TSchema>>,
 ) {
   const apiKey = process.env.OPENROUTER_API_KEY;
 
@@ -138,47 +137,33 @@ async function callStructuredAction<TSchema extends z.ZodType>(
       "X-Title": process.env.OPENROUTER_APP_NAME ?? "Writing App",
     },
   });
-  const conversation: StructuredMessage[] = [{ content: JSON.stringify(input), role: "user" }];
-
-  for (let attempt = 1; attempt <= STRUCTURED_OUTPUT_MAX_ATTEMPTS; attempt += 1) {
-    const response = await client.chat.completions.create({
-      messages: [
-        { content: prompt, role: "system" },
-        ...conversation,
-      ],
-      model: process.env.OPENROUTER_MODEL ?? "google/gemini-2.5-flash-lite",
-      response_format: {
-        json_schema: {
-          name,
-          schema: z.toJSONSchema(schema),
-          strict: true,
-        },
-        type: "json_schema",
+  const response = await client.chat.completions.create({
+    messages: [
+      { content: prompt, role: "system" },
+      { content: JSON.stringify(input), role: "user" },
+    ],
+    model: process.env.OPENROUTER_MODEL ?? "google/gemini-2.5-flash-lite",
+    response_format: {
+      json_schema: {
+        name,
+        schema: z.toJSONSchema(schema),
+        strict: true,
       },
-    });
-    const rawContent = response.choices?.[0]?.message?.content;
+      type: "json_schema",
+    },
+  });
+  const rawContent = response.choices?.[0]?.message?.content;
 
-    if (!rawContent) {
-      throw new Error("OpenRouter returned an empty response.");
-    }
-
-    try {
-      return schema.parse(JSON.parse(rawContent));
-    } catch (error) {
-      if (attempt >= STRUCTURED_OUTPUT_MAX_ATTEMPTS) {
-        throw new Error(
-          `Structured AI output failed validation after ${STRUCTURED_OUTPUT_MAX_ATTEMPTS} attempts:\n${formatStructuredOutputError(error)}`,
-        );
-      }
-
-      conversation.push(
-        { content: rawContent, role: "assistant" },
-        { content: buildStructuredOutputRetryMessage(error, attempt), role: "user" },
-      );
-    }
+  if (!rawContent) {
+    throw new Error("OpenRouter returned an empty response.");
   }
 
-  throw new Error("Structured AI output retry loop exited unexpectedly.");
+  try {
+    const parsed = JSON.parse(rawContent);
+    return options?.parse ? options.parse(parsed) : schema.parse(parsed);
+  } catch (error) {
+    throw new Error(`Structured AI output failed validation:\n${formatStructuredOutputError(error)}`);
+  }
 }
 
 export const generateOutline = action({
@@ -206,7 +191,9 @@ export const reviewDocument = action({
   args: reviewInputValidator,
   handler: async (_, payload) => {
     const input = reviewInputSchema.parse(payload);
-    return callStructuredAction(input, reviewPrompt, reviewResultSchema, "convex_review");
+    return callStructuredAction(input, reviewPrompt, reviewResultSchema, "convex_review", {
+      parse: (raw) => parseReviewResult(raw, input),
+    });
   },
 });
 

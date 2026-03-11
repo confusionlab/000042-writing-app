@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  COMMENT_ANCHOR_CONTEXT_MAX_LENGTH,
   DOCUMENT_THESIS_MAX_LENGTH,
   STRUCTURE_LABEL_MAX_LENGTH,
 } from "@/lib/domain/limits";
@@ -125,10 +126,10 @@ export const reviewResultSchema = z.object({
       diagnosis: z.string().trim().min(1).max(240),
       instruction: z.string().trim().min(1).max(320),
       pointId: z.string(),
-      prefixText: z.string().max(24),
+      prefixText: z.string().max(COMMENT_ANCHOR_CONTEXT_MAX_LENGTH),
       sectionId: z.string(),
       selectedText: z.string().trim().min(1),
-      suffixText: z.string().max(24),
+      suffixText: z.string().max(COMMENT_ANCHOR_CONTEXT_MAX_LENGTH),
     }),
   ),
 });

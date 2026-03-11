@@ -1,3 +1,5 @@
+import { COMMENT_ANCHOR_CONTEXT_MAX_LENGTH } from "@/lib/domain/limits";
+
 function sharedOutlineRules() {
   return `Shared rules:
 - Output concise section titles that can become final headings.
@@ -89,11 +91,12 @@ Rules:
 - Leave targeted comments on short, specific passages that can be improved with a local edit.
 - Every comment must target exactly one beatId from the input.
 - selectedText must be a verbatim contiguous excerpt from that one beat only.
-- prefixText must be the exact immediate context before selectedText in that beat, preserving spaces and punctuation exactly, capped at 24 characters. Use an empty string if selectedText starts the beat.
-- suffixText must be the exact immediate context after selectedText in that beat, preserving spaces and punctuation exactly, capped at 24 characters. Use an empty string if selectedText ends the beat.
+- prefixText must be the exact immediate context before selectedText in that beat, preserving spaces and punctuation exactly. If it is longer than ${COMMENT_ANCHOR_CONTEXT_MAX_LENGTH} characters, return only the last ${COMMENT_ANCHOR_CONTEXT_MAX_LENGTH} characters. Use an empty string if selectedText starts the beat.
+- suffixText must be the exact immediate context after selectedText in that beat, preserving spaces and punctuation exactly. If it is longer than ${COMMENT_ANCHOR_CONTEXT_MAX_LENGTH} characters, return only the first ${COMMENT_ANCHOR_CONTEXT_MAX_LENGTH} characters. Use an empty string if selectedText ends the beat.
 - Keep selectedText tight, usually a clause or short phrase, and avoid broad spans or whole-paragraph rewrites.
 - Keep diagnosis and instruction concrete and local.
 - It is better to return fewer comments than to force broad or weak ones.
+- If you cannot anchor a comment precisely to one beat with exact text, omit that comment.
 - Do not generate rewrite options in this pass. This pass is for comments only.
 - Return valid JSON only.`;
 

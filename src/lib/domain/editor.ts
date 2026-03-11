@@ -1,5 +1,6 @@
 import { arrayMove } from "@dnd-kit/sortable";
 
+import { COMMENT_ANCHOR_CONTEXT_MAX_LENGTH } from "./limits";
 import {
   type Beat,
   type CommentAnchor,
@@ -44,7 +45,7 @@ export type TextQuoteMatchOptions = {
   suffixText?: string;
 };
 
-const ANCHOR_CONTEXT_WINDOW = 24;
+const ANCHOR_CONTEXT_WINDOW = COMMENT_ANCHOR_CONTEXT_MAX_LENGTH;
 
 export function defaultPointLabel(index: number) {
   return `Point #${index + 1}`;
