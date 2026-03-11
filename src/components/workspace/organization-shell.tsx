@@ -117,6 +117,11 @@ type FolderDropTargetProps = {
   id: string;
 };
 
+type ContextMenuPosition = {
+  x: number;
+  y: number;
+};
+
 const DRAFT_FROM_TEXT_MODE_OPTIONS: DraftFromTextModeOption[] = [
   {
     description: "Writes a fresh structured essay from loose material while keeping the prose flowing naturally.",
@@ -307,6 +312,7 @@ const FolderRow = memo(function FolderRow({
   updatedLabel: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<ContextMenuPosition | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const dropDisabled = suppressDrop || (selectionMode && isSelected);
   const { attributes, isDragging, listeners, setNodeRef: setDraggableNodeRef } = useDraggable({
@@ -406,6 +412,12 @@ const FolderRow = memo(function FolderRow({
           handleOpen();
         }
       }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setMenuPosition({ x: event.clientX, y: event.clientY });
+        setMenuOpen(true);
+      }}
       {...listeners}
       {...attributes}
     >
@@ -441,19 +453,27 @@ const FolderRow = memo(function FolderRow({
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
+              setMenuPosition(null);
               setMenuOpen((open) => !open);
             }}
             type="button"
           >
             <Ellipsis className="size-4" />
           </button>
-          <div className="absolute right-0 top-full z-20 mt-2 min-w-40">
+          <div
+            className={cn(
+              "z-20 min-w-40",
+              menuPosition ? "fixed" : "absolute right-0 top-full mt-2",
+            )}
+            style={menuPosition ? { left: menuPosition.x, top: menuPosition.y } : undefined}
+          >
             <AnimatedMenu open={menuOpen}>
               <div className="divide-y divide-line">
                 <MenuItemButton
                   onClick={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
+                    setMenuPosition(null);
                     setMenuOpen(false);
                     onRenameStart(`folder:${id}`, label);
                   }}
@@ -464,6 +484,7 @@ const FolderRow = memo(function FolderRow({
                   onClick={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
+                    setMenuPosition(null);
                     setMenuOpen(false);
                     handleDelete();
                   }}
@@ -535,6 +556,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
   updatedLabel: string;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<ContextMenuPosition | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const { attributes, isDragging, listeners, setNodeRef } = useDraggable({
     data: {
@@ -619,6 +641,12 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
           handleOpen();
         }
       }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setMenuPosition({ x: event.clientX, y: event.clientY });
+        setMenuOpen(true);
+      }}
       {...listeners}
       {...attributes}
     >
@@ -653,19 +681,27 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
+              setMenuPosition(null);
               setMenuOpen((open) => !open);
             }}
             type="button"
           >
             <Ellipsis className="size-4" />
           </button>
-          <div className="absolute right-0 top-full z-20 mt-2 min-w-40">
+          <div
+            className={cn(
+              "z-20 min-w-40",
+              menuPosition ? "fixed" : "absolute right-0 top-full mt-2",
+            )}
+            style={menuPosition ? { left: menuPosition.x, top: menuPosition.y } : undefined}
+          >
             <AnimatedMenu open={menuOpen}>
               <div className="divide-y divide-line">
                 <MenuItemButton
                   onClick={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
+                    setMenuPosition(null);
                     setMenuOpen(false);
                     onRenameStart(`document:${id}`, label);
                   }}
@@ -676,6 +712,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
                   onClick={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
+                    setMenuPosition(null);
                     setMenuOpen(false);
                     handleDelete();
                   }}
@@ -1660,7 +1697,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         >
           <div className="mb-8 flex flex-wrap items-start justify-between gap-6">
             <div className="max-w-3xl">
-              <nav className="flex min-h-[1rem] flex-wrap items-center gap-2 text-[11px] text-muted">
+              <nav className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
                 {currentFolder?.id !== rootFolder?.id ? (
                   <FolderDropTarget folderId={rootFolder.id} id={`breadcrumb-home:${rootFolder.id}`}>
                     {({ isOver, setNodeRef }) => (
@@ -1681,7 +1718,11 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                       </div>
                     )}
                   </FolderDropTarget>
-                ) : null}
+                ) : (
+                  <span aria-hidden className="invisible rounded-sm px-1.5 py-0.5">
+                    Home
+                  </span>
+                )}
                 {breadcrumb.map((folder, index) => (
                   <FolderDropTarget folderId={folder.id} id={`breadcrumb-folder:${folder.id}`} key={folder.id}>
                     {({ isOver, setNodeRef }) => (
