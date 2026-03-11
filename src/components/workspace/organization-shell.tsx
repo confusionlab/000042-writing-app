@@ -17,7 +17,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { Check, ChevronLeft, ChevronRight, Cog, Ellipsis, FileText, FolderOpen, Plus, RotateCcw, SquareCheck, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Cog, Ellipsis, FolderOpen, Plus, RotateCcw, SquareCheck, Trash2, X } from "lucide-react";
 
 import { api } from "../../../convex/_generated/api";
 import { WorkspaceAuthControls } from "@/components/workspace/auth-controls";
@@ -255,7 +255,7 @@ const FolderRow = memo(function FolderRow({
       onClick={(event) => {
         event.stopPropagation();
 
-        if (selectionMode) {
+        if (selectionMode || event.shiftKey) {
           onSelectItem(`folder:${id}`, {
             append: event.metaKey || event.ctrlKey,
             range: event.shiftKey,
@@ -270,7 +270,7 @@ const FolderRow = memo(function FolderRow({
           return;
         }
 
-        if (selectionMode && event.key === " ") {
+        if ((selectionMode || event.shiftKey) && event.key === " ") {
           event.preventDefault();
           onSelectItem(`folder:${id}`, {
             append: event.metaKey || event.ctrlKey,
@@ -416,7 +416,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
       onClick={(event) => {
         event.stopPropagation();
 
-        if (selectionMode) {
+        if (selectionMode || event.shiftKey) {
           onSelectItem(`document:${id}`, {
             append: event.metaKey || event.ctrlKey,
             range: event.shiftKey,
@@ -431,7 +431,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
           return;
         }
 
-        if (selectionMode && event.key === " ") {
+        if ((selectionMode || event.shiftKey) && event.key === " ") {
           event.preventDefault();
           onSelectItem(`document:${id}`, {
             append: event.metaKey || event.ctrlKey,
@@ -539,7 +539,7 @@ function DragPreview({ items }: { items: ExplorerItem[] }) {
     }
 
     return (
-      <div className="flex min-w-[320px] items-center justify-between gap-4 border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
+      <div className="inline-flex w-fit max-w-[520px] items-center justify-between gap-4 border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
         {item.kind === "folder" ? (
           <FolderRowPreview description={item.description} label={item.label} />
         ) : (
@@ -553,13 +553,12 @@ function DragPreview({ items }: { items: ExplorerItem[] }) {
   }
 
   return (
-    <div className="min-w-[340px] border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
-      <div className="text-[11px] text-muted">Moving together</div>
-      <div className="mt-2 text-lg font-medium text-ink">{items.length} selected items</div>
+    <div className="inline-flex w-fit max-w-[520px] flex-col border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
+      <div className="text-lg font-medium text-ink">{items.length} items</div>
       <div className="mt-4 space-y-2">
         {items.slice(0, 3).map((item) => (
           <div className="flex items-center gap-3 text-sm text-muted" key={item.key}>
-            {item.kind === "folder" ? <FolderOpen className="size-4 shrink-0" /> : <FileText className="size-4 shrink-0" />}
+            {item.kind === "folder" ? <FolderOpen className="size-4 shrink-0" /> : null}
             <span className="truncate">{item.label}</span>
           </div>
         ))}
@@ -1199,6 +1198,10 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
 
   const handleSelectItem = useCallback(
     (itemKey: string, interaction: SelectionInteraction) => {
+      if (!selectionMode) {
+        setSelectionMode(true);
+      }
+
       const orderedKeys = explorerItems.map((item) => item.key);
 
       if (interaction.range && selectionAnchorKey) {
@@ -1216,7 +1219,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       );
       setSelectionAnchorKey(itemKey);
     },
-    [explorerItems, selectionAnchorKey],
+    [explorerItems, selectionAnchorKey, selectionMode],
   );
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
