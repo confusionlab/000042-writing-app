@@ -2472,7 +2472,7 @@ export function WorkspaceShell({
     saveComment({
       ...comment,
       suggestionStatus: "pending",
-    });
+    }, { history: false });
     setBusyTask(comment.id);
     try {
       const requestedPointText = point.text;
@@ -2551,7 +2551,7 @@ export function WorkspaceShell({
         saveComment({
           ...comment,
           suggestionStatus: "failed",
-        });
+        }, { history: false });
       }
       setAiMessage(error instanceof Error ? error.message : "Suggestion generation failed.");
     } finally {

@@ -52,6 +52,10 @@ type WorkspaceHistoryOptions = {
   groupKey?: string;
 };
 
+type SaveCommentOptions = {
+  history?: boolean;
+};
+
 function createInitialWorkspace(): WorkspaceSnapshot {
   return normalizeWorkspaceSnapshot(
     workspaceSnapshotSchema.parse({
@@ -210,7 +214,7 @@ function restoreWorkspaceFromHistory(state: WorkspaceStore, direction: "undo" | 
 
     return {
       ...state,
-      ...applyPatches(currentSnapshot, entry.inversePatches),
+      ...normalizeWorkspaceSnapshot(applyPatches(currentSnapshot, entry.inversePatches)),
       historyFuture: [entry, ...state.historyFuture].slice(0, HISTORY_LIMIT),
       historyPast: state.historyPast.slice(0, -1),
       lastHistoryGroup: null,
@@ -225,7 +229,7 @@ function restoreWorkspaceFromHistory(state: WorkspaceStore, direction: "undo" | 
 
   return {
     ...state,
-    ...applyPatches(currentSnapshot, entry.patches),
+    ...normalizeWorkspaceSnapshot(applyPatches(currentSnapshot, entry.patches)),
     historyFuture: state.historyFuture.slice(1),
     historyPast: trimHistory([...state.historyPast, entry]),
     lastHistoryGroup: null,
@@ -352,7 +356,7 @@ type WorkspaceStore = WorkspaceSnapshot & {
   restoreFolder: (folderId: string) => void;
   redo: () => boolean;
   removeComment: (commentId: string) => void;
-  saveComment: (comment: CommentThread) => void;
+  saveComment: (comment: CommentThread, options?: SaveCommentOptions) => void;
   saveSuggestions: (commentId: string, suggestions: Suggestion[]) => void;
   undo: () => boolean;
   updateBeat: (
@@ -1258,8 +1262,8 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             state.comments = state.comments.filter((comment) => comment.id !== commentId);
             state.suggestions = state.suggestions.filter((suggestion) => suggestion.commentId !== commentId);
           }),
-        saveComment: (comment) =>
-          updateWorkspace((state) => {
+        saveComment: (comment, options) => {
+          const recipe = (state: WorkspaceSnapshot) => {
             const existing = state.comments.find((item) => item.id === comment.id);
 
             if (existing) {
@@ -1268,22 +1272,47 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
             }
 
             state.comments.unshift(comment);
-          }),
+          };
+
+          if (options?.history === false) {
+            set((state) => {
+              const nextSnapshot = snapshotFromState(state);
+              recipe(nextSnapshot);
+
+              return {
+                ...state,
+                ...normalizeWorkspaceSnapshot(nextSnapshot),
+              };
+            });
+            return;
+          }
+
+          updateWorkspace(recipe);
+        },
         saveSuggestions: (commentId, suggestions) =>
-          updateWorkspace((state) => {
+          set((state) => {
+            const nextSnapshot = snapshotFromState(state);
             const comment = state.comments.find((item) => item.id === commentId);
 
             if (!comment) {
-              return;
+              return state;
             }
 
-            comment.suggestionStatus = suggestions.length ? "ready" : "failed";
-            comment.updatedAt = stampNow();
+            const nextComment = nextSnapshot.comments.find((item) => item.id === commentId);
 
-            state.suggestions = [
-              ...state.suggestions.filter((suggestion) => suggestion.commentId !== commentId),
+            if (nextComment) {
+              nextComment.suggestionStatus = suggestions.length ? "ready" : "failed";
+              nextComment.updatedAt = stampNow();
+            }
+
+            nextSnapshot.suggestions = [
+              ...nextSnapshot.suggestions.filter((suggestion) => suggestion.commentId !== commentId),
               ...suggestions,
             ];
+            return {
+              ...state,
+              ...normalizeWorkspaceSnapshot(nextSnapshot),
+            };
           }),
         undo: () => {
           let undone = false;

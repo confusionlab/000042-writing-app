@@ -331,17 +331,19 @@ export function normalizeWorkspaceSnapshot(snapshot: WorkspaceSnapshot): Workspa
     normalizeDocumentRecord(document, rootFolder.id, folderIds),
   );
   const documentIds = new Set(normalizedDocuments.map((document) => document.id));
+  const normalizedComments = snapshot.comments
+    .map((comment) => commentThreadSchema.parse(comment))
+    .filter((comment) => documentIds.has(comment.documentId));
+  const commentIds = new Set(normalizedComments.map((comment) => comment.id));
 
   return workspaceSnapshotSchema.parse({
     ...snapshot,
-    comments: snapshot.comments
-      .map((comment) => commentThreadSchema.parse(comment))
-      .filter((comment) => documentIds.has(comment.documentId)),
+    comments: normalizedComments,
     documents: normalizedDocuments,
     folders: normalizedFolders,
     suggestions: snapshot.suggestions
       .map((suggestion) => suggestionSchema.parse(suggestion))
-      .filter((suggestion) => documentIds.has(suggestion.documentId)),
+      .filter((suggestion) => documentIds.has(suggestion.documentId) && commentIds.has(suggestion.commentId)),
     version: WORKSPACE_SNAPSHOT_VERSION,
   });
 }
