@@ -408,7 +408,7 @@ const FolderRow = memo(function FolderRow({
                   }}
                   title={hasContent ? "Move folder and everything inside it to trash" : "Move empty folder to trash"}
                 >
-                  {hasContent ? "Move to trash..." : "Move to trash"}
+                  Move to trash
                 </MenuItemButton>
               </div>
             </AnimatedMenu>
@@ -1534,11 +1534,11 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               </nav>
             ) : null}
             {currentFolder && currentFolder.id !== rootFolder?.id ? (
-              <div className="mt-3">
+              <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">
                 {isEditingCurrentFolderName ? (
                   <InlineRenameField
                     ariaLabel="Rename current folder"
-                    className="text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl"
+                    className="text-inherit"
                     onCancel={cancelCurrentFolderRename}
                     onChange={setCurrentFolderNameDraft}
                     onCommit={commitCurrentFolderRename}
@@ -1546,7 +1546,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   />
                 ) : (
                   <button
-                    className="text-left text-4xl font-medium tracking-[-0.03em] text-ink outline-none sm:text-5xl"
+                    className="text-left outline-none"
                     onClick={() => {
                       setIsEditingCurrentFolderName(true);
                       setCurrentFolderNameDraft(currentFolder.name);
@@ -1557,7 +1557,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     {currentFolderName}
                   </button>
                 )}
-              </div>
+              </h1>
             ) : (
               <h1 className="mt-3 text-4xl font-medium tracking-[-0.03em] text-ink sm:text-5xl">{currentFolderName}</h1>
             )}
