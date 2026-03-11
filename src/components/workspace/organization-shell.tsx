@@ -267,7 +267,7 @@ const FolderRow = memo(function FolderRow({
         selectionMode={selectionMode}
       />
       <div className="flex shrink-0 items-center gap-3">
-        <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
+        <div className="text-[11px] text-muted">
           {updatedLabel}
         </div>
         <div className="relative" ref={menuRef}>
@@ -285,7 +285,7 @@ const FolderRow = memo(function FolderRow({
           {menuOpen ? (
             <div className="absolute right-0 top-full z-20 mt-2 min-w-40 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
               <button
-                className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
@@ -426,7 +426,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
     >
       <DocumentRowPreview isSelected={isSelected} label={label} selectionMode={selectionMode} />
       <div className="flex shrink-0 items-center gap-3">
-        <div className="text-[11px] uppercase tracking-[0.16em] text-muted">
+        <div className="text-[11px] text-muted">
           {updatedLabel}
         </div>
         <div className="relative" ref={menuRef}>
@@ -444,7 +444,7 @@ const DraggableDocumentRow = memo(function DraggableDocumentRow({
           {menuOpen ? (
             <div className="absolute right-0 top-full z-20 mt-2 min-w-40 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
               <button
-                className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
@@ -497,7 +497,7 @@ const TrashRow = memo(function TrashRow({
       <div className="flex shrink-0 items-center gap-4">
         <div className="text-right text-[11px] text-muted">
           <div>{deletedLabel}</div>
-          <div className="mt-1 text-[10px] uppercase tracking-[0.14em]">{retentionLabel}</div>
+          <div className="mt-1 text-[10px]">{retentionLabel}</div>
         </div>
         <Button className="gap-2" onClick={handleRestore} type="button" variant="soft">
           <RotateCcw className="size-4" />
@@ -523,7 +523,7 @@ function DragPreview({ items }: { items: ExplorerItem[] }) {
         ) : (
           <DocumentRowPreview label={item.label} />
         )}
-        <div className="shrink-0 text-[11px] uppercase tracking-[0.16em] text-muted">
+        <div className="shrink-0 text-[11px] text-muted">
           {item.updatedLabel}
         </div>
       </div>
@@ -532,7 +532,7 @@ function DragPreview({ items }: { items: ExplorerItem[] }) {
 
   return (
     <div className="min-w-[340px] border border-line bg-paper px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.14)]">
-      <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Moving together</div>
+      <div className="text-[11px] text-muted">Moving together</div>
       <div className="mt-2 text-lg font-medium text-ink">{items.length} selected items</div>
       <div className="mt-4 space-y-2">
         {items.slice(0, 3).map((item) => (
@@ -542,7 +542,7 @@ function DragPreview({ items }: { items: ExplorerItem[] }) {
           </div>
         ))}
         {items.length > 3 ? (
-          <div className="pt-1 text-xs uppercase tracking-[0.16em] text-muted">
+          <div className="pt-1 text-xs text-muted">
             + {items.length - 3} more
           </div>
         ) : null}
@@ -662,7 +662,7 @@ function SettingsTabButton({
   return (
     <button
       className={cn(
-        "border px-3 py-2 text-[11px] uppercase tracking-[0.18em] transition",
+        "border px-3 py-2 text-[11px] transition",
         active
           ? "border-ink bg-ink text-paper"
           : "border-line bg-paper text-muted hover:border-ink hover:text-ink",
@@ -690,7 +690,7 @@ function AiSettingsPanel({
     <div className="space-y-5">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_240px]">
         <div className="space-y-3">
-          <div className="text-[11px] uppercase tracking-[0.18em] text-muted">AI suggestion mode</div>
+          <div className="text-[11px] text-muted">AI suggestion mode</div>
           <div className="grid gap-3 md:grid-cols-2">
             <button
               className={cn(
@@ -702,7 +702,7 @@ function AiSettingsPanel({
               onClick={() => onModeChange(true)}
               type="button"
             >
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Instant</div>
+              <div className="text-[11px] text-muted">Instant</div>
               <div className="mt-2 text-sm font-medium text-ink">Generate suggestions as soon as a comment is added.</div>
             </button>
             <button
@@ -715,14 +715,14 @@ function AiSettingsPanel({
               onClick={() => onModeChange(false)}
               type="button"
             >
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Batch</div>
+              <div className="text-[11px] text-muted">Batch</div>
               <div className="mt-2 text-sm font-medium text-ink">Create comments first, then generate suggestions only when requested.</div>
             </button>
           </div>
         </div>
 
         <div className="border border-line bg-paper-2 p-4">
-          <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Number of suggestions</div>
+          <div className="text-[11px] text-muted">Number of suggestions</div>
           <div className="mt-2 text-sm text-muted">How many rewrite options AI should return for each comment.</div>
           <Input
             className="mt-4"
@@ -1336,7 +1336,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
   if (!hydrated || !rootFolder || !currentFolder) {
     return (
       <main className="min-h-screen bg-paper p-6">
-        <div className="border border-line bg-paper-2 p-8 text-sm uppercase tracking-[0.18em] text-muted">
+        <div className="border border-line bg-paper-2 p-8 text-sm text-muted">
           Loading workspace
         </div>
       </main>
@@ -1349,7 +1349,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
         <div className="mb-8 flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-3xl">
             {breadcrumb.length ? (
-              <nav className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
+              <nav className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
                 {breadcrumb.map((folder, index) => (
                   <div className="flex items-center gap-2" key={folder.id}>
                     <button className="hover:text-ink" onClick={() => openFolder(folder.id)} type="button">
@@ -1400,34 +1400,34 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   {createMenuOpen ? (
                     <div className="absolute left-0 top-full z-20 mt-2 min-w-56 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
                       <button
-                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
                         onClick={() => {
                           setCreateMenuOpen(false);
                           createNewDraft();
                         }}
                         type="button"
                       >
-                        New draft
+                        Empty draft
                       </button>
                       <button
-                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
                         onClick={() => {
                           openCreateFromText();
                           setCreateMenuOpen(false);
                         }}
                         type="button"
                       >
-                        Draft from text
+                        Import text
                       </button>
                       <button
-                        className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink hover:bg-paper-2"
+                        className="flex w-full items-center justify-between px-3 py-3 text-left text-[11px] text-ink hover:bg-paper-2"
                         onClick={() => {
                           setCreateMenuOpen(false);
                           createNewFolder();
                         }}
                         type="button"
                       >
-                        New folder
+                        Folder
                       </button>
                     </div>
                   ) : null}
@@ -1520,7 +1520,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           >
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-paper-2 px-6 py-5 lg:px-8">
               <div>
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Draft from text</div>
+                <div className="text-[11px] text-muted">Draft from text</div>
                 <div className="mt-2 text-2xl font-medium tracking-[-0.02em] text-ink sm:text-3xl">
                   Bring raw writing in without pushing the explorer down.
                 </div>
@@ -1551,7 +1551,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <div className="text-[11px] uppercase tracking-[0.18em]">{option.label}</div>
+                          <div className="text-[11px]">{option.label}</div>
                           <div className={cn("mt-3 text-sm leading-6", active ? "text-paper/80" : "text-muted")}>
                             {option.description}
                           </div>
@@ -1569,7 +1569,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-[11px] uppercase tracking-[0.18em] text-muted" htmlFor="draft-from-text-prompt">
+                <label className="text-[11px] text-muted" htmlFor="draft-from-text-prompt">
                   Add-on Prompt
                 </label>
                 <div className="border border-line bg-paper">
@@ -1627,7 +1627,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               <div>
                 <div className="text-2xl font-medium tracking-[-0.02em] text-ink sm:text-3xl">Trash</div>
                 <div className="mt-2 text-sm leading-6 text-muted">
-                  Deleted drafts and folders can be restored until the {TRASH_RETENTION_DAYS}-day window ends.
+                  Changes to deleted drafts and folders can be restored within {TRASH_RETENTION_DAYS} days.
                 </div>
               </div>
               <button
@@ -1668,7 +1668,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           <div className="flex h-full min-h-0 flex-col">
             <div className="flex items-center justify-between border-b border-line bg-paper-2 px-6 py-5 lg:px-10">
               <div>
-                <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Settings</div>
+                <div className="text-[11px] text-muted">Settings</div>
                 <div className="mt-1 text-sm text-muted">
                   Manage your account and default AI revision behavior.
                 </div>
@@ -1734,7 +1734,7 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="border-b border-line bg-paper-2 px-6 py-5">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Move folder to trash</div>
+              <div className="text-[11px] text-muted">Move folder to trash</div>
               <div className="mt-2 text-xl font-medium text-ink">
                 Move &ldquo;{pendingFolderDeletion.folderName}&rdquo; and everything inside it to trash?
               </div>

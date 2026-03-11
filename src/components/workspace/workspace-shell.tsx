@@ -790,7 +790,7 @@ function MenuAction({
   return (
     <button
       className={cn(
-        "w-full px-3 py-2 text-left text-[11px] uppercase tracking-[0.18em] transition",
+        "w-full px-3 py-2 text-left text-[11px] transition",
         disabled
           ? "cursor-not-allowed text-muted/60"
           : destructive
@@ -2397,7 +2397,7 @@ export function WorkspaceShell({
   if (!hydrated || !selectedDocument || !selectedFolderId) {
     return (
       <main className="min-h-screen bg-paper p-6">
-        <div className="border border-line bg-paper-2 p-8 text-sm uppercase tracking-[0.18em] text-muted">
+        <div className="border border-line bg-paper-2 p-8 text-sm text-muted">
           Loading workspace
         </div>
       </main>
@@ -3585,7 +3585,7 @@ export function WorkspaceShell({
                                   <div className="mt-4 border border-line bg-paper px-3 py-3">
                                     <div className="flex items-start justify-between gap-3">
                                       <div>
-                                        <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                                        <div className="text-[11px] text-muted">
                                           {followUpSuggestion ? "Follow-up prompt" : "Retry prompt"}
                                         </div>
                                         <div className="mt-1 text-sm leading-6 text-muted">
@@ -3624,7 +3624,7 @@ export function WorkspaceShell({
                                       value={commentPromptDraft}
                                     />
                                     <div className="mt-3 flex items-center justify-between gap-3">
-                                      <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                                      <div className="text-[11px] text-muted">
                                         Cmd/Ctrl + Enter to submit
                                       </div>
                                       <Button
@@ -3662,7 +3662,7 @@ export function WorkspaceShell({
     if (selectedDocument.sections.length === 0) {
       return (
         <div className="border border-dashed border-line bg-paper-2 px-5 py-6">
-          <div className="text-[11px] uppercase tracking-[0.18em] text-muted">No sections</div>
+          <div className="text-[11px] text-muted">No sections</div>
           <div className="mt-3 flex justify-start">
             <Button onClick={() => handleAddSection()} type="button" variant="soft">
               Add section
@@ -3854,7 +3854,7 @@ export function WorkspaceShell({
                                   menu={
                                     <>
                                       <div className="px-3 py-3">
-                                        <div className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                                        <div className="text-[11px] text-muted">
                                           Point color
                                         </div>
                                         <div className="mt-3 grid grid-cols-3 gap-2">
@@ -4365,7 +4365,7 @@ export function WorkspaceShell({
                     ].map((option) => (
                       <button
                         key={option.value}
-                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] uppercase tracking-[0.18em] text-ink last:border-b-0 hover:bg-paper-2"
+                        className="flex w-full items-center justify-between border-b border-line px-3 py-3 text-left text-[11px] text-ink last:border-b-0 hover:bg-paper-2"
                         onClick={() => exportDocument(option.value)}
                         type="button"
                       >
@@ -4419,7 +4419,7 @@ export function WorkspaceShell({
 
               {structurePreview ? (
                 <div className="border border-line bg-paper p-4">
-                  <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
+                  <div className="flex items-center gap-3 text-[11px] text-muted">
                     <WandSparkles className="size-4" />
                     Structure proposal
                   </div>
@@ -4485,7 +4485,7 @@ export function WorkspaceShell({
             onClick={(event) => event.stopPropagation()}
           >
             <div className="border-b border-line bg-paper-2 px-6 py-5">
-              <div className="text-[11px] uppercase tracking-[0.18em] text-muted">AI comments</div>
+              <div className="text-[11px] text-muted">AI comments</div>
               <div className="mt-2 text-xl font-medium text-ink">Polish-focused review</div>
               <div className="mt-2 max-w-2xl text-sm leading-6 text-muted">
                 Add an optional review prompt to focus the pass on tone, phrasing, repetition,
@@ -4554,7 +4554,7 @@ export function WorkspaceShell({
       ) : null}
 
       {isNavigating ? (
-        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 border border-line bg-paper px-4 py-2 text-[11px] uppercase tracking-[0.18em] text-muted">
+        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 border border-line bg-paper px-4 py-2 text-[11px] text-muted">
           Navigating
         </div>
       ) : null}
