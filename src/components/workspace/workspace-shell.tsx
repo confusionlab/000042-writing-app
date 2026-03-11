@@ -1999,20 +1999,20 @@ export function WorkspaceShell({
       }
 
       const handled = isUndo ? undo() : redo();
+      event.preventDefault();
 
       if (!handled) {
         return;
       }
 
-      event.preventDefault();
       setExportMenuOpen(false);
       setOpenBlockMenu(null);
     };
 
-    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown, true);
 
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [redo, undo]);
 

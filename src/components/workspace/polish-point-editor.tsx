@@ -572,6 +572,7 @@ export function PolishPointEditor({
         heading: false,
         horizontalRule: false,
         orderedList: false,
+        undoRedo: false,
       }),
       Placeholder.configure({
         placeholder,
