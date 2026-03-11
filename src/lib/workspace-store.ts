@@ -2,7 +2,7 @@
 
 import { applyPatches, enablePatches, produceWithPatches, type Patch } from "immer";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
 import { pointToParagraph, reanchorCommentAnchor, replaceParagraphRange, reorderList } from "@/lib/domain/editor";
 import {
@@ -20,7 +20,6 @@ import {
   createEmptyPoint,
   createEmptySection,
   normalizeWorkspaceSnapshot,
-  pointSchema,
   stampNow,
   type WorkspaceSnapshot,
   WORKSPACE_SNAPSHOT_VERSION,
@@ -31,6 +30,7 @@ enablePatches();
 
 const HISTORY_LIMIT = 100;
 const HISTORY_GROUP_WINDOW_MS = 1_200;
+const PERSIST_FLUSH_DELAY_MS = 250;
 
 type DocumentMetaPatch = Partial<Pick<WritingDocument, "thesis" | "title" | "tone">>;
 
@@ -150,6 +150,84 @@ function trimHistory(entries: WorkspaceHistoryEntry[]) {
   }
 
   return entries.slice(entries.length - HISTORY_LIMIT);
+}
+
+function clonePoint(point: WritingDocument["sections"][number]["points"][number]) {
+  return {
+    ...point,
+    beats: point.beats.map((beat) => ({ ...beat })),
+  };
+}
+
+function hasCommentsForPoint(state: WorkspaceDataState, documentId: string, pointId: string) {
+  return state.comments.some((comment) => comment.documentId === documentId && comment.pointId === pointId);
+}
+
+function createDebouncedStateStorage(baseStorage: Storage): StateStorage {
+  const pendingValues = new Map<string, string>();
+  const timers = new Map<string, number>();
+
+  const flush = (name: string) => {
+    const pendingValue = pendingValues.get(name);
+
+    if (pendingValue === undefined) {
+      return;
+    }
+
+    pendingValues.delete(name);
+
+    const timer = timers.get(name);
+
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timers.delete(name);
+    }
+
+    baseStorage.setItem(name, pendingValue);
+  };
+
+  if (typeof window !== "undefined") {
+    const flushAll = () => {
+      Array.from(pendingValues.keys()).forEach((name) => {
+        flush(name);
+      });
+    };
+
+    window.addEventListener("pagehide", flushAll);
+    window.addEventListener("beforeunload", flushAll);
+  }
+
+  return {
+    getItem: (name) => pendingValues.get(name) ?? baseStorage.getItem(name),
+    removeItem: (name) => {
+      pendingValues.delete(name);
+
+      const timer = timers.get(name);
+
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timers.delete(name);
+      }
+
+      baseStorage.removeItem(name);
+    },
+    setItem: (name, value) => {
+      pendingValues.set(name, value);
+
+      const existingTimer = timers.get(name);
+
+      if (existingTimer !== undefined) {
+        window.clearTimeout(existingTimer);
+      }
+
+      timers.set(
+        name,
+        window.setTimeout(() => {
+          flush(name);
+        }, PERSIST_FLUSH_DELAY_MS),
+      );
+    },
+  };
 }
 
 function mergeHistoryEntry(
@@ -685,7 +763,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
                 return;
               }
 
-              const previousPoint = pointSchema.parse(point);
+              const previousPoint = clonePoint(point);
 
               const nextPoint = replaceParagraphRange(
                 point,
@@ -1691,7 +1769,11 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
                 return;
               }
 
-              const previousPoint = pointSchema.parse(point);
+              const previousPoint =
+                Object.prototype.hasOwnProperty.call(patch, "content") &&
+                hasCommentsForPoint(state, documentId, pointId)
+                  ? clonePoint(point)
+                  : null;
 
               Object.assign(beat, patch);
 
@@ -1699,7 +1781,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
                 beat.labelStatus = "stale";
               }
 
-              if (Object.prototype.hasOwnProperty.call(patch, "content")) {
+              if (previousPoint) {
                 reanchorCommentsForPointChange(state, documentId, pointId, previousPoint, point);
               }
 
@@ -1813,7 +1895,7 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         state?.markHydrated();
       },
       partialize: (state) => snapshotFromState(state),
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => createDebouncedStateStorage(localStorage)),
       version: 5,
     },
   ),

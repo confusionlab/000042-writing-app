@@ -1633,6 +1633,12 @@ export function WorkspaceShell({
   const editorCanvasRef = useRef<HTMLDivElement | null>(null);
   const selectionComposerRef = useRef<HTMLDivElement | null>(null);
   const commentPopoverRef = useRef<HTMLDivElement | null>(null);
+  const paragraphCacheRef = useRef(
+    new WeakMap<
+      WritingDocument["sections"][number]["points"][number],
+      ReturnType<typeof pointToParagraph>
+    >(),
+  );
 
   const hydrated = useWorkspaceStore((state) => state.hydrated);
   const documents = useWorkspaceStore((state) => state.documents);
@@ -1736,6 +1742,20 @@ export function WorkspaceShell({
         return accumulator;
       }, {}),
     [documentSuggestions],
+  );
+  const getCachedParagraph = useCallback(
+    (point: WritingDocument["sections"][number]["points"][number]) => {
+      const cachedParagraph = paragraphCacheRef.current.get(point);
+
+      if (cachedParagraph) {
+        return cachedParagraph;
+      }
+
+      const nextParagraph = pointToParagraph(point);
+      paragraphCacheRef.current.set(point, nextParagraph);
+      return nextParagraph;
+    },
+    [],
   );
 
   const finalizeBeatBody = (beatId: string, value: string) => {
@@ -3423,7 +3443,7 @@ export function WorkspaceShell({
               </div>
               <div className="pt-6 space-y-4">
                 {section.points.map((point) => {
-                  const paragraph = pointToParagraph(point);
+                  const paragraph = getCachedParagraph(point);
                   const pointComments = commentsByPointId[point.id] ?? [];
                   const activePointComment =
                     pointComments.find((comment) => comment.id === activeCommentOverlay?.commentId) ?? null;
