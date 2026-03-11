@@ -89,6 +89,8 @@ Rules:
 - Leave targeted comments on short, specific passages that can be improved with a local edit.
 - Every comment must target exactly one beatId from the input.
 - selectedText must be a verbatim contiguous excerpt from that one beat only.
+- prefixText must be the exact text immediately before selectedText in that beat, trimmed to a short local window. Use an empty string if selectedText starts the beat.
+- suffixText must be the exact text immediately after selectedText in that beat, trimmed to a short local window. Use an empty string if selectedText ends the beat.
 - Keep selectedText tight, usually a clause or short phrase, and avoid broad spans or whole-paragraph rewrites.
 - Keep diagnosis and instruction concrete and local.
 - It is better to return fewer comments than to force broad or weak ones.

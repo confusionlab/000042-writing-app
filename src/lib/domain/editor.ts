@@ -38,6 +38,12 @@ export type CommentRewriteContext = {
   sentenceText: string;
 };
 
+export type TextQuoteMatchOptions = {
+  preferredStart?: number;
+  prefixText?: string;
+  suffixText?: string;
+};
+
 const ANCHOR_CONTEXT_WINDOW = 24;
 
 export function defaultPointLabel(index: number) {
@@ -472,46 +478,54 @@ function scoreAnchorContextMatch(
   return score;
 }
 
-function reanchorRangeInBeat(
-  previousText: string,
-  nextText: string,
-  startInBeat: number,
-  endInBeat: number,
+export function findTextQuoteBounds(
+  text: string,
   selectedText: string,
+  options?: TextQuoteMatchOptions,
 ) {
-  const mappedStart = clampOffset(mapOffsetThroughEdit(previousText, nextText, startInBeat), 0, nextText.length);
-  const mappedEnd = clampOffset(mapOffsetThroughEdit(previousText, nextText, endInBeat), mappedStart, nextText.length);
-
-  if (nextText.slice(mappedStart, mappedEnd) === selectedText) {
-    return {
-      end: mappedEnd,
-      start: mappedStart,
-    };
-  }
-
   if (!selectedText) {
     return null;
   }
 
-  const prefix = previousText.slice(Math.max(0, startInBeat - ANCHOR_CONTEXT_WINDOW), startInBeat);
-  const suffix = previousText.slice(endInBeat, Math.min(previousText.length, endInBeat + ANCHOR_CONTEXT_WINDOW));
+  const prefixText = options?.prefixText ?? "";
+  const suffixText = options?.suffixText ?? "";
+  const preferredStart = options?.preferredStart ?? text.indexOf(selectedText);
+
+  if (preferredStart >= 0 && text.slice(preferredStart, preferredStart + selectedText.length) === selectedText) {
+    const candidatePrefix = text.slice(Math.max(0, preferredStart - prefixText.length), preferredStart);
+    const candidateSuffix = text.slice(
+      preferredStart + selectedText.length,
+      preferredStart + selectedText.length + suffixText.length,
+    );
+
+    if (
+      (!prefixText || candidatePrefix === prefixText) &&
+      (!suffixText || candidateSuffix === suffixText)
+    ) {
+      return {
+        end: preferredStart + selectedText.length,
+        start: preferredStart,
+      };
+    }
+  }
+
   let bestMatch: { end: number; score: number; start: number } | null = null;
   let searchStart = 0;
 
-  while (searchStart <= nextText.length) {
-    const index = nextText.indexOf(selectedText, searchStart);
+  while (searchStart <= text.length) {
+    const index = text.indexOf(selectedText, searchStart);
 
     if (index < 0) {
       break;
     }
 
     const score = scoreAnchorContextMatch(
-      nextText,
+      text,
       index,
       selectedText.length,
-      mappedStart,
-      prefix,
-      suffix,
+      Math.max(0, preferredStart),
+      prefixText,
+      suffixText,
     );
 
     if (!bestMatch || score > bestMatch.score) {
@@ -533,6 +547,34 @@ function reanchorRangeInBeat(
     end: bestMatch.end,
     start: bestMatch.start,
   };
+}
+
+function reanchorRangeInBeat(
+  previousText: string,
+  nextText: string,
+  startInBeat: number,
+  endInBeat: number,
+  selectedText: string,
+) {
+  const mappedStart = clampOffset(mapOffsetThroughEdit(previousText, nextText, startInBeat), 0, nextText.length);
+  const mappedEnd = clampOffset(mapOffsetThroughEdit(previousText, nextText, endInBeat), mappedStart, nextText.length);
+
+  if (nextText.slice(mappedStart, mappedEnd) === selectedText) {
+    return {
+      end: mappedEnd,
+      start: mappedStart,
+    };
+  }
+
+  if (!selectedText) {
+    return null;
+  }
+
+  return findTextQuoteBounds(nextText, selectedText, {
+    preferredStart: mappedStart,
+    prefixText: previousText.slice(Math.max(0, startInBeat - ANCHOR_CONTEXT_WINDOW), startInBeat),
+    suffixText: previousText.slice(endInBeat, Math.min(previousText.length, endInBeat + ANCHOR_CONTEXT_WINDOW)),
+  });
 }
 
 export function resegmentPoint(point: Point, paragraphText: string): Point {

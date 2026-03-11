@@ -125,8 +125,10 @@ export const reviewResultSchema = z.object({
       diagnosis: z.string().trim().min(1).max(240),
       instruction: z.string().trim().min(1).max(320),
       pointId: z.string(),
+      prefixText: z.string(),
       sectionId: z.string(),
       selectedText: z.string().trim().min(1),
+      suffixText: z.string(),
     }),
   ),
 });

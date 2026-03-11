@@ -1,5 +1,9 @@
 import * as React from "react";
 
+import {
+  createStructuredHistoryTarget,
+  getTrackedHistoryAttributes,
+} from "@/lib/workspace/history-targets";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +58,7 @@ function SingleLineEditableField({
   const mergedClassName = cn(baseClassName, className);
   const mergedStyle = { ...baseStyle, ...style };
   const singleLineRef = React.useRef<HTMLDivElement | null>(null);
+  const historyTarget = createStructuredHistoryTarget(navigationRole, navigationId);
 
   React.useEffect(() => {
     if (!singleLineRef.current) {
@@ -81,6 +86,7 @@ function SingleLineEditableField({
       data-editor-id={navigationId}
       data-editor-block={navigationRole}
       data-placeholder={placeholder}
+      {...getTrackedHistoryAttributes(historyTarget)}
       onBlur={onBlur}
       onFocus={onFocus}
       onInput={(event) =>
@@ -103,6 +109,7 @@ export function EditableField(props: SingleLineEditableFieldProps | MultiLineEdi
   const { baseClassName, baseStyle, className, navigationId, navigationRole, style } = props;
   const mergedClassName = cn(baseClassName, className);
   const mergedStyle = { ...baseStyle, ...style };
+  const historyTarget = createStructuredHistoryTarget(navigationRole, navigationId);
 
   if (props.multiline) {
     const textareaProps = {
@@ -122,6 +129,7 @@ export function EditableField(props: SingleLineEditableFieldProps | MultiLineEdi
         className={mergedClassName}
         data-editor-id={navigationId}
         data-editor-block={navigationRole}
+        {...getTrackedHistoryAttributes(historyTarget)}
         style={mergedStyle}
       />
     );

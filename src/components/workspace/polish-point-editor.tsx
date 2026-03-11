@@ -9,6 +9,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 
 import { type BeatRange } from "@/lib/domain/editor";
 import { cn } from "@/lib/utils";
+import { getTrackedHistoryAttributes } from "@/lib/workspace/history-targets";
 
 type SelectionPayload = {
   end: number;
@@ -503,8 +504,7 @@ export function PolishPointEditor({
     editorProps: {
       attributes: {
         class: "polish-point-editor-content font-serif text-ink",
-        "data-history-target": `polish-point:${pointId}`,
-        "data-workspace-history": "tracked",
+        ...getTrackedHistoryAttributes(`polish-point:${pointId}`),
         style:
           "font-size: var(--beat-label-size); line-height: var(--editorial-copy-line-height);",
       },
