@@ -113,6 +113,20 @@ type BlockSelectionState = {
   kind: BlockKind;
 };
 
+type ScrollAnchorKind = BlockKind;
+
+type ScrollAnchorDescriptor = {
+  id: string;
+  kind: ScrollAnchorKind;
+  pointId?: string;
+  sectionId: string;
+};
+
+type ScrollAnchorSnapshot = ScrollAnchorDescriptor & {
+  documentId: string;
+  ratio: number;
+};
+
 type PendingEditorFocus = {
   blockId: string;
   role: EditorBlockRole;
@@ -173,6 +187,7 @@ type SortableBlockProps = {
   className?: string;
   data?: Record<string, unknown>;
   id: string;
+  scrollAnchor?: ScrollAnchorDescriptor;
 };
 
 const POINT_COLOR_STYLES: Record<PointColor, { border: string; label: string; highlight: string; swatch: string }> = {
@@ -203,14 +218,113 @@ const POINT_END_DROP_PREFIX = "point-drop:end:";
 const BEAT_GAP_PREFIX = "beat-gap:";
 const BEAT_END_DROP_PREFIX = "beat-drop:end:";
 const EDITOR_SCROLL_TARGET_SELECTOR = ".section-block, .point-block, .beat-block";
+const SCROLL_ANCHOR_SELECTOR = "[data-scroll-anchor-kind][data-scroll-anchor-id]";
 const DRAG_PREVIEW_ATTR = "data-drag-preview-id";
 const DOCUMENT_SECTIONS_BODY_ATTR = "data-document-sections-body";
 const SECTION_POINTS_BODY_ATTR = "data-section-points-body";
 const POINT_BEATS_BODY_ATTR = "data-point-beats-body";
+const SCROLL_ANCHOR_KIND_PRIORITY: Record<ScrollAnchorKind, number> = {
+  beat: 0,
+  point: 1,
+  section: 2,
+};
 type EditorBlockRole = "section" | "point" | "beat" | "beat-body";
 
 function isVisibleEditorBlock(element: HTMLElement) {
   return element.getClientRects().length > 0;
+}
+
+function getScrollAnchorSelector({ id, kind }: Pick<ScrollAnchorDescriptor, "id" | "kind">) {
+  return `[data-scroll-anchor-kind="${kind}"][data-scroll-anchor-id="${CSS.escape(id)}"]`;
+}
+
+function getScrollAnchorDescriptor(element: HTMLElement): ScrollAnchorDescriptor | null {
+  const kind = element.dataset.scrollAnchorKind;
+  const id = element.dataset.scrollAnchorId;
+  const sectionId = element.dataset.scrollAnchorSectionId;
+
+  if ((kind !== "section" && kind !== "point" && kind !== "beat") || !id || !sectionId) {
+    return null;
+  }
+
+  return {
+    id,
+    kind,
+    pointId: element.dataset.scrollAnchorPointId,
+    sectionId,
+  };
+}
+
+function getDistanceToRectY(y: number, rect: DOMRect) {
+  if (y < rect.top) {
+    return rect.top - y;
+  }
+
+  if (y > rect.bottom) {
+    return y - rect.bottom;
+  }
+
+  return 0;
+}
+
+function captureContextualScrollAnchor(
+  scrollArea: HTMLElement,
+  container: HTMLElement,
+  documentId: string,
+): ScrollAnchorSnapshot | null {
+  const scrollAreaRect = scrollArea.getBoundingClientRect();
+  const viewportCenterY = scrollAreaRect.top + scrollAreaRect.height / 2;
+  const bestMatch = Array.from(container.querySelectorAll<HTMLElement>(SCROLL_ANCHOR_SELECTOR))
+    .map((element) => {
+      const descriptor = getScrollAnchorDescriptor(element);
+
+      if (!descriptor || element.getClientRects().length === 0) {
+        return null;
+      }
+
+      const rect = element.getBoundingClientRect();
+
+      if (rect.bottom < scrollAreaRect.top || rect.top > scrollAreaRect.bottom) {
+        return null;
+      }
+
+      return {
+        descriptor,
+        distance: getDistanceToRectY(viewportCenterY, rect),
+        height: rect.height,
+        rect,
+      };
+    })
+    .filter((candidate): candidate is NonNullable<typeof candidate> => Boolean(candidate))
+    .sort((left, right) => {
+      if (left.distance !== right.distance) {
+        return left.distance - right.distance;
+      }
+
+      const leftPriority = SCROLL_ANCHOR_KIND_PRIORITY[left.descriptor.kind];
+      const rightPriority = SCROLL_ANCHOR_KIND_PRIORITY[right.descriptor.kind];
+
+      if (leftPriority !== rightPriority) {
+        return leftPriority - rightPriority;
+      }
+
+      return left.height - right.height;
+    })[0];
+
+  if (!bestMatch) {
+    return null;
+  }
+
+  const ratio =
+    bestMatch.rect.height > 0
+      ? Math.min(1, Math.max(0, (viewportCenterY - bestMatch.rect.top) / bestMatch.rect.height))
+      : 0.5;
+
+  return {
+    ...bestMatch.descriptor,
+    documentId,
+    ratio,
+  };
 }
 
 function focusEditorBlock(element: HTMLElement, options?: FocusOptions) {
@@ -601,7 +715,7 @@ function doesBlockMenuTargetExist(document: WritingDocument, menu: BlockMenuStat
   return findBeatLocation(document, menu.beatId) !== null;
 }
 
-function SortableBlock({ children, className, data, id }: SortableBlockProps) {
+function SortableBlock({ children, className, data, id, scrollAnchor }: SortableBlockProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useSortable({
     data,
     id,
@@ -612,6 +726,10 @@ function SortableBlock({ children, className, data, id }: SortableBlockProps) {
       ref={setNodeRef}
       className={cn(className, isDragging && "pointer-events-none")}
       {...{ [DRAG_PREVIEW_ATTR]: id }}
+      data-scroll-anchor-id={scrollAnchor?.id}
+      data-scroll-anchor-kind={scrollAnchor?.kind}
+      data-scroll-anchor-point-id={scrollAnchor?.pointId}
+      data-scroll-anchor-section-id={scrollAnchor?.sectionId}
     >
       {children({
         attributes: attributes as unknown as Record<string, unknown>,
@@ -1208,6 +1326,95 @@ function findBeatLocation(document: WritingDocument, beatId: string) {
   return null;
 }
 
+function getPointAnchorRatioForBeatSnapshot(
+  document: WritingDocument,
+  snapshot: ScrollAnchorSnapshot,
+) {
+  if (snapshot.kind !== "beat") {
+    return snapshot.ratio;
+  }
+
+  const beatLocation = findBeatLocation(document, snapshot.id);
+
+  if (!beatLocation) {
+    return snapshot.ratio;
+  }
+
+  const paragraph = pointToParagraph(beatLocation.point);
+  const beatRange = paragraph.ranges.find((range) => range.beatId === snapshot.id);
+
+  if (!beatRange || paragraph.text.length === 0) {
+    return snapshot.ratio;
+  }
+
+  const beatLength = Math.max(1, beatRange.contentEnd - beatRange.contentStart);
+  const pointOffset = beatRange.contentStart + beatLength * snapshot.ratio;
+
+  return Math.min(1, Math.max(0, pointOffset / paragraph.text.length));
+}
+
+function findScrollAnchorRestoreTarget(
+  container: HTMLElement,
+  document: WritingDocument,
+  snapshot: ScrollAnchorSnapshot,
+): { element: HTMLElement; ratio: number } | null {
+  const exactMatch = container.querySelector<HTMLElement>(
+    getScrollAnchorSelector({ id: snapshot.id, kind: snapshot.kind }),
+  );
+
+  if (exactMatch) {
+    return {
+      element: exactMatch,
+      ratio: snapshot.ratio,
+    };
+  }
+
+  if (snapshot.kind === "beat") {
+    const beatLocation = findBeatLocation(document, snapshot.id);
+    const pointId = beatLocation?.point.id ?? snapshot.pointId;
+    const sectionId = beatLocation?.section.id ?? snapshot.sectionId;
+
+    if (pointId) {
+      const pointMatch = container.querySelector<HTMLElement>(
+        getScrollAnchorSelector({ id: pointId, kind: "point" }),
+      );
+
+      if (pointMatch) {
+        return {
+          element: pointMatch,
+          ratio: getPointAnchorRatioForBeatSnapshot(document, snapshot),
+        };
+      }
+    }
+
+    const sectionMatch = container.querySelector<HTMLElement>(
+      getScrollAnchorSelector({ id: sectionId, kind: "section" }),
+    );
+
+    return sectionMatch
+      ? {
+          element: sectionMatch,
+          ratio: snapshot.ratio,
+        }
+      : null;
+  }
+
+  if (snapshot.kind === "point") {
+    const sectionMatch = container.querySelector<HTMLElement>(
+      getScrollAnchorSelector({ id: snapshot.sectionId, kind: "section" }),
+    );
+
+    return sectionMatch
+      ? {
+          element: sectionMatch,
+          ratio: snapshot.ratio,
+        }
+      : null;
+  }
+
+  return null;
+}
+
 function isPointWithinRect(
   point: { x: number; y: number },
   rect: { top: number; bottom: number; left: number; right: number },
@@ -1770,6 +1977,8 @@ export function WorkspaceShell({
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const editorScrollAreaRef = useRef<HTMLDivElement | null>(null);
   const editorCanvasRef = useRef<HTMLDivElement | null>(null);
+  const modeScrollRestoreFrameRef = useRef<number | null>(null);
+  const pendingModeScrollAnchorRef = useRef<ScrollAnchorSnapshot | null>(null);
   const selectionComposerRef = useRef<HTMLDivElement | null>(null);
   const commentPopoverRef = useRef<HTMLDivElement | null>(null);
   const toneEditorRowsRef = useRef<ToneEditorRow[]>(toneEditorRows);
@@ -1844,6 +2053,14 @@ export function WorkspaceShell({
   useEffect(() => {
     toneEditorRowsRef.current = toneEditorRows;
   }, [toneEditorRows]);
+
+  useEffect(() => {
+    return () => {
+      if (modeScrollRestoreFrameRef.current !== null) {
+        window.cancelAnimationFrame(modeScrollRestoreFrameRef.current);
+      }
+    };
+  }, []);
 
   const activeDocuments = useMemo(
     () => documents.filter((document) => !document.trashedAt),
@@ -1968,6 +2185,13 @@ export function WorkspaceShell({
   };
 
   const handleModeChange = (nextMode: EditorMode) => {
+    const scrollArea = editorScrollAreaRef.current;
+    const editorCanvas = editorCanvasRef.current;
+
+    pendingModeScrollAnchorRef.current =
+      scrollArea && editorCanvas
+        ? captureContextualScrollAnchor(scrollArea, editorCanvas, selectedDocument.id)
+        : null;
     finalizeActiveBeatBody();
     resetHistoryMerge();
     setMode(nextMode);
@@ -2050,6 +2274,89 @@ export function WorkspaceShell({
       setSelectionInstruction("");
     }
   }, [mode, selection]);
+
+  useLayoutEffect(() => {
+    const pendingScrollAnchor = pendingModeScrollAnchorRef.current;
+
+    if (!pendingScrollAnchor) {
+      return;
+    }
+
+    if (!selectedDocument || pendingScrollAnchor.documentId !== selectedDocument.id) {
+      pendingModeScrollAnchorRef.current = null;
+      return;
+    }
+
+    let attemptCount = 0;
+    let cancelled = false;
+
+    const restoreScrollPosition = () => {
+      if (cancelled) {
+        return;
+      }
+
+      const activePendingScrollAnchor = pendingModeScrollAnchorRef.current;
+
+      if (!activePendingScrollAnchor || activePendingScrollAnchor.documentId !== selectedDocument.id) {
+        return;
+      }
+
+      const scrollArea = editorScrollAreaRef.current;
+      const editorCanvas = editorCanvasRef.current;
+
+      if (!scrollArea || !editorCanvas) {
+        if (attemptCount < 6) {
+          attemptCount += 1;
+          modeScrollRestoreFrameRef.current = window.requestAnimationFrame(restoreScrollPosition);
+        }
+        return;
+      }
+
+      const targetAnchor = findScrollAnchorRestoreTarget(editorCanvas, selectedDocument, activePendingScrollAnchor);
+
+      if (!targetAnchor) {
+        if (attemptCount < 6) {
+          attemptCount += 1;
+          modeScrollRestoreFrameRef.current = window.requestAnimationFrame(restoreScrollPosition);
+        }
+        return;
+      }
+
+      const scrollAreaRect = scrollArea.getBoundingClientRect();
+      const targetRect = targetAnchor.element.getBoundingClientRect();
+      const anchorOffset =
+        scrollArea.scrollTop +
+        (targetRect.top - scrollAreaRect.top) +
+        targetRect.height * targetAnchor.ratio;
+      const desiredScrollTop = Math.max(0, anchorOffset - scrollArea.clientHeight / 2);
+      const maxScrollTop = Math.max(0, scrollArea.scrollHeight - scrollArea.clientHeight);
+      const nextScrollTop = Math.min(maxScrollTop, desiredScrollTop);
+      const wasClamped = nextScrollTop + 1 < desiredScrollTop;
+
+      if (wasClamped && attemptCount < 6) {
+        attemptCount += 1;
+        modeScrollRestoreFrameRef.current = window.requestAnimationFrame(restoreScrollPosition);
+        return;
+      }
+
+      pendingModeScrollAnchorRef.current = null;
+      modeScrollRestoreFrameRef.current = null;
+      scrollArea.scrollTo({
+        behavior: "auto",
+        top: nextScrollTop,
+      });
+    };
+
+    modeScrollRestoreFrameRef.current = window.requestAnimationFrame(restoreScrollPosition);
+
+    return () => {
+      cancelled = true;
+      if (modeScrollRestoreFrameRef.current !== null) {
+        window.cancelAnimationFrame(modeScrollRestoreFrameRef.current);
+        modeScrollRestoreFrameRef.current = null;
+      }
+    };
+  }, [mode, selectedDocument]);
 
   useEffect(() => {
     if (mode === "polish" && blockSelection) {
@@ -3760,7 +4067,12 @@ export function WorkspaceShell({
       return (
         <div className="space-y-8">
           {selectedDocument.sections.map((section) => (
-            <section key={section.id}>
+            <section
+              key={section.id}
+              data-scroll-anchor-id={section.id}
+              data-scroll-anchor-kind="section"
+              data-scroll-anchor-section-id={section.id}
+            >
               <div aria-hidden="true" className="py-8">
                 <div className="border-t border-line" />
               </div>
@@ -3783,7 +4095,13 @@ export function WorkspaceShell({
                     pointComments.find((comment) => comment.id === activeCommentOverlay?.commentId) ?? null;
 
                   return (
-                    <div key={point.id}>
+                    <div
+                      key={point.id}
+                      data-scroll-anchor-id={point.id}
+                      data-scroll-anchor-kind="point"
+                      data-scroll-anchor-point-id={point.id}
+                      data-scroll-anchor-section-id={section.id}
+                    >
                       <div className="relative">
                         <PolishPointEditor
                           activeDraftSelection={
@@ -4108,6 +4426,7 @@ export function WorkspaceShell({
                 )}
                 data={{ kind: "section" }}
                 id={section.id}
+                scrollAnchor={{ id: section.id, kind: "section", sectionId: section.id }}
               >
                   {({ attributes, listeners }) => (
                     <section>
@@ -4228,6 +4547,12 @@ export function WorkspaceShell({
                           )}
                           data={{ kind: "point", sectionId: section.id }}
                           id={point.id}
+                          scrollAnchor={{
+                            id: point.id,
+                            kind: "point",
+                            pointId: point.id,
+                            sectionId: section.id,
+                          }}
                         >
                           {({ attributes: pointAttributes, listeners: pointListeners }) => (
                             <div className={cn((mode === "outline" || mode === "draft") ? "my-1" : undefined)}>
@@ -4445,6 +4770,12 @@ export function WorkspaceShell({
                                       )}
                                       data={{ kind: "beat", pointId: point.id, sectionId: section.id }}
                                       id={beat.id}
+                                      scrollAnchor={{
+                                        id: beat.id,
+                                        kind: "beat",
+                                        pointId: point.id,
+                                        sectionId: section.id,
+                                      }}
                                     >
                                       {({ attributes: beatAttributes, listeners: beatListeners }) => (
                                         <div
