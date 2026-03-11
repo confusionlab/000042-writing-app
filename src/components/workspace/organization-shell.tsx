@@ -1529,9 +1529,8 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           >
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-paper-2 px-6 py-5 lg:px-8">
               <div>
-                <div className="text-[11px] text-muted">Draft from text</div>
                 <div className="mt-2 text-2xl font-medium tracking-[-0.02em] text-ink sm:text-3xl">
-                  Bring raw writing in without pushing the explorer down.
+                  Import text
                 </div>
               </div>
               <IconButton ariaLabel="Close import text modal" onClick={resetCreateFromText}>
@@ -1556,8 +1555,8 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <div className="text-[11px]">{option.label}</div>
-                          <div className={cn("mt-3 text-sm leading-6", active ? "text-paper/80" : "text-muted")}>
+                          <div className="text-lg font-medium tracking-[-0.01em] sm:text-xl">{option.label}</div>
+                          <div className={cn("mt-3 text-[11px] leading-6", active ? "text-paper/80" : "text-muted")}>
                             {option.description}
                           </div>
                         </div>
@@ -1574,15 +1573,12 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
               </div>
 
               <div className="grid gap-2">
-                <label className="text-[11px] text-muted" htmlFor="draft-from-text-prompt">
-                  Add-on Prompt
-                </label>
                 <div className="border border-line bg-paper">
                   <Input
                     className="h-12"
                     id="draft-from-text-prompt"
                     onChange={(event) => setCreateFromTextPrompt(event.target.value)}
-                    placeholder="Optional: academic essay, personal blog, restrained editorial voice..."
+                    placeholder="Optional prompt: academic essay, personal blog, restrained editorial voice..."
                     value={createFromTextPrompt}
                   />
                 </div>
