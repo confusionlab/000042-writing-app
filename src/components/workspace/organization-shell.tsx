@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -89,6 +89,14 @@ type TrashItem =
       sublabel?: string;
     };
 
+type IconButtonProps = {
+  active?: boolean;
+  ariaLabel: string;
+  children: ReactNode;
+  className?: string;
+  onClick: () => void;
+};
+
 const DRAFT_FROM_TEXT_MODE_OPTIONS: DraftFromTextModeOption[] = [
   {
     description: "Writes a fresh structured essay from loose material while keeping the prose flowing naturally.",
@@ -114,6 +122,25 @@ function SelectionCheckbox({ checked }: { checked: boolean }) {
     >
       {checked ? <Check className="size-3" /> : null}
     </div>
+  );
+}
+
+function IconButton({ active = false, ariaLabel, children, className, onClick }: IconButtonProps) {
+  return (
+    <button
+      aria-label={ariaLabel}
+      className={cn(
+        "inline-flex h-7 w-7 items-center justify-center rounded-sm bg-transparent transition focus-visible:outline-none",
+        active
+          ? "bg-[rgba(36,31,27,0.12)] text-ink"
+          : "text-muted hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink",
+        className,
+      )}
+      onClick={onClick}
+      type="button"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -1364,13 +1391,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-3">
             <WorkspaceAuthControls clerkEnabled={serviceStatus.clerk} />
-            <button
-              className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-muted transition hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink focus-visible:outline-none"
-              onClick={() => setSettingsOpen(true)}
-              type="button"
-            >
+            <IconButton ariaLabel="Open settings" onClick={() => setSettingsOpen(true)}>
               <Cog className="size-4" />
-            </button>
+            </IconButton>
           </div>
         </div>
 
@@ -1390,13 +1413,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   </Button>
                 ) : null}
                 <div className="relative" ref={createMenuRef}>
-                  <button
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-ink transition hover:bg-[rgba(36,31,27,0.08)] focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:outline-none"
-                    onClick={() => setCreateMenuOpen((open) => !open)}
-                    type="button"
-                  >
+                  <IconButton ariaLabel="Open create menu" className="text-ink" onClick={() => setCreateMenuOpen((open) => !open)}>
                     <Plus className="size-4" />
-                  </button>
+                  </IconButton>
                   {createMenuOpen ? (
                     <div className="absolute left-0 top-full z-20 mt-2 min-w-56 border border-line bg-paper shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
                       <button
@@ -1434,27 +1453,17 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  aria-label={selectionMode ? "Exit select mode" : "Enter select mode"}
-                  className={cn(
-                    "inline-flex h-7 w-7 items-center justify-center rounded-sm transition focus-visible:outline-none",
-                    selectionMode
-                      ? "bg-[rgba(36,31,27,0.12)] text-ink"
-                      : "text-ink hover:bg-[rgba(36,31,27,0.08)] focus-visible:bg-[rgba(36,31,27,0.08)]",
-                  )}
+                <IconButton
+                  active={selectionMode}
+                  ariaLabel={selectionMode ? "Exit select mode" : "Enter select mode"}
+                  className="text-ink"
                   onClick={handleSelectionModeToggle}
-                  type="button"
                 >
                   <SquareCheck className="size-4" />
-                </button>
-                <button
-                  aria-label="Open trash"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-sm text-ink transition hover:bg-[rgba(36,31,27,0.08)] focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:outline-none"
-                  onClick={() => setTrashOpen(true)}
-                  type="button"
-                >
+                </IconButton>
+                <IconButton ariaLabel="Open trash" className="text-ink" onClick={() => setTrashOpen(true)}>
                   <Trash2 className="size-4" />
-                </button>
+                </IconButton>
               </div>
             </div>
 
@@ -1525,13 +1534,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   Bring raw writing in without pushing the explorer down.
                 </div>
               </div>
-              <button
-                className="inline-flex size-10 items-center justify-center border border-line bg-paper text-muted transition hover:border-ink hover:text-ink"
-                onClick={resetCreateFromText}
-                type="button"
-              >
+              <IconButton ariaLabel="Close import text modal" onClick={resetCreateFromText}>
                 <X className="size-4" />
-              </button>
+              </IconButton>
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col gap-5 px-6 py-5 lg:px-8 lg:py-6">
@@ -1630,13 +1635,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   Changes to deleted drafts and folders can be restored within {TRASH_RETENTION_DAYS} days.
                 </div>
               </div>
-              <button
-                className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-transparent text-muted transition hover:bg-[rgba(36,31,27,0.08)] hover:text-ink focus-visible:bg-[rgba(36,31,27,0.08)] focus-visible:text-ink focus-visible:outline-none"
-                onClick={() => setTrashOpen(false)}
-                type="button"
-              >
+              <IconButton ariaLabel="Close trash" onClick={() => setTrashOpen(false)}>
                 <X className="size-4" />
-              </button>
+              </IconButton>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-line">
               {trashItems.map((item) => (
@@ -1673,13 +1674,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
                   Manage your account and default AI revision behavior.
                 </div>
               </div>
-              <button
-                className="inline-flex size-10 items-center justify-center border border-line bg-paper text-muted transition hover:border-ink hover:text-ink"
-                onClick={() => setSettingsOpen(false)}
-                type="button"
-              >
+              <IconButton ariaLabel="Close settings" onClick={() => setSettingsOpen(false)}>
                 <X className="size-4" />
-              </button>
+              </IconButton>
             </div>
 
             <div className="grid min-h-0 flex-1 lg:grid-cols-[280px_minmax(0,1fr)]">
