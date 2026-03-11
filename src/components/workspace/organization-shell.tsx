@@ -163,8 +163,29 @@ function InlineRenameField({
   onCommit,
   value,
 }: InlineRenameFieldProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const target = containerRef.current?.querySelector<HTMLElement>("[contenteditable='true']");
+
+    if (!target) {
+      return;
+    }
+
+    const selection = window.getSelection();
+
+    if (!selection) {
+      return;
+    }
+
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }, []);
+
   return (
-    <div onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+    <div ref={containerRef} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
       <EditableField
         aria-label={ariaLabel}
         autoFocus
@@ -1092,7 +1113,9 @@ export function OrganizationShell({ serviceStatus }: OrganizationShellProps) {
       return;
     }
 
-    createFolder(`New folder ${childFolders.length + 1}`, { parentId: currentFolder.id });
+    const newFolderId = createFolder(`New folder ${childFolders.length + 1}`, { parentId: currentFolder.id });
+    setEditingItemKey(`folder:${newFolderId}`);
+    setEditingItemValue(`New folder ${childFolders.length + 1}`);
   };
 
   const createNewDraft = () => {
